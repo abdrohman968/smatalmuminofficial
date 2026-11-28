@@ -1,0 +1,1408 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use App\Core\HttpException;
+use DOMDocument;
+use DOMElement;
+use DOMNode;
+use PDO;
+use ZipArchive;
+
+/**
+ * Import bank soal dari Word (.docx) dengan deteksi soal otomatis.
+ *
+ * Mendukung penomoran otomatis Word, opsi A–H (huruf besar/kecil), kunci
+ * jawaban inline maupun bagian "KUNCI JAWABAN", format tebal/miring/garis
+ * bawah, teks Arab/RTL, tabel, dan rumus OMML.
+ */
+final class WordQuestionImportService
+{
+    private const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    private const MAX_QUESTIONS = 300;
+    private const TEMP_TTL = 6 * 3600;
+
+    private MediaService $media;
+
+    public function __construct(
+        private PDO $db,
+        private AuditService $audit,
+        ?MediaService $media = null
+    ) {
+        $this->media = $media ?? new MediaService();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    {
+        $this->validateUpload($file);
+        $this->cleanupOldTempDirs();
+
+        $batchId = bin2hex(random_bytes(16));
+        $tempDir = $this->tempBase() . DIRECTORY_SEPARATOR . $batchId;
+
+        $reader = new DocxReader();
+        $blocks = $reader->read((string)$file['tmp_name'], $tempDir);
+
+        $subjects = $this->activeSubjects();
+        $subject = $this->resolveSubject($blocks, $subjects, $defaultSubjectId);
+        if ($subject === null) {
+            $this->removeDir($tempDir);
+            throw new HttpException(
+                422,
+                'Mata pelajaran tidak terdeteksi. Tulis "Mata Pelajaran: ..." di dokumen, atau pilih mapel pada formulir upload.'
+            );
+        }
+
+        $questions = $this->groupQuestions($blocks);
+        if ($questions === []) {
+            $this->removeDir($tempDir);
+            throw new HttpException(
+                422,
+                'Tidak ada soal bernomor yang terdeteksi. Gunakan format "1. pertanyaan" lalu opsi "A. ...", "B. ...".'
+            );
+        }
+        if (count($questions) > self::MAX_QUESTIONS) {
+            $this->removeDir($tempDir);
+            throw new HttpException(422, 'Maksimal ' . self::MAX_QUESTIONS . ' soal per file Word.');
+        }
+
+        $keys = $this->parseKeySection($blocks);
+        $rows = [];
+        $sequence = 0;
+
+        foreach ($questions as $question) {
+            $sequence++;
+            $row = $this->buildRow($question, $keys, $subject, $sequence, $tempDir);
+            $row['class_id'] = $defaultClassId;
+            $rows[] = $row;
+        }
+
+        $validRows = [];
+        $invalidRows = [];
+        foreach ($rows as $row) {
+            if ($row['status'] === 'valid') {
+                $validRows[] = $row;
+            } else {
+                $invalidRows[] = $row;
+            }
+        }
+
+        if ($validRows === [] && $invalidRows === []) {
+            $this->removeDir($tempDir);
+            throw new HttpException(422, 'Tidak ada butir soal yang dapat dibaca dari dokumen Word.');
+        }
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
+        $_SESSION['question_import_batch_' . $batchId] = [
+            'valid_rows' => $validRows,
+            'created_at' => time(),
+            'source' => 'word',
+            'temp_dir' => $tempDir,
+        ];
+
+        return [
+            'batch_id' => $batchId,
+            'source' => 'word',
+            'subject' => $subject,
+            'total_rows' => count($rows),
+            'valid_count' => count($validRows),
+            'invalid_count' => count($invalidRows),
+            'valid_rows' => $validRows,
+            'invalid_rows' => $invalidRows,
+            'warnings' => $this->collectWarnings($rows),
+        ];
+    }
+
+    /**
+     * Simpan batch hasil preview Word ke bank soal. Gambar dipindahkan dari
+     * direktori sementara ke penyimpanan gambar soal permanen.
+     */
+    public function commit(string $batchId, int $createdBy): array
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
+
+        $key = 'question_import_batch_' . $batchId;
+        if (!isset($_SESSION[$key])) {
+            throw new HttpException(404, 'Sesi preview import tidak ditemukan atau telah kadaluarsa.');
+        }
+
+        $batch = $_SESSION[$key];
+        $validRows = (array)($batch['valid_rows'] ?? []);
+        $tempDir = (string)($batch['temp_dir'] ?? '');
+
+        if ((int)($batch['created_at'] ?? 0) + self::TEMP_TTL < time()) {
+            unset($_SESSION[$key]);
+            if ($tempDir !== '') {
+                $this->removeDir($tempDir);
+            }
+            throw new HttpException(410, 'Preview import sudah kadaluarsa. Unggah ulang file Word.');
+        }
+
+        if ($validRows === []) {
+            throw new HttpException(422, 'Tidak ada baris valid untuk diimpor.');
+        }
+
+        $imported = 0;
+        $storedImages = [];
+
+        try {
+            Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$storedImages): void {
+                $insertQ = $db->prepare(
+                    "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, image_path, explanation, topic, default_points, is_active)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                );
+                $insertO = $db->prepare(
+                    "INSERT INTO question_options (question_id, option_key, option_text, match_text, is_correct)
+                     VALUES (?, ?, ?, ?, ?)"
+                );
+
+                foreach ($validRows as $row) {
+                    $imagePath = null;
+                    $imageTemp = (string)($row['image_temp'] ?? '');
+                    if ($imageTemp !== '' && is_file($imageTemp)) {
+                        $imagePath = $this->media->storeQuestionImageFromPath($imageTemp);
+                        $storedImages[] = $imagePath;
+                    }
+
+                    $explanation = trim((string)($row['explanation'] ?? ''));
+                    $insertQ->execute([
+                        (int)$row['subject_id'],
+                        !empty($row['class_id']) ? (int)$row['class_id'] : null,
+                        $createdBy,
+                        (string)$row['question_type'],
+                        HtmlSanitizer::sanitize((string)$row['question_text']),
+                        $imagePath,
+                        $explanation !== '' ? HtmlSanitizer::sanitize($explanation) : null,
+                        ($row['topic'] ?? null) ?: null,
+                        1.0,
+                        1,
+                    ]);
+
+                    $questionId = (int)$db->lastInsertId();
+
+                    foreach ((array)($row['options'] ?? []) as $opt) {
+                        $matchText = trim((string)($opt['match_text'] ?? ''));
+                        $insertO->execute([
+                            $questionId,
+                            (string)$opt['option_key'],
+                            HtmlSanitizer::sanitize((string)$opt['option_text']),
+                            $matchText !== '' ? HtmlSanitizer::sanitize($matchText) : null,
+                            !empty($opt['is_correct']) ? 1 : 0,
+                        ]);
+                    }
+
+                    $imported++;
+                }
+            });
+        } catch (\Throwable $exception) {
+            foreach ($storedImages as $filename) {
+                $this->media->deleteImage($filename);
+            }
+            throw $exception;
+        }
+
+        unset($_SESSION[$key]);
+        if ($tempDir !== '') {
+            $this->removeDir($tempDir);
+        }
+
+        $this->audit->log('questions.import', 'questions', null, [
+            'batch_id' => $batchId,
+            'source' => 'word',
+            'imported_count' => $imported,
+        ]);
+
+        return [
+            'imported' => $imported,
+            'message' => "Diimpor {$imported} butir soal dari dokumen Word.",
+        ];
+    }
+
+    private function validateUpload(array $file): void    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw new HttpException(422, 'File Word gagal diunggah.');
+        }
+        if (($file['size'] ?? 0) > self::MAX_FILE_SIZE) {
+            throw new HttpException(413, 'Ukuran file Word maksimal 10 MB.');
+        }
+        $ext = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($ext !== 'docx') {
+            throw new HttpException(422, 'Format file Word harus .docx.');
+        }
+        if (PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
+            throw new HttpException(422, 'File tidak valid.');
+        }
+    }
+
+    /**
+     * @return array<string, array{id:int, code:string, name:string, normalized_code:string, normalized_name:string}>
+     */
+    private function activeSubjects(): array
+    {
+        $subjects = [];
+        $stmt = $this->db->query("SELECT id, code, name FROM subjects WHERE is_active = 1 ORDER BY name ASC");
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $subjects[strtoupper((string)$row['code'])] = [
+                'id' => (int)$row['id'],
+                'code' => (string)$row['code'],
+                'name' => (string)$row['name'],
+                'normalized_code' => $this->normalizeText((string)$row['code']),
+                'normalized_name' => $this->normalizeText((string)$row['name']),
+            ];
+        }
+        return $subjects;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $blocks
+     * @param array<string, array<string, mixed>> $subjects
+     * @return array{id:int, code:string, name:string}|null
+     */
+    private function resolveSubject(array $blocks, array $subjects, ?int $defaultSubjectId): ?array
+    {
+        $preambleParts = [];
+        foreach (array_slice($blocks, 0, 40) as $block) {
+            $plain = trim((string)($block['plain'] ?? ''));
+            if ($plain !== '') {
+                $preambleParts[] = $plain;
+            }
+        }
+        $preamble = implode("\n", $preambleParts);
+
+        $candidate = '';
+        if (preg_match('/^\s*(?:mata\s*pelajaran|mata\s*ujian|mapel|subject)\s*[:：]\s*(.+)$/imu', $preamble, $m)) {
+            $candidate = trim($m[1]);
+        }
+
+        if ($candidate !== '') {
+            $normalized = $this->normalizeText($candidate);
+            foreach ($subjects as $subject) {
+                if ($normalized === $subject['normalized_code'] || $normalized === $subject['normalized_name']) {
+                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+                }
+            }
+            foreach ($subjects as $subject) {
+                if ($subject['normalized_code'] !== '' && str_contains($normalized, $subject['normalized_code'])) {
+                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+                }
+                if ($subject['normalized_name'] !== '' && str_contains($normalized, $subject['normalized_name'])) {
+                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+                }
+            }
+        }
+
+        // Jika tidak ada label eksplisit, cari nama/kode mapel di judul dokumen.
+        $normalizedPreamble = $this->normalizeText($preamble);
+        $best = null;
+        $bestLength = 0;
+        foreach ($subjects as $subject) {
+            foreach ([$subject['normalized_name'], $subject['normalized_code']] as $needle) {
+                if ($needle !== '' && str_contains($normalizedPreamble, $needle) && mb_strlen($needle) > $bestLength) {
+                    $best = $subject;
+                    $bestLength = mb_strlen($needle);
+                }
+            }
+        }
+        if ($best !== null) {
+            return ['id' => $best['id'], 'code' => $best['code'], 'name' => $best['name']];
+        }
+
+        if ($defaultSubjectId !== null && $defaultSubjectId > 0) {
+            foreach ($subjects as $subject) {
+                if ($subject['id'] === $defaultSubjectId) {
+                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Kelompokkan blok menjadi soal berdasarkan nomor soal.
+     *
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, array<string, mixed>>
+     */
+    private function groupQuestions(array $blocks): array
+    {
+        $keySection = $this->findKeySectionIndex($blocks);
+
+        $questions = [];
+        $current = null;
+
+        foreach ($blocks as $index => $block) {
+            if ($keySection !== null && $index >= $keySection) {
+                break;
+            }
+
+            $item = $this->lineItem($block);
+            if ($item === null) {
+                continue;
+            }
+
+            $start = $this->matchQuestionStart($item);
+            if ($start !== null) {
+                if ($current !== null) {
+                    $questions[] = $current;
+                }
+                $current = [
+                    'number' => $start['number'],
+                    'inner' => $start['inner'],
+                    'parts' => $start['inner'] !== '' ? [$start['inner']] : [],
+                    'items' => [],
+                    'images' => (array)($block['images'] ?? []),
+                    'rtl' => (bool)($block['rtl'] ?? false),
+                ];
+                continue;
+            }
+
+            if ($current === null) {
+                continue;
+            }
+
+            $current['items'][] = $block;
+            $current['images'] = array_merge($current['images'], (array)($block['images'] ?? []));
+        }
+
+        if ($current !== null) {
+            $questions[] = $current;
+        }
+
+        return $questions;
+    }
+
+    /**
+     * @param array<string, mixed> $block
+     * @return array<string, mixed>|null
+     */
+    private function lineItem(array $block): ?array
+    {
+        $plain = trim((string)($block['plain'] ?? ''));
+        $label = trim((string)($block['label'] ?? ''));
+        if ($plain === '' && $label === '' && empty($block['images'])) {
+            return null;
+        }
+        return [
+            'block' => $block,
+            'text' => $label !== '' ? $label . ' ' . $plain : $plain,
+            'label' => $label,
+            'plain' => $plain,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @return array{number:int, inner:string}|null
+     */
+    private function matchQuestionStart(array $item): ?array
+    {
+        $text = (string)$item['text'];
+        $label = (string)$item['label'];
+        $plain = (string)$item['plain'];
+        $inner = (string)($item['block']['inner'] ?? '');
+
+        if ($label !== '' && preg_match('/^\s*(\d{1,3})\s*[.)]\s*/u', $text, $m)) {
+            return ['number' => (int)$m[1], 'inner' => $inner];
+        }
+
+        if (preg_match('/^\s*(\d{1,3})\s*[.)](?!\d)\s*(.+)$/u', $plain, $m)) {
+            if ($this->looksLikeSectionHeading($m[2])) {
+                return null;
+            }
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
+            return [
+                'number' => (int)$m[1],
+                'inner' => $this->stripTextPrefix($inner, $prefixLength),
+            ];
+        }
+
+        if (preg_match('/^\s*soal\s*(\d{1,3})\s*[:.)]\s*(.+)$/iu', $plain, $m)) {
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
+            return [
+                'number' => (int)$m[1],
+                'inner' => $this->stripTextPrefix($inner, $prefixLength),
+            ];
+        }
+
+        return null;
+    }
+
+    private function looksLikeSectionHeading(string $text): bool
+    {
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) > 70) {
+            return false;
+        }
+        $upper = mb_strtoupper($text);
+        if ($upper !== $text) {
+            return false;
+        }
+        return (bool)preg_match('/^(pilihan\s*ganda|esai|uraian|isian|benar\s*\/?\s*salah|bagian|petunjuk|instruksi|soal\s+uraian)\b/u', mb_strtolower($text));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $blocks
+     */
+    private function findKeySectionIndex(array $blocks): ?int
+    {
+        foreach ($blocks as $index => $block) {
+            $plain = trim((string)($block['plain'] ?? ''));
+            if ($plain === '') {
+                continue;
+            }
+            if (preg_match('/^\s*(kunci\s+jawaban|kunci|answer\s*key)\s*:?\s*$/iu', $plain)) {
+                return $index;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, string>
+     */
+    private function parseKeySection(array $blocks): array
+    {
+        $start = $this->findKeySectionIndex($blocks);
+        if ($start === null) {
+            return [];
+        }
+
+        $keys = [];
+        $sequence = 0;
+
+        for ($i = $start + 1; $i < count($blocks); $i++) {
+            $block = $blocks[$i];
+            $cells = $block['cells'] ?? null;
+
+            if (is_array($cells)) {
+                foreach ($cells as $row) {
+                    if (count($row) >= 2) {
+                        $number = trim((string)($row[0]['plain'] ?? ''));
+                        $key = trim((string)($row[1]['plain'] ?? ''));
+                        if (preg_match('/^\d{1,3}$/', $number) && $key !== '') {
+                            $keys[(int)$number] = $key;
+                            continue;
+                        }
+                    }
+                    $line = trim(implode(' ', array_map(
+                        static fn(array $cell): string => (string)($cell['plain'] ?? ''),
+                        $row
+                    )));
+                    $this->parseKeyLine($line, $keys, $sequence);
+                }
+                continue;
+            }
+
+            $plain = trim((string)($block['plain'] ?? ''));
+            if ($plain === '') {
+                continue;
+            }
+            foreach (preg_split('/<br\s*\/?>/i', (string)($block['html'] ?? '')) ?: [$plain] as $htmlLine) {
+                $line = trim(HtmlSanitizer::toPlainText($htmlLine));
+                $this->parseKeyLine($line, $keys, $sequence);
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param array<int, string> $keys
+     */
+    private function parseKeyLine(string $line, array &$keys, int &$sequence): void
+    {
+        if ($line === '') {
+            return;
+        }
+
+        if (preg_match('/^\s*(\d{1,3})\s*[.)]?\s+(.+)$/u', $line, $m)) {
+            $number = (int)$m[1];
+            $key = trim($m[2]);
+            if ($key !== '') {
+                $keys[$number] = $key;
+                $sequence = max($sequence, $number);
+                return;
+            }
+        }
+
+        if (preg_match('/^\s*(\d{1,3})\s*[.)]\s*([A-H](?:\s*[,;\/]\s*[A-H])*)\s*$/u', $line, $m)) {
+            $keys[(int)$m[1]] = trim($m[2]);
+            $sequence = max($sequence, (int)$m[1]);
+            return;
+        }
+
+        // Satu baris berisi beberapa pasangan: "1. A  2. B  3. C".
+        if (preg_match_all('/(\d{1,3})\s*[.)]\s*([A-H](?:\s*[,;\/]\s*[A-H])*)/u', $line, $all, PREG_SET_ORDER)) {
+            foreach ($all as $match) {
+                $keys[(int)$match[1]] = trim($match[2]);
+                $sequence = max($sequence, (int)$match[1]);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $question
+     * @param array<int, string> $keys
+     * @param array{id:int, code:string, name:string} $subject
+     * @return array<string, mixed>
+     */
+    private function buildRow(array $question, array $keys, array $subject, int $sequence, string $tempDir): array
+    {
+        $number = (int)($question['number'] ?? $sequence);
+        $errors = [];
+        $warnings = [];
+        $parts = (array)($question['parts'] ?? []);
+        $items = (array)($question['items'] ?? []);
+        $images = array_values(array_unique((array)($question['images'] ?? [])));
+
+        $inlineKey = '';
+        $titleCheck = $this->extractInlineKey((string)end($parts));
+        if ($titleCheck !== null) {
+            $parts[count($parts) - 1] = $titleCheck['html'];
+            $inlineKey = $titleCheck['key'];
+        }
+
+        $optionCandidates = [];
+        $bodyParts = [];
+        $matchingTable = null;
+        $explanation = '';
+
+        foreach ($items as $block) {
+            $blockPlain = trim((string)($block['plain'] ?? ''));
+            $blockInner = (string)($block['inner'] ?? '');
+            $blockHtml = (string)($block['html'] ?? $blockInner);
+            $blockLabel = trim((string)($block['label'] ?? ''));
+            $blockText = $blockLabel !== '' ? $blockLabel . ' ' . $blockPlain : $blockPlain;
+
+            if ($blockPlain === '' && empty($block['images'])) {
+                continue;
+            }
+
+            if (($block['kind'] ?? '') === 'table' && is_array($block['cells'] ?? null)) {
+                $columns = $this->tableColumnCount($block['cells']);
+                if ($columns === 2 && $this->looksLikeMatching($this->composeHtml($parts)) && $matchingTable === null) {
+                    $matchingTable = $block['cells'];
+                    continue;
+                }
+                $bodyParts[] = $blockInner;
+                continue;
+            }
+
+            // Kunci inline: "Kunci: A" / "Jawaban: ..."
+            $keyLine = $this->extractKeyLine($blockText);
+            if ($keyLine !== null) {
+                $inlineKey = $keyLine;
+                continue;
+            }
+
+            $explanationLine = $this->extractExplanationLine($blockText);
+            if ($explanationLine !== null) {
+                $explanation = $explanationLine;
+                continue;
+            }
+
+            $option = $this->matchOptionStart($blockText, $blockInner);
+            if ($option !== null) {
+                $optionCandidates[] = [
+                    'letter' => $option['letter'],
+                    'inner' => $option['inner'],
+                    'parts' => $option['inner'] !== '' ? [$option['inner']] : [],
+                    'images' => (array)($block['images'] ?? []),
+                    'bold' => $this->isFullyStyled($option['inner']),
+                ];
+                continue;
+            }
+
+            if ($optionCandidates !== []) {
+                if (!$this->isOptionContinuation($block, $optionCandidates)) {
+                    $bodyParts[] = $blockHtml;
+                    $keyFromBody = $this->extractInlineKey($blockHtml);
+                    if ($keyFromBody !== null) {
+                        $bodyParts[count($bodyParts) - 1] = $keyFromBody['html'];
+                        $inlineKey = $keyFromBody['key'];
+                    }
+                    continue;
+                }
+
+                $last = count($optionCandidates) - 1;
+                $optionCandidates[$last]['parts'][] = $blockInner;
+                $optionCandidates[$last]['images'] = array_merge(
+                    (array)$optionCandidates[$last]['images'],
+                    (array)($block['images'] ?? [])
+                );
+                if ($this->isFullyStyled($blockInner)) {
+                    $optionCandidates[$last]['bold'] = $optionCandidates[$last]['bold'] && true;
+                }
+                continue;
+            }
+
+            $bodyParts[] = $blockHtml;
+            $keyFromBody = $this->extractInlineKey($blockHtml);
+            if ($keyFromBody !== null) {
+                $bodyParts[count($bodyParts) - 1] = $keyFromBody['html'];
+                $inlineKey = $keyFromBody['key'];
+            }
+        }
+
+        // Opsi bisa berupa tabel 2 kolom untuk soal menjodohkan.
+        $matchingPairs = [];
+        if ($matchingTable !== null) {
+            foreach ($matchingTable as $row) {
+                if (count($row) < 2) {
+                    continue;
+                }
+                $left = HtmlSanitizer::sanitize((string)($row[0]['html'] ?? ''));
+                $right = HtmlSanitizer::sanitize((string)($row[1]['html'] ?? ''));
+                if (HtmlSanitizer::toPlainText($left) === '' || HtmlSanitizer::toPlainText($right) === '') {
+                    continue;
+                }
+                $matchingPairs[] = ['left' => $left, 'right' => $right];
+            }
+        }
+
+        $uppercase = array_values(array_filter($optionCandidates, static fn(array $opt): bool => preg_match('/^[A-H]$/', $opt['letter']) === 1));
+        $lowercase = array_values(array_filter($optionCandidates, static fn(array $opt): bool => preg_match('/^[a-h]$/', $opt['letter']) === 1));
+
+        $chosenOptions = $uppercase;
+        if ($chosenOptions === [] && count($lowercase) >= 2) {
+            $stem = HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts)));
+            if (!$this->looksLikeEssay($stem) || $this->hasExplicitLetterKey($inlineKey)) {
+                $chosenOptions = $lowercase;
+            }
+        }
+
+        if ($matchingPairs !== [] && $this->looksLikeMatching($this->composeHtml(array_merge($parts, $bodyParts)))) {
+            $questionType = 'matching';
+            $options = [];
+            foreach ($matchingPairs as $index => $pair) {
+                $options[] = [
+                    'option_key' => chr(65 + $index),
+                    'option_text' => $pair['left'],
+                    'match_text' => $pair['right'],
+                    'is_correct' => 1,
+                ];
+            }
+            $correctDisplay = count($options) . ' pasangan';
+        } elseif ($chosenOptions !== []) {
+            $options = [];
+            foreach ($chosenOptions as $index => $opt) {
+                $options[] = [
+                    'option_key' => chr(65 + $index),
+                    'option_text' => HtmlSanitizer::sanitize($this->composeHtml($opt['parts'])),
+                    'match_text' => null,
+                    'is_correct' => 0,
+                ];
+            }
+
+            $isTrueFalse = $this->isTrueFalseOptions($options);
+            $key = $inlineKey;
+            if ($key === '' && isset($keys[$number])) {
+                $key = $keys[$number];
+            }
+
+            if ($key === '') {
+                $boldIndex = null;
+                foreach ($chosenOptions as $index => $opt) {
+                    if (!empty($opt['bold'])) {
+                        if ($boldIndex !== null) {
+                            $boldIndex = null;
+                            break;
+                        }
+                        $boldIndex = $index;
+                    }
+                }
+                if ($boldIndex !== null) {
+                    $key = chr(65 + $boldIndex);
+                    $warnings[] = 'Kunci tidak eksplisit; ditebak dari opsi yang ditebalkan/digarisi bawah: ' . $key . '. Periksa kembali.';
+                }
+            }
+
+            if ($isTrueFalse) {
+                $questionType = 'true_false';
+                $tf = $this->normalizeTrueFalseKey($key);
+                if ($tf === null) {
+                    $tf = $this->guessTrueFalseFromText(HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts))));
+                }
+                if ($tf === null) {
+                    $errors[] = 'Kunci jawaban benar/salah harus BENAR atau SALAH';
+                }
+                $options = [
+                    ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $tf === 'BENAR' ? 1 : 0],
+                    ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $tf === 'SALAH' ? 1 : 0],
+                ];
+                $correctDisplay = $tf ?? '';
+            } else {
+                $letters = $this->normalizeKeyLetters($key);
+                if ($letters === []) {
+                    $errors[] = 'Kunci jawaban tidak ditemukan. Tulis "Kunci: A" setelah soal atau bagian KUNCI JAWABAN.';
+                    $correctDisplay = '';
+                } else {
+                    $questionType = count($letters) > 1 ? 'multiple_choice' : 'single_choice';
+                    $available = array_column($options, 'option_key');
+                    foreach ($letters as $letter) {
+                        if (!in_array($letter, $available, true)) {
+                            $errors[] = "Kunci jawaban '{$letter}' tidak sesuai dengan opsi yang tersedia (" . implode(', ', $available) . ')';
+                        }
+                    }
+                    foreach ($options as &$option) {
+                        $option['is_correct'] = in_array($option['option_key'], $letters, true) ? 1 : 0;
+                    }
+                    unset($option);
+                    $correctDisplay = implode(', ', $letters);
+                }
+            }
+        } else {
+            $key = $inlineKey;
+            if ($key === '' && isset($keys[$number])) {
+                $key = $keys[$number];
+            }
+            $stem = HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts)));
+            $tf = $this->normalizeTrueFalseKey($key);
+            if ($tf !== null && $this->looksLikeTrueFalse($stem)) {
+                $questionType = 'true_false';
+                $options = [
+                    ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $tf === 'BENAR' ? 1 : 0],
+                    ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $tf === 'SALAH' ? 1 : 0],
+                ];
+                $correctDisplay = $tf;
+            } elseif ($key !== '' && (!$this->looksLikeEssay($stem) || $this->isShortAnswerKey($key))) {
+                $questionType = 'short_answer';
+                $alternatives = $this->splitShortAnswers($key);
+                if ($alternatives === []) {
+                    $errors[] = 'Kunci jawaban isian singkat kosong.';
+                }
+                $options = [];
+                foreach ($alternatives as $index => $answer) {
+                    $options[] = [
+                        'option_key' => 'A' . ($index + 1),
+                        'option_text' => HtmlSanitizer::fromPlainText($answer),
+                        'match_text' => null,
+                        'is_correct' => 1,
+                    ];
+                }
+                $correctDisplay = implode(' | ', $alternatives);
+            } else {
+                $questionType = 'essay';
+                $options = [];
+                $correctDisplay = '';
+                if (!$this->looksLikeEssay($stem)) {
+                    $warnings[] = 'Tidak ada kunci jawaban; soal dianggap esai (dinilai manual).';
+                }
+            }
+        }
+
+        $questionHtml = HtmlSanitizer::sanitize($this->composeHtml(array_merge($parts, $bodyParts)));
+
+        if (HtmlSanitizer::isEmpty($questionHtml)) {
+            $errors[] = 'Teks soal kosong.';
+        }
+
+        if (in_array($questionType, ['single_choice', 'multiple_choice'], true) && count($options) < 2) {
+            $errors[] = 'Pilihan ganda minimal memiliki 2 opsi.';
+        }
+
+        if ($images !== []) {
+            if (count($images) > 1) {
+                $warnings[] = count($images) . ' gambar terdeteksi; hanya gambar pertama yang dilampirkan.';
+            }
+        }
+
+        $imageTemp = null;
+        if ($images !== []) {
+            $candidate = $tempDir . DIRECTORY_SEPARATOR . basename((string)$images[0]);
+            if (is_file($candidate)) {
+                if (filesize($candidate) > 2 * 1024 * 1024) {
+                    $warnings[] = 'Gambar soal lebih dari 2 MB sehingga tidak dilampirkan. Perkecil gambar lalu unggah manual.';
+                } elseif (@getimagesize($candidate) === false) {
+                    $warnings[] = 'Gambar soal tidak dapat dibaca (format tidak didukung) sehingga tidak dilampirkan.';
+                } else {
+                    $imageTemp = $candidate;
+                }
+            }
+        }
+
+        return [
+            'row_index' => $sequence,
+            'question_number' => $number,
+            'subject_id' => $subject['id'],
+            'subject_code' => $subject['code'],
+            'subject_name' => $subject['name'],
+            'question_type' => $questionType,
+            'question_text' => $questionHtml,
+            'options' => $options,
+            'correct_answer' => $correctDisplay,
+            'explanation' => $explanation,
+            'topic' => null,
+            'image_temp' => $imageTemp,
+            'warnings' => $warnings,
+            'errors' => $errors,
+            'status' => $errors === [] ? 'valid' : 'invalid',
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, string>
+     */
+    private function collectWarnings(array $rows): array
+    {
+        $warnings = [];
+        foreach ($rows as $row) {
+            foreach ((array)($row['warnings'] ?? []) as $warning) {
+                $warnings[] = 'Soal #' . (int)$row['row_index'] . ': ' . $warning;
+            }
+        }
+        return $warnings;
+    }
+
+    /**
+     * @param array<string, mixed> $block
+     * @return array{html:string, key:string}|null
+     */
+    private function extractInlineKey(string $html): ?array
+    {
+        $plain = HtmlSanitizer::toPlainText($html);
+        if ($plain === '') {
+            return null;
+        }
+        if (!preg_match('/(?:kunci(?:\s+jawaban)?|jawaban)\s*[:：]\s*(.+)$/iu', $plain, $m)) {
+            return null;
+        }
+        $key = trim($m[1]);
+        $suffixLength = mb_strlen($plain) - mb_strpos($plain, $m[0]);
+        $clean = $this->stripTextSuffix($html, $suffixLength);
+        return ['html' => trim($clean), 'key' => $key];
+    }
+
+    private function extractKeyLine(string $text): ?string
+    {
+        if (preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:：]\s*(.+)$/iu', $text, $m)) {
+            return trim($m[1]);
+        }
+        return null;
+    }
+
+    private function extractExplanationLine(string $text): ?string
+    {
+        if (preg_match('/^\s*(?:pembahasan|penjelasan|explanation)\s*[:：]\s*(.+)$/iu', $text, $m)) {
+            return trim($m[1]);
+        }
+        return null;
+    }
+
+    /**
+     * @return array{letter:string, inner:string}|null
+     */
+    private function matchOptionStart(string $text, string $inner): ?array
+    {
+        if (preg_match('/^\s*([A-H])\s*[.)]\s*(.+)$/u', $text, $m)) {
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
+            if ($this->looksLikeSectionHeading($m[2])) {
+                return null;
+            }
+            return ['letter' => $m[1], 'inner' => $this->stripTextPrefix($inner, $prefixLength)];
+        }
+        if (preg_match('/^\s*([a-h])\s*[.)]\s*(.+)$/u', $text, $m)) {
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
+            return ['letter' => $m[1], 'inner' => $this->stripTextPrefix($inner, $prefixLength)];
+        }
+        return null;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $parts
+     */
+    private function composeHtml(array $parts): string
+    {
+        $html = '';
+        $buffer = [];
+        foreach ($parts as $part) {
+            $part = trim((string)$part);
+            if ($part === '') {
+                continue;
+            }
+            if (preg_match('/^<(table|p|ul|ol|blockquote|h[1-4])\b/i', $part)) {
+                if ($buffer !== []) {
+                    $html .= '<p>' . implode('<br>', $buffer) . '</p>';
+                    $buffer = [];
+                }
+                $html .= $part;
+            } else {
+                $buffer[] = $part;
+            }
+        }
+        if ($buffer !== []) {
+            $html .= '<p>' . implode('<br>', $buffer) . '</p>';
+        }
+        return $html;
+    }
+
+    private function stripTextPrefix(string $html, int $chars): string
+    {
+        return $this->removeTextChars($html, $chars, true);
+    }
+
+    private function stripTextSuffix(string $html, int $chars): string
+    {
+        return $this->removeTextChars($html, $chars, false);
+    }
+
+    private function removeTextChars(string $html, int $chars, bool $fromStart): string
+    {
+        $html = trim($html);
+        if ($html === '' || $chars <= 0) {
+            return $html;
+        }
+
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $ok = $doc->loadHTML(
+            '<?xml encoding="UTF-8"><div id="prefix-root">' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$ok) {
+            return $html;
+        }
+
+        $root = null;
+        foreach ($doc->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->getAttribute('id') === 'prefix-root') {
+                $root = $child;
+                break;
+            }
+        }
+        if (!$root instanceof DOMElement) {
+            return $html;
+        }
+
+        $remaining = $chars;
+        $this->removeFromNode($root, $remaining, $fromStart);
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $doc->saveHTML($child);
+        }
+        return trim($out);
+    }
+
+    private function removeFromNode(DOMNode $node, int &$remaining, bool $fromStart): void
+    {
+        if ($remaining <= 0) {
+            return;
+        }
+
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            $children[] = $child;
+        }
+        if (!$fromStart) {
+            $children = array_reverse($children);
+        }
+
+        foreach ($children as $child) {
+            if ($remaining <= 0) {
+                return;
+            }
+            if ($child->nodeType === XML_TEXT_NODE) {
+                $text = (string)$child->nodeValue;
+                $length = mb_strlen($text);
+                if ($length === 0) {
+                    continue;
+                }
+                if ($length <= $remaining) {
+                    $child->nodeValue = '';
+                    $remaining -= $length;
+                } else {
+                    $child->nodeValue = $fromStart
+                        ? mb_substr($text, $remaining)
+                        : mb_substr($text, 0, $length - $remaining);
+                    $remaining = 0;
+                }
+            } elseif ($child->nodeType === XML_ELEMENT_NODE) {
+                $this->removeFromNode($child, $remaining, $fromStart);
+            }
+        }
+    }
+
+    private function isFullyStyled(string $html): bool
+    {
+        $plain = HtmlSanitizer::toPlainText($html);
+        if ($plain === '') {
+            return false;
+        }
+
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $ok = $doc->loadHTML(
+            '<?xml encoding="UTF-8"><div id="style-root">' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$ok) {
+            return false;
+        }
+
+        $root = null;
+        foreach ($doc->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->getAttribute('id') === 'style-root') {
+                $root = $child;
+                break;
+            }
+        }
+        if (!$root instanceof DOMElement) {
+            return false;
+        }
+
+        $found = false;
+        $allStyled = true;
+        foreach ($root->getElementsByTagName('*') as $element) {
+            if (!in_array($element->localName, ['strong', 'b', 'u'], true)) {
+                continue;
+            }
+            $found = true;
+            foreach ($element->childNodes as $child) {
+                if ($child->nodeType === XML_TEXT_NODE && trim((string)$child->nodeValue) !== '') {
+                    continue 2;
+                }
+            }
+        }
+
+        // Cek apakah masih ada teks di luar tag strong/b/u.
+        $textOutside = '';
+        foreach ($root->childNodes as $child) {
+            if ($child->nodeType === XML_TEXT_NODE) {
+                $textOutside .= $child->nodeValue;
+            } elseif ($child->nodeType === XML_ELEMENT_NODE && !in_array($child->localName, ['strong', 'b', 'u'], true)) {
+                $textOutside .= HtmlSanitizer::toPlainText($doc->saveHTML($child));
+            }
+        }
+
+        return $found && $allStyled && trim($textOutside) === '';
+    }
+
+    /**
+     * @param array<int, array<int, array{html:string, plain:string}>> $cells
+     */
+    private function tableColumnCount(array $cells): int
+    {
+        $max = 0;
+        foreach ($cells as $row) {
+            $max = max($max, count($row));
+        }
+        return $max;
+    }
+
+    private function looksLikeMatching(string $html): bool
+    {
+        return (bool)preg_match('/jodohkan|pasangkan|hubungkan|match/iu', HtmlSanitizer::toPlainText($html));
+    }
+
+    /**
+     * Tentukan apakah blok setelah opsi masih lanjutan opsi yang sama atau
+     * sudah menjadi bagian naskah soal. Paragraf RTL, tabel, dan paragraf
+     * panjang diperlakukan sebagai naskah agar tidak menempel ke opsi akhir.
+     *
+     * @param array<string, mixed> $block
+     * @param array<int, array<string, mixed>> $options
+     */
+    private function isOptionContinuation(array $block, array $options): bool
+    {
+        if (!empty($block['rtl']) || ($block['kind'] ?? '') === 'table') {
+            return false;
+        }
+
+        $plain = trim((string)($block['plain'] ?? ''));
+        if ($plain === '') {
+            return !empty($block['images']);
+        }
+        if (mb_strlen($plain) > 160) {
+            return false;
+        }
+
+        $last = end($options);
+        $lastText = $last !== false ? HtmlSanitizer::toPlainText($this->composeHtml((array)($last['parts'] ?? []))) : '';
+        if (preg_match('/[.!?;:]$/u', trim($lastText)) === 1) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function looksLikeEssay(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(jelaskan|uraikan|sebutkan|tuliskan|bandingkan|analisis|mengapa|bagaimana|deskripsikan|berikan|hitunglah|tentukan|buktikan|simpulkan)\b/iu',
+            $text
+        );
+    }
+
+    private function looksLikeTrueFalse(string $text): bool
+    {
+        return (bool)preg_match('/\b(benar|salah|true|false)\b/iu', $text);
+    }
+
+    private function hasExplicitLetterKey(string $key): bool
+    {
+        return $this->normalizeKeyLetters($key) !== [];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function normalizeKeyLetters(string $key): array
+    {
+        $key = strtoupper(trim($key));
+        $key = rtrim($key, " .:;,)");
+        $key = preg_replace('/\s+/u', ' ', $key) ?? $key;
+
+        // Hanya terima bentuk kunci huruf: "A", "A, C", "A dan C", "A/C".
+        if (preg_match('/^[A-H](?:\s*(?:,|;|\/|&|\+|DAN|AND|ATAU|OR)?\s*[A-H])*$/u', $key) !== 1) {
+            return [];
+        }
+        if (!preg_match_all('/[A-H]/', $key, $matches)) {
+            return [];
+        }
+        return array_values(array_unique($matches[0]));
+    }
+
+    private function isShortAnswerKey(string $key): bool
+    {
+        $alternatives = $this->splitShortAnswers($key);
+        if (count($alternatives) > 1) {
+            return true;
+        }
+        return mb_strlen(trim($key)) <= 80;
+    }
+
+    private function normalizeTrueFalseKey(string $key): ?string
+    {
+        $value = strtoupper(trim($key));
+        if ($value === '') {
+            return null;
+        }
+        if (in_array($value, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA'], true)) {
+            return 'BENAR';
+        }
+        if (in_array($value, ['SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)) {
+            return 'SALAH';
+        }
+        return null;
+    }
+
+    private function guessTrueFalseFromText(string $text): ?string
+    {
+        if ($this->normalizeTrueFalseKey($text) !== null) {
+            return $this->normalizeTrueFalseKey($text);
+        }
+        return null;
+    }
+
+    /**
+     * @param array<int, array{option_key:string, option_text:string, match_text:?string, is_correct:int}> $options
+     */
+    private function isTrueFalseOptions(array $options): bool
+    {
+        if (count($options) !== 2) {
+            return false;
+        }
+        $texts = array_map(
+            static fn(array $opt): string => strtoupper(trim(HtmlSanitizer::toPlainText($opt['option_text']))),
+            $options
+        );
+        sort($texts);
+        return $texts === ['BENAR', 'SALAH']
+            || $texts === ['B', 'S']
+            || $texts === ['FALSE', 'TRUE'];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function splitShortAnswers(string $key): array
+    {
+        $parts = preg_split('/\r\n|\r|\n|\||;/', $key) ?: [];
+        $answers = [];
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part !== '') {
+                $answers[] = $part;
+            }
+        }
+        if ($answers === [] && trim($key) !== '') {
+            $answers[] = trim($key);
+        }
+        return array_values(array_unique($answers));
+    }
+
+    /**
+     * Generate Word template dengan contoh yang lolos preview apa adanya.
+     */
+    public function generateTemplate(): string
+    {
+        $subjects = $this->activeSubjects();
+        $first = $subjects[array_key_first($subjects)] ?? null;
+        $subjectLabel = $first !== null
+            ? $first['name'] . ' (' . $first['code'] . ')'
+            : 'Matematika (MAT)';
+
+        $paragraphs = [
+            ['text' => 'Template Import Bank Soal', 'bold' => true],
+            ['text' => 'Mata Pelajaran: ' . $subjectLabel],
+            ['text' => 'Format cepat: "1. soal", opsi "A. ..." sampai "H. ...", lalu "Kunci: B".'],
+            ['text' => 'PG kompleks: "Kunci: A, C".'],
+            ['text' => 'Benar/Salah: tulis "A. Benar" dan "B. Salah", lalu "Kunci: BENAR" atau "Kunci: SALAH".'],
+            ['text' => 'Esai ditulis tanpa opsi dan tanpa kunci. Kunci juga boleh dikumpulkan di "Kunci jawaban".'],
+            ['text' => 'Contoh di bawah bisa langsung dipreview. Hapus contoh lalu isi soal sendiri.', 'bold' => true],
+            ['text' => '1. Rukun Islam yang kedua adalah ...'],
+            ['text' => 'A. Membayar zakat'],
+            ['text' => 'B. Mendirikan shalat'],
+            ['text' => 'C. Berpuasa di bulan Ramadhan'],
+            ['text' => 'D. Melaksanakan ibadah haji'],
+            ['text' => 'Kunci: B'],
+            ['text' => '2. Jelaskan perbedaan teks eksposisi dan teks argumentasi!'],
+            ['text' => '3. Shalat Subuh terdiri dari empat rakaat.'],
+            ['text' => 'A. Benar'],
+            ['text' => 'B. Salah'],
+            ['text' => '4. Air mendidih pada suhu 100 derajat Celsius pada tekanan 1 atm.'],
+            ['text' => 'A. Benar'],
+            ['text' => 'B. Salah'],
+            ['text' => 'Kunci: BENAR'],
+            ['text' => 'Kunci jawaban', 'bold' => true],
+            ['text' => '3. SALAH'],
+        ];
+
+        $body = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            . ' xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>';
+        foreach ($paragraphs as $paragraph) {
+            $runProps = !empty($paragraph['bold']) ? '<w:rPr><w:b/></w:rPr>' : '';
+            $text = htmlspecialchars((string)$paragraph['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $body .= '<w:p><w:r>' . $runProps . '<w:t xml:space="preserve">' . $text . '</w:t></w:r></w:p>';
+        }
+        $body .= '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+            . '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>'
+            . '</w:body></w:document>';
+
+        $tmp = tempnam(sys_get_temp_dir(), 'tpl_w_');
+        if ($tmp === false) {
+            throw new HttpException(500, 'Gagal membuat berkas template Word.');
+        }
+        $path = $tmp . '.docx';
+        @unlink($tmp);
+
+        $zip = new ZipArchive();
+        if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new HttpException(500, 'Gagal menulis berkas template Word.');
+        }
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/styles.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'
+            . '<w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>'
+            . '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+            . '</w:styles>'
+        );
+        $zip->addFromString('word/document.xml', $body);
+        $zip->close();
+
+        return $path;
+    }
+
+    private function normalizeText(string $text): string
+    {
+        $text = mb_strtolower(trim($text), 'UTF-8');
+        return preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? $text;
+    }
+
+    private function tempBase(): string
+    {
+        $base = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+        $path = $base . '/storage/tmp/question-import';
+        if (!is_dir($path)) {
+            @mkdir($path, 0755, true);
+        }
+        return $path;
+    }
+
+    private function cleanupOldTempDirs(): void
+    {
+        $base = $this->tempBase();
+        $entries = @scandir($base);
+        if ($entries === false) {
+            return;
+        }
+        $limit = time() - self::TEMP_TTL;
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $base . DIRECTORY_SEPARATOR . $entry;
+            if (is_dir($path) && @filemtime($path) !== false && @filemtime($path) < $limit) {
+                $this->removeDir($path);
+            }
+        }
+    }
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = @scandir($dir);
+        if ($items === false) {
+            return;
+        }
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $item;
+            if (is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+}

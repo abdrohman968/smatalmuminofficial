@@ -1,0 +1,5 @@
+# Media publik tidak boleh mengeksekusi skrip.
+<FilesMatch "\.(php|phtml|phar|cgi|pl|py|sh|asp|aspx|jsp)$">
+    Require all denied
+</FilesMatch>
+Options -Indexes

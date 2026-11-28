@@ -1,0 +1,691 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use PDO;
+use App\Core\Auth;
+use App\Core\Csrf;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Repositories\ExamRepository;
+use App\Repositories\SubjectRepository;
+use App\Repositories\ClassRepository;
+use App\Services\TokenService;
+use App\Services\AuditService;
+use App\Services\TeacherScope;
+use DateTimeImmutable;
+use DateTimeZone;
+
+final class ExamController
+{
+    public function __construct(
+        private PDO $db,
+        private ExamRepository $exams,
+        private SubjectRepository $subjects,
+        private ClassRepository $classes,
+        private TokenService $tokens,
+        private AuditService $audit
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        $page = max(1, (int)($request->query('page') ?? 1));
+        $search = $request->query('search') ?: null;
+        $subjectId = $request->query('subject_id') !== null && $request->query('subject_id') !== '' ? (int)$request->query('subject_id') : null;
+        $status = $request->query('status') ?: null;
+
+        $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
+
+        $pagination = $this->exams->paginate($page, 12, $search, $subjectId, $status, null, $scopedSubjectIds);
+        $allSubjects = $this->subjects->allActive();
+        if ($scopedSubjectIds !== null) {
+            $allSubjects = array_values(array_filter(
+                $allSubjects,
+                static fn (array $s): bool => in_array((int)$s['id'], $scopedSubjectIds, true)
+            ));
+        }
+
+        Response::view('admin/exams/index', [
+            'user' => $user,
+            'exams' => $pagination['data'],
+            'pagination' => $pagination,
+            'subjects' => $allSubjects,
+            'classes' => $this->classes->allActive(),
+            'filters' => [
+                'search' => $search ?? '',
+                'subject_id' => $subjectId ?? '',
+                'status' => $status ?? '',
+            ],
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function showCreate(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $allSubjects = $this->subjects->allActive();
+        $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
+        if ($scopedSubjectIds !== null) {
+            $allSubjects = array_values(array_filter(
+                $allSubjects,
+                static fn (array $s): bool => in_array((int)$s['id'], $scopedSubjectIds, true)
+            ));
+        }
+
+        // Get active classes grouped by grade
+        $clsStmt = $this->db->query("SELECT id, name, grade_level, academic_year FROM classes WHERE is_active = 1 ORDER BY grade_level ASC, name ASC");
+        $allClasses = $clsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        Response::view('admin/exams/create', [
+            'user' => $user,
+            'subjects' => $allSubjects,
+            'classes' => $allClasses,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $subjectId = (int)$request->input('subject_id');
+        $title = trim((string)$request->input('title'));
+        $durationMinutes = (int)$request->input('duration_minutes');
+        $opensAtRaw = trim((string)$request->input('opens_at'));
+        $closesAtRaw = trim((string)$request->input('closes_at'));
+        $randomizeQuestions = $request->input('randomize_questions') !== null ? 1 : 0;
+        $randomizeOptions = $request->input('randomize_options') !== null ? 1 : 0;
+        $showResult = $request->input('show_result') !== null ? 1 : 0;
+        $proctorCamera = $request->input('proctor_camera') !== null ? 1 : 0;
+        $maxTabWarnings = max(1, (int)($request->input('max_tab_warnings') ?: 3));
+        $isPractice = $request->input('is_practice') !== null ? 1 : 0;
+        $maxAttempts = max(1, (int)($request->input('max_attempts') ?: 1));
+        $classIds = $this->sanitizeClassIds((array)($request->input('class_ids') ?? []));
+        $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
+
+        if ($subjectId <= 0 || $title === '' || $durationMinutes <= 0 || $opensAtRaw === '' || $closesAtRaw === '') {
+            throw new HttpException(422, 'Data ujian tidak lengkap atau format tidak valid.');
+        }
+        $this->assertExamLimits($title, $durationMinutes, $maxTabWarnings, $maxAttempts);
+
+        if ($scopedSubjectIds !== null && !in_array($subjectId, $scopedSubjectIds, true)) {
+            throw new HttpException(403, 'Mapel ujian bukan mapel yang Anda ampu.');
+        }
+        $this->assertSubjectUsable($subjectId);
+
+        // Validate time window
+        $opensAt = $this->parseExamTime($opensAtRaw, 'waktu buka ujian');
+        $closesAt = $this->parseExamTime($closesAtRaw, 'waktu selesai ujian');
+        if ($closesAt <= $opensAt) {
+            throw new HttpException(422, 'Waktu selesai ujian (closes_at) harus lebih besar daripada waktu buka (opens_at).');
+        }
+
+        // Check if duration exceeds the time window
+        $windowSeconds = $closesAt->getTimestamp() - $opensAt->getTimestamp();
+        if (($durationMinutes * 60) > $windowSeconds) {
+            throw new HttpException(422, 'Durasi ujian tidak boleh melebihi rentang waktu buka hingga selesai ujian.');
+        }
+
+        $examId = $this->exams->create([
+            'subject_id' => $subjectId,
+            'created_by' => (int)$user['id'],
+            'title' => $title,
+            'status' => 'draft',
+            'opens_at' => $opensAt->format('Y-m-d H:i:s'),
+            'closes_at' => $closesAt->format('Y-m-d H:i:s'),
+            'duration_minutes' => $durationMinutes,
+            'randomize_questions' => $randomizeQuestions,
+            'randomize_options' => $randomizeOptions,
+            'show_result' => $showResult,
+            'max_tab_warnings' => $maxTabWarnings,
+            'proctor_camera' => $proctorCamera,
+            'is_practice' => $isPractice,
+            'max_attempts' => $maxAttempts,
+        ], $classIds);
+
+        $issuedToken = $this->tokens->issue($examId, (int)$user['id'], null, null);
+
+        $this->audit->log('exams.create', 'exams', $examId, [
+            'title' => $title,
+            'subject_id' => $subjectId,
+        ]);
+        $this->audit->log('tokens.issue', 'exams', $examId, ['source' => 'exam_create']);
+
+        $_SESSION['flash_success'] = "Jadwal '{$title}' dibuat sebagai draft. Token: {$issuedToken}. Lanjutkan alokasi bank soal.";
+        Response::redirect("/admin/exams/{$examId}/questions");
+    }
+
+    public function showEdit(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $exam = $this->exams->find((int)$id);
+
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        $allSubjects = $this->subjects->allActive();
+        $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
+        if ($scopedSubjectIds !== null) {
+            $allSubjects = array_values(array_filter(
+                $allSubjects,
+                static fn (array $s): bool => in_array((int)$s['id'], $scopedSubjectIds, true)
+            ));
+        }
+        // Mapel yang sudah dipakai ujian tetap perlu tampil walau sudah nonaktif,
+        // supaya menyimpan form tidak mengganti subject_id secara diam-diam.
+        $currentSubject = $this->subjectForEdit((int)$exam['subject_id']);
+        if ($currentSubject !== null && (int)$currentSubject['is_active'] !== 1) {
+            $knownSubjectIds = array_map('intval', array_column($allSubjects, 'id'));
+            if (!in_array((int)$currentSubject['id'], $knownSubjectIds, true)
+                && ($scopedSubjectIds === null || in_array((int)$currentSubject['id'], $scopedSubjectIds, true))
+            ) {
+                $allSubjects[] = $currentSubject;
+            }
+        }
+
+        $clsStmt = $this->db->query("SELECT id, name, grade_level, academic_year, is_active FROM classes WHERE is_active = 1 ORDER BY grade_level ASC, name ASC");
+        $allClasses = $clsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $inactiveClassStmt = $this->db->prepare(
+            "SELECT c.id, c.name, c.grade_level, c.academic_year, c.is_active
+             FROM classes c
+             JOIN exam_classes ec ON ec.class_id = c.id
+             WHERE ec.exam_id = ? AND c.is_active = 0
+             ORDER BY c.grade_level ASC, c.name ASC"
+        );
+        $inactiveClassStmt->execute([(int)$exam['id']]);
+        $knownClassIds = array_map('intval', array_column($allClasses, 'id'));
+        foreach ($inactiveClassStmt->fetchAll(PDO::FETCH_ASSOC) as $class) {
+            if (!in_array((int)$class['id'], $knownClassIds, true)) {
+                $allClasses[] = $class;
+                $knownClassIds[] = (int)$class['id'];
+            }
+        }
+
+        Response::view('admin/exams/edit', [
+            'user' => $user,
+            'exam' => $exam,
+            'subjects' => $allSubjects,
+            'classes' => $allClasses,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        // Configuration change protection for active attempts
+        if ((int)$exam['active_sessions_count'] > 0) {
+            throw new HttpException(409, 'Konfigurasi ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif).');
+        }
+
+        $subjectId = (int)$request->input('subject_id');
+        $title = trim((string)$request->input('title'));
+        $durationMinutes = (int)$request->input('duration_minutes');
+        $opensAtRaw = trim((string)$request->input('opens_at'));
+        $closesAtRaw = trim((string)$request->input('closes_at'));
+        $randomizeQuestions = $request->input('randomize_questions') !== null ? 1 : 0;
+        $randomizeOptions = $request->input('randomize_options') !== null ? 1 : 0;
+        $showResult = $request->input('show_result') !== null ? 1 : 0;
+        $proctorCamera = $request->input('proctor_camera') !== null ? 1 : 0;
+        $maxTabWarnings = max(1, (int)($request->input('max_tab_warnings') ?: 3));
+        $isPractice = $request->input('is_practice') !== null ? 1 : 0;
+        $maxAttempts = max(1, (int)($request->input('max_attempts') ?: 1));
+        $classIds = $this->sanitizeClassIds((array)($request->input('class_ids') ?? []), (int)$id);
+
+        if ($subjectId <= 0 || $title === '' || $durationMinutes <= 0 || $opensAtRaw === '' || $closesAtRaw === '') {
+            throw new HttpException(422, 'Data ujian tidak lengkap atau format tidak valid.');
+        }
+        $this->assertExamLimits($title, $durationMinutes, $maxTabWarnings, $maxAttempts);
+
+        $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
+        if ($scopedSubjectIds !== null && !in_array($subjectId, $scopedSubjectIds, true)) {
+            throw new HttpException(403, 'Mapel ujian bukan mapel yang Anda ampu.');
+        }
+        $this->assertSubjectUsable($subjectId, (int)$exam['subject_id']);
+
+        $opensAt = $this->parseExamTime($opensAtRaw, 'waktu buka ujian');
+        $closesAt = $this->parseExamTime($closesAtRaw, 'waktu selesai ujian');
+        if ($closesAt <= $opensAt) {
+            throw new HttpException(422, 'Waktu selesai ujian (closes_at) harus lebih besar daripada waktu buka (opens_at).');
+        }
+
+        $windowSeconds = $closesAt->getTimestamp() - $opensAt->getTimestamp();
+        if (($durationMinutes * 60) > $windowSeconds) {
+            throw new HttpException(422, 'Durasi ujian tidak boleh melebihi rentang waktu buka hingga selesai ujian.');
+        }
+
+        $this->exams->update((int)$id, [
+            'subject_id' => $subjectId,
+            'title' => $title,
+            'duration_minutes' => $durationMinutes,
+            'opens_at' => $opensAt->format('Y-m-d H:i:s'),
+            'closes_at' => $closesAt->format('Y-m-d H:i:s'),
+            'randomize_questions' => $randomizeQuestions,
+            'randomize_options' => $randomizeOptions,
+            'show_result' => $showResult,
+            'max_tab_warnings' => $maxTabWarnings,
+            'proctor_camera' => $proctorCamera,
+            'is_practice' => $isPractice,
+            'max_attempts' => $maxAttempts,
+        ], $classIds);
+
+        $this->audit->log('exams.update', 'exams', (int)$id, [
+            'title' => $title,
+            'subject_id' => $subjectId,
+        ]);
+        if ((int)$exam['subject_id'] !== $subjectId) {
+            $this->audit->log('exams.pool_cleared', 'exams', (int)$id, [
+                'from_subject_id' => (int)$exam['subject_id'],
+                'to_subject_id' => $subjectId,
+            ]);
+        }
+
+        $_SESSION['flash_success'] = 'Konfigurasi ujian diperbarui. Kelola token melalui menu Token Ujian.';
+        Response::redirect('/admin/exams');
+    }
+
+    public function showQuestions(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $exam = $this->exams->find((int)$id);
+
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        // Available questions from bank for this subject
+        $qStmt = $this->db->prepare(
+            "SELECT q.id, q.question_type, q.question_text, q.difficulty, q.default_points, q.created_at,
+                    u.full_name AS creator_name
+             FROM questions q
+             JOIN users u ON u.id = q.created_by
+             WHERE q.subject_id = ? AND q.is_active = 1
+             ORDER BY q.id DESC"
+        );
+        $qStmt->execute([$exam['subject_id']]);
+        $availableQuestions = $qStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        Response::view('admin/exams/questions', [
+            'user' => $user,
+            'exam' => $exam,
+            'availableQuestions' => $availableQuestions,
+            'poolIds' => $exam['pool_question_ids'] ?? [],
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function updateQuestions(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        if ((int)$exam['active_sessions_count'] > 0) {
+            throw new HttpException(409, 'Kumpulan soal ujian tidak dapat diubah karena sedang ada peserta yang aktif mengerjakan.');
+        }
+
+        $selectedIds = array_values(array_unique(array_filter(
+            array_map('intval', (array)($request->input('question_ids') ?? [])),
+            static fn (int $qid): bool => $qid > 0
+        )));
+        $customPoints = (array)($request->input('points') ?? []);
+
+        // UI hanya menawarkan soal aktif pada mapel ujian; terapkan juga di server
+        // agar request yang dimanipulasi tidak memasukkan soal mapel lain.
+        if ($selectedIds !== []) {
+            $in = implode(',', array_fill(0, count($selectedIds), '?'));
+            $check = $this->db->prepare(
+                "SELECT COUNT(*) FROM questions WHERE id IN ({$in}) AND subject_id = ? AND is_active = 1"
+            );
+            $check->execute([...$selectedIds, (int)$exam['subject_id']]);
+            if ((int)$check->fetchColumn() !== count($selectedIds)) {
+                throw new HttpException(422, 'Soal yang dipilih harus aktif dan sesuai dengan mata pelajaran ujian.');
+            }
+        }
+
+        $pool = [];
+        foreach ($selectedIds as $qid) {
+            $pts = null;
+            if (isset($customPoints[$qid]) && $customPoints[$qid] !== '') {
+                if (!is_numeric($customPoints[$qid]) || !is_finite((float)$customPoints[$qid])) {
+                    throw new HttpException(422, 'Poin soal harus berupa angka.');
+                }
+                $pts = round((float)$customPoints[$qid], 2);
+                if ($pts < 0 || $pts > 99999.99) {
+                    throw new HttpException(422, 'Poin soal harus antara 0 dan 99999.99.');
+                }
+            }
+            $pool[] = [
+                'question_id' => $qid,
+                'points' => $pts,
+            ];
+        }
+
+        $this->exams->update((int)$id, [], null, $pool);
+
+        $this->audit->log('exams.update_pool', 'exams', (int)$id, [
+            'question_count' => count($pool),
+        ]);
+
+        $_SESSION['flash_success'] = 'Bank soal ujian diperbarui (' . count($pool) . ' soal terpasang).';
+        Response::redirect("/admin/exams/{$id}/questions");
+    }
+
+    public function showTokens(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $exam = $this->exams->find((int)$id);
+
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        // Scope guru: token ujian hanya boleh dilihat oleh pengampu mapelnya.
+        TeacherScope::assertExamAccess($this->db, (int)$id, (int)$user['id'], (string)$user['role']);
+
+        $this->tokens->refreshExpired((int)$id);
+        $tokens = $this->tokens->listByExam((int)$id);
+        $newPlainToken = $_SESSION['new_token_' . $id] ?? null;
+        unset($_SESSION['new_token_' . $id]);
+
+        Response::view('admin/exams/tokens', [
+            'user' => $user,
+            'exam' => $exam,
+            'tokens' => $tokens,
+            'newPlainToken' => $newPlainToken,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function issueToken(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+        TeacherScope::assertExamAccess($this->db, (int)$id, (int)$user['id'], (string)$user['role']);
+
+        $expiresAtRaw = trim((string)$request->input('expires_at'));
+        $usageLimit = $this->parseUsageLimit($request->input('usage_limit'));
+
+        $expiresAt = TokenService::toUtc($expiresAtRaw);
+
+        $plain = $this->tokens->issue((int)$id, (int)$user['id'], $expiresAt, $usageLimit);
+
+        $this->audit->log('tokens.issue', 'exams', (int)$id, [
+            'expires_at' => $expiresAt,
+            'usage_limit' => $usageLimit,
+        ]);
+
+        $_SESSION['new_token_' . $id] = $plain;
+        $_SESSION['flash_success'] = 'Token baru diterbitkan. Segera bagikan ke peserta.';
+        Response::redirect("/admin/exams/{$id}/tokens");
+    }
+
+    public function rotateToken(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+        TeacherScope::assertExamAccess($this->db, (int)$id, (int)$user['id'], (string)$user['role']);
+
+        $expiresAtRaw = trim((string)$request->input('expires_at'));
+        $usageLimit = $this->parseUsageLimit($request->input('usage_limit'));
+
+        $expiresAt = TokenService::toUtc($expiresAtRaw);
+
+        $plain = $this->tokens->rotate((int)$id, (int)$user['id'], $expiresAt, $usageLimit);
+
+        $this->audit->log('tokens.rotate', 'exams', (int)$id);
+
+        $_SESSION['new_token_' . $id] = $plain;
+        $_SESSION['flash_success'] = 'Token lama dicabut, token baru diterbitkan.';
+        Response::redirect("/admin/exams/{$id}/tokens");
+    }
+
+    public function revokeToken(Request $request, string $id, string $tokenId): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        if (!$this->tokens->revoke((int)$tokenId, (int)$id)) {
+            throw new HttpException(404, 'Token tidak ditemukan pada ujian ini.');
+        }
+
+        $this->audit->log('tokens.revoke', 'exams', (int)$id, ['token_id' => $tokenId]);
+
+        $_SESSION['flash_success'] = 'Token dicabut; peserta tidak dapat menggunakannya lagi.';
+        Response::redirect("/admin/exams/{$id}/tokens");
+    }
+
+    public function updateStatus(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        $targetStatus = (string)$request->input('status');
+        if (!in_array($targetStatus, ['draft', 'published', 'archived'], true)) {
+            throw new HttpException(422, 'Status tujuan tidak valid.');
+        }
+
+        if (in_array($targetStatus, ['archived', 'draft'], true) && (int)($exam['active_sessions_count'] ?? 0) > 0) {
+            throw new HttpException(422, 'Status ujian tidak dapat diubah karena masih ada peserta yang sedang mengerjakan.');
+        }
+
+        // Pre-publication business checks
+        if ($targetStatus === 'published') {
+            if ((int)$exam['questions_count'] === 0) {
+                throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena bank soal ujian masih kosong. Tambahkan minimal 1 butir soal.');
+            }
+            if ((int)$exam['classes_count'] === 0) {
+                throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena belum ada kelas peserta yang ditetapkan.');
+            }
+            $this->tokens->refreshExpired((int)$id);
+            if (!$this->tokens->hasUsableToken((int)$id)) {
+                throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena belum ada token aktif. Terbitkan token terlebih dahulu.');
+            }
+            $closesAt = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('UTC'));
+            if ($closesAt <= new DateTimeImmutable('now', new DateTimeZone('UTC'))) {
+                throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena jendela waktu ujian sudah berakhir.');
+            }
+        }
+
+        $this->exams->updateStatus((int)$id, $targetStatus);
+
+        $this->audit->log('exams.status_change', 'exams', (int)$id, [
+            'from' => $exam['status'],
+            'to' => $targetStatus,
+        ]);
+
+        $_SESSION['flash_success'] = "Status ujian menjadi '" . strtoupper($targetStatus) . "'.";
+        Response::redirect('/admin/exams');
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $exam = $this->exams->find((int)$id);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+
+        TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
+
+        $result = $this->exams->deleteOrArchive((int)$id);
+
+        $this->audit->log('exams.delete', 'exams', (int)$id, ['action' => $result]);
+
+        if ($result === 'archived') {
+            $_SESSION['flash_success'] = 'Ujian memiliki riwayat peserta; status diubah ke arsip demi integritas data.';
+        } else {
+            $_SESSION['flash_success'] = 'Ujian dihapus permanen.';
+        }
+
+        Response::redirect('/admin/exams');
+    }
+
+    /**
+     * @param array<mixed> $raw
+     * @return int[]
+     */
+    private function sanitizeClassIds(array $raw, ?int $examId = null): array
+    {
+        $ids = [];
+        foreach ($raw as $value) {
+            if (!is_scalar($value) || !ctype_digit((string)$value) || (int)$value <= 0) {
+                throw new HttpException(422, 'Kelas peserta tidak valid.');
+            }
+            $ids[] = (int)$value;
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("SELECT id, is_active FROM classes WHERE id IN ({$in})");
+        $stmt->execute($ids);
+        $activeById = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $activeById[(int)$row['id']] = (int)$row['is_active'] === 1;
+        }
+
+        $attached = [];
+        if ($examId !== null && $examId > 0) {
+            $attachedStmt = $this->db->prepare('SELECT class_id FROM exam_classes WHERE exam_id = ?');
+            $attachedStmt->execute([$examId]);
+            $attached = array_map('intval', $attachedStmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+
+        foreach ($ids as $id) {
+            $isActive = $activeById[$id] ?? null;
+            if ($isActive === null || ($isActive === false && !in_array($id, $attached, true))) {
+                throw new HttpException(422, 'Kelas peserta tidak ditemukan atau tidak aktif.');
+            }
+        }
+
+        return $ids;
+    }
+
+    private function assertExamLimits(string $title, int $durationMinutes, int $maxTabWarnings, int $maxAttempts): void
+    {
+        if (mb_strlen($title) > 180) {
+            throw new HttpException(422, 'Judul ujian maksimal 180 karakter.');
+        }
+        if ($durationMinutes < 1 || $durationMinutes > 600) {
+            throw new HttpException(422, 'Durasi ujian harus antara 1 dan 600 menit.');
+        }
+        if ($maxTabWarnings < 1 || $maxTabWarnings > 20) {
+            throw new HttpException(422, 'Maksimal peringatan pindah tab adalah 20.');
+        }
+        if ($maxAttempts < 1 || $maxAttempts > 10) {
+            throw new HttpException(422, 'Maksimal percobaan ujian adalah 10.');
+        }
+    }
+
+    private function parseUsageLimit(mixed $raw): ?int
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_scalar($raw) || !ctype_digit((string)$raw) || (int)$raw < 1 || (int)$raw > 100000) {
+            throw new HttpException(422, 'Batas pemakaian token harus antara 1 dan 100000.');
+        }
+
+        return (int)$raw;
+    }
+
+    private function subjectForEdit(int $subjectId): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT s.id, s.code, s.name, s.curriculum_group, s.major_id, s.class_id, s.is_active,
+                    m.name AS major_name, c.name AS class_name
+             FROM subjects s
+             LEFT JOIN majors m ON m.id = s.major_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             WHERE s.id = ?
+             LIMIT 1"
+        );
+        $stmt->execute([$subjectId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    private function assertSubjectUsable(int $subjectId, ?int $currentSubjectId = null): void
+    {
+        $stmt = $this->db->prepare('SELECT id, is_active FROM subjects WHERE id = ?');
+        $stmt->execute([$subjectId]);
+        $subject = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$subject) {
+            throw new HttpException(422, 'Mata pelajaran ujian tidak ditemukan.');
+        }
+        if ((int)$subject['is_active'] !== 1 && $subjectId !== $currentSubjectId) {
+            throw new HttpException(422, 'Mata pelajaran ujian tidak aktif.');
+        }
+    }
+
+    /**
+     * Parse datetime-local (WIB) into UTC. TokenService::toUtc already rejects
+     * malformed/impossible dates; reuse it so a bad request becomes 422, not 500.
+     */
+    private function parseExamTime(string $raw, string $label): DateTimeImmutable
+    {
+        $utc = TokenService::toUtc($raw, "Format {$label} tidak valid.");
+        if ($utc === null) {
+            throw new HttpException(422, "{$label} wajib diisi.");
+        }
+
+        return new DateTimeImmutable($utc, new DateTimeZone('UTC'));
+    }
+}
+

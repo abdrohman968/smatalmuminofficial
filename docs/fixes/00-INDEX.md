@@ -1,0 +1,136 @@
+# Catatan Perbaikan Fase 0 — Bugfix Kritikal
+
+Tanggal: 16-29 November 2026
+Status: Selesai, seluruh suite pengujian lulus (257 tests, 1396 assertions).
+
+Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
+pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
+memiliki satu file catatan tersendiri di folder ini.
+
+## Daftar Perbaikan
+
+| # | File catatan | Ringkasan | Lokasi utama |
+|---|---|---|---|
+| 1 | [01-fix-route-media-question.md](01-fix-route-media-question.md) | Route `/media/question/{filename}` gagal 500 (signature mismatch) → gambar soal tidak tampil di ujian siswa | `QuestionMediaController.php` |
+| 2 | [02-fix-teacher-scope-monitoring.md](02-fix-teacher-scope-monitoring.md) | Bug `$user` undefined + bypass `TeacherScope` pada 8 endpoint monitoring (reset, integritas, kamera, addTime, terminate, attendance) | `MonitoringController.php` |
+| 3 | [03-fix-teacher-scope-report-recalculate.md](03-fix-teacher-scope-report-recalculate.md) | Guru bisa menghitung ulang nilai sesi ujian mapel lain | `ReportController.php` |
+| 4 | [04-fix-exam-token-scope.md](04-fix-exam-token-scope.md) | Guru bisa melihat/menerbitkan/memutar/mencabut token ujian guru lain (termasuk plaintext token) | `ExamController.php` |
+| 5 | [05-fix-route-token-shadow.md](05-fix-route-token-shadow.md) | Route legacy `AdminController::issueToken` membayangi route asli halaman token → form terbitkan token salah sasaran | `routes/web.php`, `AdminController.php` |
+| 6 | [06-fix-media-copy-image.md](06-fix-media-copy-image.md) | `MediaService::copyImage()` selalu gagal → duplikat soal berbagi file gambar | `MediaService.php` |
+| 7 | [07-fix-question-image-snapshot-guard.md](07-fix-question-image-snapshot-guard.md) | Edit soal menghapus file gambar yang masih dipakai sesi ujian berjalan | `QuestionController.php` |
+| 8 | [08-hardening-crypto-app-key.md](08-hardening-crypto-app-key.md) | Fallback `APP_KEY` hardcoded → gagal keras di produksi | `Crypto.php`, `.env.example` |
+| 9 | [09-cleanup-dead-code.md](09-cleanup-dead-code.md) | Hapus dead code (`LandingController`, `landing.php`, `exam.js`) dan `cookie*.txt` berisi session ID live | beberapa file |
+| 10 | [10-hero-eyebrow-dinamis.md](10-hero-eyebrow-dinamis.md) | Eyebrow "Tahun Ajaran 2026/2027" hardcode → ikut pengaturan tahun ajaran aktif | `site/home.php` |
+| 11 | [11-go-live-hardening.md](11-go-live-hardening.md) | Kesiapan go-live: rate limit per akun, sesi ujian, skema URL HTTPS, seeder aman produksi, backup via POST+CSRF, template `.env` produksi, bersih-bersih storage | beberapa file |
+| 12 | [12-fase-2-password-siswa.md](12-fase-2-password-siswa.md) | Password awal siswa acak (bukan NIS), unduhan kredensial sekali, tambah siswa manual aman, tanpa paksaan ganti password | beberapa file |
+| 13 | [13-fase-3-ppdb-produksi.md](13-fase-3-ppdb-produksi.md) | PPDB produksi: sandi awal acak, Turnstile wajib di produksi (gagal-tertutup), validasi unggah dokumen | beberapa file |
+| 14 | [14-fase-4-operasional.md](14-fase-4-operasional.md) | Operasional kode: backup CLI + rotasi, heartbeat scheduler, status cron di health, refactor backup | beberapa file |
+| 15 | [15-fase-5-konten-branding.md](15-fase-5-konten-branding.md) | Konten & branding: samakan nama app, seed konten draf, teacher import password acak, panduan | beberapa file |
+| 16 | [16-tampil-password-admin.md](16-tampil-password-admin.md) | Kolom Password di Data Siswa/Data Guru portal admin: salinan terenkripsi, tampil/disembunyikan, hanya admin | beberapa file |
+| 17 | [17-fix-exam-status-publish.md](17-fix-exam-status-publish.md) | Tidak ada UI untuk mengubah draft → published: tombol Publikasikan/Arsipkan + validasi status | `exams/index.php`, `ExamController.php` |
+| 18 | [18-fix-question-option-snapshot-fk.md](18-fix-question-option-snapshot-fk.md) | FK snapshot opsi menghalangi edit soal yang sudah dipakai ujian; migrasi lepas FK | migrasi `000070`, `QuestionRepository.php` |
+| 19 | [19-fix-monitoring-reset-selected-param-order.md](19-fix-monitoring-reset-selected-param-order.md) | Reset terpilih guru tidak berfungsi karena urutan bind parameter terbalik | `MonitoringController.php` |
+| 20 | [20-fix-token-expiry-timezone.md](20-fix-token-expiry-timezone.md) | `expires_at` token ditulis jam WIB tapi dibaca sebagai UTC; konversi ke UTC + tampilan WIB | `TokenService.php`, `ExamController.php`, `tokens.php` |
+| 21 | [21-fix-monitoring-integrity-xss-menu.md](21-fix-monitoring-integrity-xss-menu.md) | Stored XSS pada log integritas lewat `innerHTML`, dan menu aktif detail monitoring salah | `monitoring/show.php` |
+| 22 | [22-audit-manajemen-soal-lanjutan.md](22-audit-manajemen-soal-lanjutan.md) | Dokumen induk status audit Manajemen Soal: 9 temuan selesai semua, tanpa backlog | `docs/fixes/` |
+| 23 | [23-fix-exam-create-scope-init.md](23-fix-exam-create-scope-init.md) | `$scopedSubjectIds` dipakai sebelum didefinisikan saat create ujian; inisialisasi + tes teacher-scope | `ExamController.php` |
+| 24 | [24-fix-exam-card-token-link.md](24-fix-exam-card-token-link.md) | Kartu jadwal tidak punya jalur ke halaman kelola token; ikon tautan ditambah | `exams/index.php` |
+| 25 | [25-fix-hide-majors-sidebar-menu.md](25-fix-hide-majors-sidebar-menu.md) | Menu "Data Jurusan" masih tampil walau FASE-3 menghapusnya; route lama tetap dipertahankan | `layouts/admin.php` |
+| 26 | [26-fix-exam-pagination-duplicate.md](26-fix-exam-pagination-duplicate.md) | `.exam-pagination` didefinisikan dua kali dan saling menimpa; disatukan tanpa mengubah tampilan + cache-buster css | `app.css`, `layouts/admin.php`, `layouts/student.php` |
+| 27 | [27-audit-cbt-ujian-lanjutan.md](27-audit-cbt-ujian-lanjutan.md) | Audit ulang penuh CBT/Ujian: 7 temuan (tanggal invalid 500, alokasi soal lintas mapel, scope form edit, rate-limit pengawasan/proctor, MIME WebP, JS nama peserta, 404 koreksi esai) | `TokenService.php`, `ExamController.php`, `CheatEventService.php`, `ProctorShotService.php`, `MonitoringController.php`, `StudentExamController.php`, `ReportController.php`, `monitoring/show.php` |
+| 28 | [28-audit-manajemen-soal-integrasi-fitur.md](28-audit-manajemen-soal-integrasi-fitur.md) | Audit ulang Manajemen Soal: editor pembahasan & tombol Saran AI, duplikat/ekspor topik, validasi mapel-kelas, TTL batch import, draf form | `_form.php`, `QuestionController.php`, `QuestionRepository.php`, `QuestionExportService.php`, `QuestionImportService.php` |
+| 29 | [29-tata-letak-kartu-bank-soal-3-kolom.md](29-tata-letak-kartu-bank-soal-3-kolom.md) | Kartu folder Bank Soal dari 4 kolom menjadi 3 kolom, jarak lebih longgar, ruang bawah ditambah, tinggi kartu mengikuti tinggi layar, header biru + badge kuning, baris Dibuat/Status, tombol Lihat/Edit; cache-buster CSS `20261127f` | `app.css`, `layouts/admin.php`, `layouts/student.php` |
+| 30 | [30-fix-confirm-modal-backdrop-shift.md](30-fix-confirm-modal-backdrop-shift.md) | Overlay dialog konfirmasi bergeser/font jadi blur: hapus `backdrop-filter` dan animasi, dialog tidak mengubah scrollbar/lebar konten; cache-buster `20261127i` | `app.js`, `app.css`, `layouts/admin.php`, `layouts/student.php` |
+| 31 | [31-import-soal-kartu-bank-soal.md](31-import-soal-kartu-bank-soal.md) | Tombol Import Soal di kartu mapel belum membawa `subject_id`; prefill juga hilang saat batal dari pratinjau | `folders.php`, `QuestionController.php`, `import_preview.php`, `QuestionWebRoutesTest.php` |
+| 32 | [32-tampilan-import-bank-soal.md](32-tampilan-import-bank-soal.md) | Tampilan Import Bank Soal: tombol pilih file dan pratinjau jelas, teks ringkas, template Word ditambahkan di samping Excel; cache-buster `20261127j` | `import.php`, `import_preview.php`, `app.css`, `WordQuestionImportService.php`, `QuestionController.php`, `routes/web.php`, tes |
+| 33 | [33-jarak-back-link-import-bank-soal.md](33-jarak-back-link-import-bank-soal.md) | Tautan `Kembali ke Bank Soal` terlalu dekat dengan judul; tautan dibuat flex scoped dan jaraknya naik jadi 14 px tanpa mengubah halaman lain; cache-buster `20261127k` | `import.php`, `app.css`, `layouts/admin.php`, `layouts/student.php`, `QuestionWebRoutesTest.php` |
+| 34 | [34-hapus-pembahasan-dari-template-import.md](34-hapus-pembahasan-dari-template-import.md) | Kolom dan contoh `pembahasan` dihapus dari template Excel serta dua baris `Pembahasan:` dihapus dari template Word; parser berkas lama tetap kompatibel | `QuestionImportService.php`, `WordQuestionImportService.php`, `QuestionImportServiceTest.php`, `WordQuestionImportServiceTest.php` |
+| 35 | [35-format-import-urutan-jenis-soal-dan-posisi-tombol-kembali.md](35-format-import-urutan-jenis-soal-dan-posisi-tombol-kembali.md) | Format impor jadi tabel mudah dipindai, tabel bank soal diurutkan PG, Benar/Salah, lalu Esai, dan tautan kembali dipindah ke kanan atas sejajar judul; cache-buster `20261127l` | `import.php`, `app.css`, `QuestionTypes.php`, `QuestionRepository.php`, dua service template, tes |
+| 36 | [36-contoh-benar-salah-template-import.md](36-contoh-benar-salah-template-import.md) | Contoh Benar/Salah dilengkapi menjadi dua kunci, `SALAH` dan `BENAR`, di template Excel dan Word; kartu `Format cepat` ikut memberi contoh pendek | `import.php`, `QuestionImportService.php`, `WordQuestionImportService.php`, tes |
+| 37 | [37-auto-format-rumus-dan-arab-saat-import.md](37-auto-format-rumus-dan-arab-saat-import.md) | Rumus MTK/IPA dan teks Arab terbaca otomatis saat import tanpa petunjuk baru: teks polos jadi HTML aman, Arab dapat arah tulis, kunci jawaban rumus tetap cocok; cache-buster `20261127m` | `MathText.php`, `HtmlSanitizer.php`, `QuestionImportService.php`, `DocxReader.php`, `GradingService.php`, `app.css`, tes |
+| 38 | [38-audit-lihat-edit-soal.md](38-audit-lihat-edit-soal.md) | Audit Lihat/Edit Soal: rumus terbaca di daftar, pembahasan tampil di pratinjau, draf edit tidak menimpa identitas atau bocor, mapel/kelas nonaktif tetap terpilih, area sentuh 44 px; cache-buster `20261127n` | `HtmlSanitizer.php`, `GradingService.php`, `QuestionController.php`, `_preview_modal.php`, `index.php`, `edit.php`, `app.css`, tes |
+| 39 | [39-sembunyikan-folder-umum-kosong.md](39-sembunyikan-folder-umum-kosong.md) | Folder `Umum (Tanpa Kelas)` tidak muncul saat kosong, tetap muncul saat masih menyimpan soal tanpa kelas; cache-buster `20261127n` saat itu | `QuestionController.php`, `QuestionWebRoutesTest.php` |
+| 40 | [40-ukuran-font-header-tabel-sub-folder.md](40-ukuran-font-header-tabel-sub-folder.md) | Header tabel sub folder Bank Soal naik dari 10 px menjadi 12 px, cakupan scoped, cache-buster `20261127o`, diperluas di Fix 41 | `app.css`, layout admin, layout siswa |
+| 41 | [41-font-tabel-semua-menu.md](41-font-tabel-semua-menu.md) | Ukuran font tabel dinaikkan di semua menu: isi 13,5 px dan header 12 px, termasuk ponsel dan tabel integritas; cache-buster `20261127p` | `app.css`, layout admin, layout siswa |
+| 42 | [42-modal-jadwal-ujian-padat-rapih.md](42-modal-jadwal-ujian-padat-rapih.md) | Modal Jadwal Ujian dipadatkan jadi grid tiga kolom, reset `$locked`/`$fieldPrefix` agar form create tidak disable, area sentuh 44 px di ponsel; cache-buster `20261127q` | `index.php`, `_form_fields.php`, `app.css`, layout admin, layout siswa, `ExamWebRoutesTest` |
+| 43 | [43-audit-jadwal-ujian-validasi-dan-pengamanan.md](43-audit-jadwal-ujian-validasi-dan-pengamanan.md) | Sisa 13 temuan audit Jadwal Ujian: validasi kelas/batas server, publish aman, token hanya tampil sekali, rate-limit tebakan, guard sesi aktif antar-TOR, rotasi transaksional, status kedaluwarsa, audit token awal | `ExamController.php`, `ExamRepository.php`, `ExamService.php`, `TokenService.php`, `StudentExamController.php`, `TokenAttemptLimiter.php`, views exams, tes |
+| 44 | [44-audit-monitoring-akurasi-dan-pengamanan.md](44-audit-monitoring-akurasi-dan-pengamanan.md) | Audit Monitoring: sesi terakhir per siswa, scope siswa belum mulai, filter mapel konsisten, poll ringan, batas waktu add-time/reset, presensi dan reset massal valid, checkbox massal sesuai status, indeks sesi baru | `MonitoringController.php`, `MonitoringService.php`, `monitoring/index.php`, migrasi `000071`, schema, tes |
+
+## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
+
+- `tests/Integration/ExamWebRoutesTest.php` — render tombol status dan tautan
+  kelola token, POST publish, publish tanpa soal ditolak, `expires_at` token
+  tersimpan dalam UTC, serta create ujian oleh guru sesuai/pada luar mapel
+  yang diampu.
+- `tests/Unit/QuestionRepositoryTest.php` — edit soal yang dipakai sesi tetap
+  berhasil dan snapshot opsi lama tidak berubah.
+- `tests/Integration/MonitoringWebRoutesTest.php` — reset terpilih oleh guru
+  sesuai scope, menu aktif detail monitoring, dan render event integritas aman.
+- `tests/Unit/TokenServiceTest.php` — konversi masa berlaku WIB → UTC.
+- `tests/Integration/MasterDataWebRoutesTest.php` — sidebar tidak menampilkan
+  menu Data Jurusan, tetapi route `/admin/majors` tetap render.
+- `tests/Unit/MediaServiceTest.php` — 2 kasus baru: `copyImage()` berhasil untuk JPG dan `copyImage()` null untuk file tidak ada.
+- `tests/Unit/QuestionMediaControllerSignatureTest.php` — mencegah regresi signature `show(Request, string)`.
+- `tests/Unit/CryptoKeyHardeningTest.php` — fail-fast `APP_KEY` di produksi; fallback masih diizinkan di mode debug/local.
+- `tests/Unit/TokenServiceTest.php` — tambahan penolakan tanggal relatif/mustahil (422).
+- `tests/Unit/CheatEventServiceTest.php` — rate limit 30 event/menit per sesi (429 sebelum event ke-31 disimpan).
+- `tests/Unit/ProctorShotServiceTest.php` — MIME snapshot JPEG/PNG/WebP.
+- `tests/Integration/ExamWebRoutesTest.php` — tambahan: tanggal jadwal invalid 422, alokasi soal lintas mapel ditolak, form edit mengikuti scope guru.
+- `tests/Integration/MonitoringWebRoutesTest.php` — nama peserta dengan apostrof/newline dienkripsi sebagai literal JS.
+- `tests/Integration/ReportWebRoutesTest.php` — `answerId` invalid pada koreksi esai → 404.
+- `tests/Integration/QuestionWebRoutesTest.php` — duplikat soal mempertahankan
+  `class_id`/`topic`, serta `subject_id`/`class_id` tidak dikenal ditolak 422
+  dengan pesan di form.
+- `tests/Unit/QuestionImportServiceTest.php` — ekspor memuat kolom `topik`
+  dan nilainya bertahan setelah file diekspor lalu diimpor ulang.
+- `tests/Unit/HtmlSanitizerTest.php` — teks polos berubah jadi rumus aman,
+  `data-plain` tersimpan, dan paragraf Arab mendapat `dir="auto"`.
+- `tests/Unit/GradingNewTypesTest.php` — normalisasi jawaban memakai padanan
+  teks rumus, bukan hasil `strip_tags()`.
+- `tests/Unit/QuestionImportServiceTest.php` — commit Excel menyimpan hasil
+  konversi rumus dan Arab.
+- `tests/Unit/WordQuestionImportServiceTest.php` — Arab tanpa `<w:bidi/>`
+  tetap mendapat `dir="rtl"`.
+- `tests/Unit/HtmlSanitizerTest.php` — tambahan assertion `data-plain`
+  dibaca kembali sebagai teks asli oleh `toPlainText()`.
+- `tests/Integration/QuestionWebRoutesTest.php` — pratinjau 200 dengan
+  pembahasan dan rumus, 404 untuk soal tidak ada, 403 untuk guru lain,
+  POST edit ke route canonical, draf edit tidak menimpa identitas atau bocor,
+  serta opsi mapel/kelas nonaktif tetap terpilih.
+- `tests/Integration/QuestionWebRoutesTest.php` — folder umum kosong tidak
+  dirender, dan folder umum yang masih menyimpan soal tetap punya tautan
+  `class_id=0`.
+- `tests/Integration/ExamWebRoutesTest.php` — modal create tidak mewarisi
+  `$locked` atau `$fieldPrefix` dari modal edit terakhir, ID field tetap
+  `exam_title`, dan struktur grid padat tetap dirender.
+- `tests/Integration/ExamWebRoutesTest.php`: validasi ID kelas dan batas server,
+  pool soal dibersihkan saat mapel berganti, publish menolak tanpa token/lalu
+  waktu, transisi draft dicek saat sesi aktif, token mentah tidak muncul ulang,
+  token kedaluwarsa diturunkan, kuota `0` ditolak, update tidak memutar token
+  diam-diam, form edit mempertahankan mapel/kelas nonaktif, dan revoke menolak
+  ujian tidak ada.
+- `tests/Integration/CbtFeaturesWebRoutesTest.php`: tebakan token siswa
+  dibatasi setelah 8 kegagalan pada route `/api/exams/{id}/start`.
+- `tests/Unit/TokenAttemptLimiterTest.php`: 8 kegagalan memblokir percobaan
+  kesembilan, sukses menghapus counter, mode testing tidak menulis counter.
+- `tests/Unit/TokenServiceTest.php`: kuota `0`/berlebih ditolak, revoke token
+  tidak dikenal mengembalikan `false`, refresh kedaluwarsa tanpa pemakaian,
+  `hasUsableToken()` memeriksa expiry dan kuota, serta daftar token tidak
+  mengandung plaintext.
+- `tests/Unit/MonitoringServiceTest.php`: ringkasan dan peserta memakai sesi
+  terakhir, `addTime` dibatasi `closes_at` dan menolak jendela tutup, reset
+  menolak jendela tutup, presensi menolak non-peserta serta memotong catatan,
+  dan log integritas dibatasi 200 event.
+- `tests/Integration/MonitoringWebRoutesTest.php`: poll hanya mengembalikan
+  metrik, reset terpilih menolak id cacat/lebih dari 200, add-time/presensi
+  menolak kondisi tidak sah, scope guru tetap menampilkan siswa yang belum
+  memulai ujian, filter mapel memakai sesi mapel terpilih, dan checkbox reset
+  massal hanya muncul untuk sesi `expired`/`cancelled`.
+
+## Hasil Verifikasi
+
+`php vendor/bin/phpunit` → `OK (257 tests, 1396 assertions)`, exit code 0.
+
+Migrasi baru yang wajib dipakai sebelum rilis:
+`2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18) dan
+`2026_11_29_000071_add_monitoring_session_indexes.php` (lihat catatan 44).

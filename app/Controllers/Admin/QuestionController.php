@@ -1,0 +1,1191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use PDO;
+use RuntimeException;
+use App\Core\Auth;
+use App\Core\Csrf;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\SubjectGroup;
+use App\Repositories\QuestionRepository;
+use App\Repositories\SubjectRepository;
+use App\Repositories\ClassRepository;
+use App\Services\AiQuestionService;
+use App\Services\HtmlSanitizer;
+use App\Services\MediaService;
+use App\Services\QuestionImportService;
+use App\Services\WordQuestionImportService;
+use App\Services\QuestionExportService;
+use App\Services\AuditService;
+use App\Support\QuestionTypes;
+
+final class QuestionController
+{
+    private ?AiQuestionService $aiService = null;
+
+    public function __construct(
+        private PDO $db,
+        private QuestionRepository $questions,
+        private SubjectRepository $subjects,
+        private ClassRepository $classes,
+        private MediaService $media,
+        private QuestionImportService $imports,
+        private WordQuestionImportService $wordImports,
+        private QuestionExportService $exports,
+        private AuditService $audit
+    ) {}
+
+    /**
+     * Cek apakah file gambar soal masih direferensikan snapshot sesi ujian
+     * yang sedang berjalan (status in_progress dan belum melewati ends_at).
+     * Bila ya, file fisik tidak boleh dihapus agar sesi berjalan tidak
+     * kehilangan gambarnya (snapshot hanya menyimpan path, bukan isi file).
+     */
+    private function imageUsedByActiveSession(string $imagePath): bool
+    {
+        $stmt = $this->db->prepare(
+            "SELECT 1
+             FROM exam_session_questions sq
+             JOIN exam_sessions s ON s.id = sq.session_id
+             WHERE sq.image_path_snapshot = ?
+               AND s.status = 'in_progress'
+               AND s.ends_at > UTC_TIMESTAMP()
+             LIMIT 1"
+        );
+        $stmt->execute([$imagePath]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function index(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $createdBy = ($user['role'] === 'teacher') ? (int)$user['id'] : null;
+
+        $subjectId = $request->query('subject_id') !== null && $request->query('subject_id') !== ''
+            ? (int)$request->query('subject_id')
+            : null;
+        $subjectId = $subjectId !== null && $subjectId > 0 ? $subjectId : null;
+
+        // Halaman utama Bank Soal menampilkan folder mata pelajaran.
+        if ($subjectId === null) {
+            $search = trim((string)($request->query('search') ?? ''));
+            $mapelId = (int)($request->query('mapel_id') ?? 0);
+            $classId = (int)($request->query('class_id') ?? 0);
+            $groupRaw = trim((string)($request->query('group') ?? ''));
+            $groupFilter = SubjectGroup::isValid($groupRaw) && $groupRaw !== ''
+                ? SubjectGroup::normalize($groupRaw)
+                : null;
+
+            Response::view('admin/questions/folders', [
+                'user' => $user,
+                'folders' => $this->questions->subjectSummaries(
+                    $createdBy,
+                    $search,
+                    $mapelId > 0 ? $mapelId : null,
+                    $classId > 0 ? $classId : null,
+                    $groupFilter
+                ),
+                'subjects' => $this->subjects->allActive(),
+                'classes' => $this->classes->allActive(),
+                'csrf' => Csrf::token(),
+                'groupLabels' => SubjectGroup::labels(),
+                'filters' => [
+                    'search' => $search,
+                    'mapel_id' => $mapelId,
+                    'class_id' => $classId,
+                    'group' => $groupFilter,
+                ],
+            ]);
+            return;
+        }
+
+        $subject = $this->subjects->find($subjectId);
+        if (!$subject) {
+            throw new HttpException(404, 'Mata pelajaran tidak ditemukan.');
+        }
+
+        $rawClassId = $request->query('class_id');
+        if ($rawClassId === null || $rawClassId === '') {
+            $classFolders = $this->questions->classSummaries($subjectId, $createdBy);
+
+            Response::view('admin/questions/class_folders', [
+                'user' => $user,
+                'subject' => $subject,
+                'classFolders' => $classFolders,
+                'classGroups' => $this->buildClassGroups($classFolders),
+                'csrf' => Csrf::token(),
+            ]);
+            return;
+        }
+
+        $classIdFilter = $rawClassId === 'all' ? null : (int)$rawClassId;
+        $selectedClass = ($classIdFilter !== null && $classIdFilter > 0) ? $this->classes->find($classIdFilter) : null;
+
+        $page = max(1, (int)($request->query('page') ?? 1));
+        $search = $request->query('search') ?: null;
+        $questionType = QuestionTypes::normalize($request->query('type') ?: null);
+        $isActive = $request->query('status') !== null && $request->query('status') !== '' ? (int)$request->query('status') : null;
+
+        $pagination = $this->questions->paginate(
+            $page,
+            15,
+            $search,
+            $subjectId,
+            $questionType,
+            null,
+            $isActive,
+            $createdBy,
+            null,
+            $classIdFilter
+        );
+
+        Response::view('admin/questions/index', [
+            'user' => $user,
+            'questions' => $pagination['data'],
+            'pagination' => $pagination,
+            'subject' => $subject,
+            'selectedClass' => $selectedClass,
+            'classFolders' => $this->questions->classSummaries($subjectId, $createdBy),
+            'filters' => [
+                'search' => $search ?? '',
+                'subject_id' => $subjectId,
+                'class_id' => (string)$rawClassId,
+                'type' => $questionType ?? '',
+                'status' => $isActive ?? '',
+            ],
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    /**
+     * Lengkapi ringkasan kelas yang punya soal dengan kelas aktif yang masih kosong.
+     * Baris "Umum" hanya tampil bila masih menyimpan soal tanpa kelas.
+     *
+     * @param array<int, array<string, mixed>> $summaries
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildClassGroups(array $summaries): array
+    {
+        $byClass = [];
+        foreach ($summaries as $row) {
+            $byClass[(int)($row['class_id'] ?? 0)] = $row;
+        }
+
+        $groups = [];
+        if (isset($byClass[0])) {
+            $groups[] = $byClass[0];
+        }
+
+        $seen = [];
+        foreach ($this->classes->allActive() as $class) {
+            $classId = (int)$class['id'];
+            $seen[$classId] = true;
+            $groups[] = [
+                'class_id' => $classId,
+                'class_name' => (string)$class['name'],
+                'question_count' => (int)($byClass[$classId]['question_count'] ?? 0),
+                'active_count' => (int)($byClass[$classId]['active_count'] ?? 0),
+                'last_updated' => $byClass[$classId]['last_updated'] ?? null,
+            ];
+        }
+
+        // Kelas nonaktif tetap tampil bila masih menyimpan soal.
+        foreach ($byClass as $classId => $summary) {
+            if ($classId === 0 || isset($seen[$classId])) {
+                continue;
+            }
+            $groups[] = $summary;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Kelas nonaktif yang masih menyimpan soal tetap bisa dipilih saat menambah atau
+     * mengimpor soal dari sub folder tersebut.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function classOptionsForPrefill(int $classId): array
+    {
+        $classes = $this->classes->allActive();
+        if ($classId <= 0) {
+            return $classes;
+        }
+
+        foreach ($classes as $class) {
+            if ((int)$class['id'] === $classId) {
+                return $classes;
+            }
+        }
+
+        $class = $this->classes->find($classId);
+        if ($class !== null) {
+            $classes[] = $class;
+        }
+
+        return $classes;
+    }
+
+    /**
+     * Mapel nonaktif tetap tampil di form edit bila soal masih memakainya.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function subjectOptionsForQuestion(int $subjectId): array
+    {
+        $subjects = $this->subjects->allActive();
+        if ($subjectId <= 0) {
+            return $subjects;
+        }
+
+        foreach ($subjects as $subject) {
+            if ((int)$subject['id'] === $subjectId) {
+                return $subjects;
+            }
+        }
+
+        $subject = $this->subjects->find($subjectId);
+        if ($subject !== null) {
+            $subjects[] = $subject;
+        }
+
+        return $subjects;
+    }
+
+    public function showCreate(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $allSubjects = $this->subjects->allActive();
+        [$draft, $formError] = $this->pullFormDraft('create');
+        $draft = is_array($draft) ? $draft : [];
+
+        // Saat dibuka dari folder mapel/kelas, langsung pilih mapel & kelas tersebut.
+        $prefillSubjectId = (int)($request->query('subject_id') ?? 0);
+        if ($prefillSubjectId > 0 && empty($draft['subject_id'])) {
+            $draft['subject_id'] = $prefillSubjectId;
+        }
+        $prefillClassId = (int)($request->query('class_id') ?? 0);
+        if ($prefillClassId > 0 && empty($draft['class_id'])) {
+            $draft['class_id'] = $prefillClassId;
+        }
+
+        Response::view('admin/questions/create', [
+            'user' => $user,
+            'question' => $draft,
+            'subjects' => $allSubjects,
+            'classes' => $this->classOptionsForPrefill($prefillClassId),
+            'csrf' => Csrf::token(),
+            'ai_enabled' => $this->ai()->isConfigured(),
+            'form_error' => $formError,
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        try {
+            Csrf::verify($request->input('_csrf'));
+            $payload = $this->buildPayload($request);
+
+            // Image upload handling
+            $imagePath = null;
+            if (!empty($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                $imagePath = $this->media->storeQuestionImage($_FILES['image']);
+            }
+
+            $questionId = $this->questions->create([
+                'subject_id' => $payload['subject_id'],
+                'class_id' => $payload['class_id'],
+                'created_by' => (int)$user['id'],
+                'question_type' => $payload['question_type'],
+                'question_text' => $payload['question_text'],
+                'image_path' => $imagePath,
+                'explanation' => $payload['explanation'] ?: null,
+                'topic' => $payload['topic'],
+                'is_active' => 1,
+            ], $payload['options']);
+        } catch (HttpException $e) {
+            // Formulir belum lengkap: kembalikan ke form yang sama bersama
+            // draf yang sudah diketik, jangan lempar ke halaman error/dashboard.
+            if (!in_array($e->statusCode, [419, 422], true)) {
+                throw $e;
+            }
+            $this->rememberFormDraft($request, $e->getMessage(), 'create');
+            Response::redirect('/admin/questions/create');
+        }
+
+        $this->audit->log('questions.create', 'questions', $questionId, [
+            'subject_id' => $payload['subject_id'],
+            'type' => $payload['question_type'],
+        ]);
+
+        $_SESSION['flash_success'] = 'Butir soal ditambahkan.';
+        Response::redirect($this->questionsUrl((int)$payload['subject_id'], $payload['class_id'] ?? 0));
+    }
+
+    public function showEdit(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $question = $this->questions->find((int)$id);
+
+        if (!$question) {
+            throw new HttpException(404, 'Soal tidak ditemukan.');
+        }
+
+        // Teacher permission: can only edit own questions
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            throw new HttpException(403, 'Anda hanya dapat mengubah soal yang Anda buat.');
+        }
+
+        [$draft, $formError] = $this->pullFormDraft('edit:' . (int)$id);
+        // Draf hanya mengisi kembali input yang diketik, bukan mengganti identitas soal.
+        $formQuestion = is_array($draft) ? array_merge($question, $draft) : $question;
+        $subjectId = (int)($question['subject_id'] ?? 0);
+        $classId = (int)($question['class_id'] ?? 0);
+
+        Response::view('admin/questions/edit', [
+            'user' => $user,
+            'question' => $formQuestion,
+            'subjects' => $this->subjectOptionsForQuestion($subjectId),
+            'classes' => $this->classOptionsForPrefill($classId),
+            'csrf' => Csrf::token(),
+            'ai_enabled' => $this->ai()->isConfigured(),
+            'form_error' => $formError,
+        ]);
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        $question = $this->questions->find((int)$id);
+        if (!$question) {
+            throw new HttpException(404, 'Soal tidak ditemukan.');
+        }
+
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            throw new HttpException(403, 'Anda hanya dapat mengubah soal yang Anda buat.');
+        }
+
+        try {
+            Csrf::verify($request->input('_csrf'));
+            $payload = $this->buildPayload($request);
+
+            $imagePath = $question['image_path'];
+            // Gambar lama tidak boleh dihapus bila masih direferensikan snapshot
+            // sesi ujian yang sedang berjalan (image_path_snapshot) — siswa yang
+            // sedang ujian tetap harus bisa memuat gambarnya.
+            $imageInUse = $imagePath !== null && $this->imageUsedByActiveSession((string)$imagePath);
+
+            // Remove image requested
+            if ($request->input('remove_image') === '1') {
+                if (!$imageInUse) {
+                    $this->media->deleteImage($imagePath);
+                }
+                $imagePath = null;
+            }
+
+            // New image uploaded
+            if (!empty($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                // Delete old image if exists — kecuali masih dipakai sesi aktif
+                if (!$imageInUse) {
+                    $this->media->deleteImage($imagePath);
+                }
+                $imagePath = $this->media->storeQuestionImage($_FILES['image']);
+            }
+
+            $this->questions->update((int)$id, [
+                'subject_id' => $payload['subject_id'],
+                'class_id' => $payload['class_id'],
+                'question_type' => $payload['question_type'],
+                'question_text' => $payload['question_text'],
+                'image_path' => $imagePath,
+                'explanation' => $payload['explanation'] ?: null,
+                'topic' => $payload['topic'],
+            ], $payload['options']);
+        } catch (HttpException $e) {
+            if (!in_array($e->statusCode, [419, 422], true)) {
+                throw $e;
+            }
+            $this->rememberFormDraft($request, $e->getMessage(), 'edit:' . (int)$id);
+            Response::redirect('/admin/questions/' . (int)$id . '/edit');
+        }
+
+        $this->audit->log('questions.update', 'questions', (int)$id, [
+            'subject_id' => $payload['subject_id'],
+            'type' => $payload['question_type'],
+        ]);
+
+        $_SESSION['flash_success'] = 'Perubahan soal disimpan.';
+        Response::redirect($this->questionsUrl((int)$payload['subject_id'], $payload['class_id'] ?? 0));
+    }
+
+    /**
+     * Saran pembahasan via AI.
+     * Dipakai tombol "Saran AI" pada form tambah/edit soal.
+     */
+    public function aiSuggest(Request $request): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->header('X-CSRF-TOKEN') ?? $request->input('_csrf'));
+
+        $questionText = HtmlSanitizer::toHtml((string)$request->input('question_text'));
+        $questionType = QuestionTypes::normalize((string)$request->input('question_type')) ?? QuestionTypes::SINGLE_CHOICE;
+
+        if (HtmlSanitizer::isEmpty($questionText)) {
+            Response::json(['ok' => false, 'message' => 'Tulis naskah soal terlebih dahulu.'], 422);
+        }
+
+        $options = $this->optionDescriptors($request, $questionType);
+
+        try {
+            $suggestion = $this->ai()->suggest($questionText, $questionType, $options);
+        } catch (RuntimeException $e) {
+            Response::json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        Response::json(['ok' => true, 'suggestion' => $suggestion]);
+    }
+
+    public function toggleStatus(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $question = $this->questions->find((int)$id);
+        if (!$question) {
+            throw new HttpException(404, 'Soal tidak ditemukan.');
+        }
+
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            throw new HttpException(403, 'Akses ditolak.');
+        }
+
+        $this->questions->toggleStatus((int)$id);
+
+        $this->audit->log('questions.toggle_status', 'questions', (int)$id);
+
+        $_SESSION['flash_success'] = 'Status soal diperbarui.';
+        Response::redirect($this->questionsUrl((int)$question['subject_id']));
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $question = $this->questions->find((int)$id);
+        if (!$question) {
+            throw new HttpException(404, 'Soal tidak ditemukan.');
+        }
+
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            throw new HttpException(403, 'Akses ditolak.');
+        }
+
+        $action = $this->questions->deleteOrDeactivate((int)$id);
+
+        $this->audit->log('questions.delete', 'questions', (int)$id, ['action' => $action]);
+
+        if ($action === 'deactivated') {
+            $_SESSION['flash_success'] = 'Soal dipakai di ujian; status diubah ke nonaktif.';
+        } else {
+            if ($question['image_path']) {
+                $this->media->deleteImage($question['image_path']);
+            }
+            $_SESSION['flash_success'] = 'Soal dihapus permanen.';
+        }
+
+        Response::redirect($this->questionsUrl((int)$question['subject_id']));
+    }
+
+    /**
+     * Data pratinjau satu soal dalam format JSON untuk modal di Bank Soal.
+     */
+    public function preview(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $question = $this->questions->find((int)$id);
+
+        if (!$question) {
+            Response::json(['ok' => false, 'message' => 'Soal tidak ditemukan.'], 404);
+        }
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            Response::json(['ok' => false, 'message' => 'Anda tidak dapat melihat soal milik guru lain.'], 403);
+        }
+
+        Response::json(['ok' => true, 'question' => $this->previewPayload($question)]);
+    }
+
+    /**
+     * Aksi massal dari Bank Soal: aktifkan, nonaktifkan, atau hapus.
+     */
+    public function bulk(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $ids = $request->input('ids');
+        $ids = is_array($ids) ? $ids : [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn(int $value): bool => $value > 0)));
+        $ids = array_slice($ids, 0, 200);
+        $action = (string)$request->input('action');
+        $returnSubjectId = (int)($request->input('subject_id') ?? 0);
+
+        if ($ids === []) {
+            $_SESSION['flash_error'] = 'Pilih minimal satu soal terlebih dahulu.';
+            Response::redirect($this->questionsUrl($returnSubjectId));
+        }
+
+        $ownerId = $user['role'] === 'teacher' ? (int)$user['id'] : null;
+
+        if ($action === 'activate' || $action === 'deactivate') {
+            $count = $this->questions->setActiveMany($ids, $action === 'activate' ? 1 : 0, $ownerId);
+            $this->audit->log('questions.bulk', 'questions', null, [
+                'action' => $action,
+                'count' => $count,
+                'ids' => $ids,
+            ]);
+            $_SESSION['flash_success'] = $action === 'activate'
+                ? "{$count} soal diaktifkan."
+                : "{$count} soal dinonaktifkan.";
+            Response::redirect($this->questionsUrl($returnSubjectId));
+        }
+
+        if ($action === 'delete') {
+            $result = $this->questions->deleteMany($ids, $ownerId);
+            $this->audit->log('questions.bulk', 'questions', null, [
+                'action' => 'delete',
+                'count' => $result['deleted'] + $result['deactivated'],
+                'ids' => $ids,
+            ]);
+
+            $parts = [];
+            if ($result['deleted'] > 0) {
+                $parts[] = "{$result['deleted']} dihapus permanen";
+            }
+            if ($result['deactivated'] > 0) {
+                $parts[] = "{$result['deactivated']} diarsipkan karena sudah dipakai ujian";
+            }
+            if ($result['skipped'] > 0) {
+                $parts[] = "{$result['skipped']} dilewati";
+            }
+            $_SESSION['flash_success'] = 'Hapus selesai: ' . implode(', ', $parts) . '.';
+            Response::redirect($this->questionsUrl($returnSubjectId));
+        }
+
+        $_SESSION['flash_error'] = 'Aksi massal tidak dikenali.';
+        Response::redirect($this->questionsUrl($returnSubjectId));
+    }
+
+    /**
+     * Ekspor bank soal (semua hasil filter atau ID terpilih) ke Excel.
+     */
+    public function export(Request $request): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        $search = $request->query('search') ?: null;
+        $subjectId = $request->query('subject_id') !== null && $request->query('subject_id') !== '' ? (int)$request->query('subject_id') : null;
+        $questionType = QuestionTypes::normalize($request->query('type') ?: null);
+        $isActive = $request->query('status') !== null && $request->query('status') !== '' ? (int)$request->query('status') : null;
+        $createdBy = $user['role'] === 'teacher' ? (int)$user['id'] : null;
+
+        $idsParam = trim((string)($request->query('ids') ?? ''));
+        $ids = null;
+        if ($idsParam !== '') {
+            $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $idsParam)), static fn(int $value): bool => $value > 0)));
+        }
+
+        $rows = $this->questions->exportRows($search, $subjectId, $questionType, $isActive, $createdBy, $ids);
+        $file = $this->exports->generate($rows);
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="bank_soal_' . date('Ymd_His') . '.xlsx"');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+        unlink($file);
+        exit;
+    }
+
+    /**
+     * Duplikat satu soal beserta opsi dan gambarnya.
+     */
+    public function duplicate(Request $request, string $id): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $question = $this->questions->find((int)$id);
+        if (!$question) {
+            throw new HttpException(404, 'Soal tidak ditemukan.');
+        }
+        if ($user['role'] === 'teacher' && (int)$question['created_by'] !== (int)$user['id']) {
+            throw new HttpException(403, 'Akses ditolak.');
+        }
+
+        $newId = $this->questions->create([
+            'subject_id' => (int)$question['subject_id'],
+            'class_id' => $question['class_id'] ?? null,
+            'created_by' => (int)$user['id'],
+            'question_type' => (string)$question['question_type'],
+            'question_text' => (string)$question['question_text'],
+            'image_path' => $this->media->copyImage($question['image_path'] ?? null),
+            'explanation' => $question['explanation'] ?: null,
+            'topic' => $question['topic'] ?? null,
+            'default_points' => $question['default_points'] ?? 1.0,
+            'difficulty' => $question['difficulty'] ?? null,
+            'is_active' => 1,
+        ], $question['options']);
+
+        $this->audit->log('questions.duplicate', 'questions', $newId, [
+            'source_id' => (int)$id,
+        ]);
+
+        $_SESSION['flash_success'] = 'Salinan soal dibuat.';
+        Response::redirect('/admin/questions/' . $newId . '/edit');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function questionsUrl(?int $subjectId = null, ?int $classId = null): string
+    {
+        if ($subjectId === null || $subjectId <= 0) {
+            return '/admin/questions';
+        }
+        $url = '/admin/questions?subject_id=' . $subjectId;
+        if ($classId !== null) {
+            $url .= '&class_id=' . $classId;
+        }
+        return $url;
+    }
+
+    private function previewPayload(array $question): array
+    {
+        $type = (string)($question['question_type'] ?? QuestionTypes::SINGLE_CHOICE);
+        $rawOptions = is_array($question['options'] ?? null) ? $question['options'] : [];
+
+        $options = [];
+        $correctKeys = [];
+        foreach ($rawOptions as $option) {
+            $isCorrect = (int)($option['is_correct'] ?? 0) === 1;
+            if ($isCorrect) {
+                $correctKeys[] = (string)($option['option_key'] ?? '');
+            }
+            $options[] = [
+                'key' => (string)($option['option_key'] ?? ''),
+                'text' => HtmlSanitizer::toHtml((string)($option['option_text'] ?? '')),
+                'match_text' => ($option['match_text'] ?? null) !== null
+                    ? HtmlSanitizer::toHtml((string)$option['match_text'])
+                    : null,
+                'is_correct' => $isCorrect,
+            ];
+        }
+
+        $correctSummary = match ($type) {
+            QuestionTypes::SINGLE_CHOICE => $correctKeys[0] ?? '',
+            QuestionTypes::MULTIPLE_CHOICE => implode(', ', array_filter($correctKeys)),
+            QuestionTypes::TRUE_FALSE => strtoupper((string)($correctKeys[0] ?? 'BENAR')),
+            QuestionTypes::MATCHING => count($options) . ' pasang',
+            QuestionTypes::SHORT_ANSWER => count($options) . ' alternatif diterima',
+            default => 'Dinilai manual',
+        };
+
+        return [
+            'id' => (int)($question['id'] ?? 0),
+            'subject' => trim((string)($question['subject_code'] ?? '') . ' - ' . (string)($question['subject_name'] ?? ''), ' -'),
+            'type' => $type,
+            'type_label' => QuestionTypes::label($type),
+            'type_badge' => QuestionTypes::badge($type),
+            'question_text' => HtmlSanitizer::toHtml((string)($question['question_text'] ?? '')),
+            'image_url' => !empty($question['image_path']) ? '/media/question/' . rawurlencode((string)$question['image_path']) : null,
+            'options' => $options,
+            'correct_summary' => $correctSummary,
+            'explanation' => HtmlSanitizer::isEmpty((string)($question['explanation'] ?? ''))
+                ? null
+                : HtmlSanitizer::toHtml((string)$question['explanation']),
+            'creator' => (string)($question['creator_name'] ?? ''),
+            'usage_count' => (int)($question['usage_count'] ?? 0),
+            'is_active' => (int)($question['is_active'] ?? 1) === 1,
+            'updated_at' => !empty($question['updated_at']) ? date('d/m/Y', strtotime((string)$question['updated_at'])) : '',
+        ];
+    }
+
+    // Import Two-Stage Handlers
+    public function showImport(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        $prefillSubjectId = (int)($request->query('subject_id') ?? 0);
+        $prefillClassId = (int)($request->query('class_id') ?? 0);
+
+        Response::view('admin/questions/import', [
+            'user' => $user,
+            'subjects' => $this->subjects->allActive(),
+            'classes' => $this->classOptionsForPrefill($prefillClassId),
+            'prefill_subject_id' => $prefillSubjectId > 0 ? $prefillSubjectId : null,
+            'prefill_class_id' => $prefillClassId > 0 ? $prefillClassId : null,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function importPreview(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $defaultSubjectId = (int)$request->input('subject_id', 0);
+        $defaultSubjectId = $defaultSubjectId > 0 ? $defaultSubjectId : null;
+        $defaultClassId = (int)$request->input('class_id', 0);
+        $defaultClassId = $defaultClassId > 0 ? $defaultClassId : null;
+
+        $file = $_FILES['excel'] ?? [];
+        $extension = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($extension === 'docx') {
+            $result = $this->wordImports->preview($file, $defaultSubjectId, $defaultClassId);
+        } elseif ($extension === 'doc') {
+            throw new HttpException(422, 'Format Word lama (.doc) belum didukung. Simpan ulang dokumen sebagai .docx lalu unggah kembali.');
+        } else {
+            $result = $this->imports->preview($file, $defaultSubjectId, $defaultClassId);
+        }
+
+        Response::view('admin/questions/import_preview', [
+            'user' => $user,
+            'result' => $result,
+            'prefill_subject_id' => $defaultSubjectId,
+            'prefill_class_id' => $defaultClassId,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function importCommit(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $batchId = (string)$request->input('batch_id');
+        $source = (string)$request->input('source');
+        $result = $source === 'word'
+            ? $this->wordImports->commit($batchId, (int)$user['id'])
+            : $this->imports->commit($batchId, (int)$user['id']);
+
+        $_SESSION['flash_success'] = $result['message'];
+        Response::redirect('/admin/questions');
+    }
+
+    public function downloadTemplate(): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        $file = $this->imports->generateTemplate();
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="template_bank_soal.xlsx"');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+        unlink($file);
+        exit;
+    }
+
+    public function downloadWordTemplate(): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        $file = $this->wordImports->generateTemplate();
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        header('Content-Disposition: attachment; filename="template_bank_soal.docx"');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+        unlink($file);
+        exit;
+    }
+
+    /**
+     * Simpan pesan validasi dan isi formulir yang sudah diketik ke session.
+     * Scope memastikan draf edit tidak terbawa ke soal lain atau ke form tambah.
+     */
+    private function rememberFormDraft(Request $request, string $message, string $scope): void
+    {
+        $_SESSION['question_form_error'] = ['scope' => $scope, 'message' => $message];
+        $_SESSION['question_form_draft'] = [
+            'scope' => $scope,
+            'question' => $this->draftQuestion($request),
+        ];
+    }
+
+    /**
+     * Ambil dan bersihkan draf untuk satu scope formulir (jika ada).
+     *
+     * @return array{0: array<string, mixed>|null, 1: string|null}
+     */
+    private function pullFormDraft(string $scope): array
+    {
+        $draft = $_SESSION['question_form_draft'] ?? null;
+        $error = $_SESSION['question_form_error'] ?? null;
+        unset($_SESSION['question_form_draft'], $_SESSION['question_form_error']);
+
+        $question = null;
+        if (is_array($draft) && ($draft['scope'] ?? null) === $scope && is_array($draft['question'] ?? null)) {
+            $question = $draft['question'];
+        }
+
+        $message = null;
+        if (is_array($error) && ($error['scope'] ?? null) === $scope && is_string($error['message'] ?? null)) {
+            $message = trim($error['message']) !== '' ? $error['message'] : null;
+        }
+
+        return [$question, $message];
+    }
+
+    /**
+     * Bangun kembali struktur soal (seperti hasil QuestionRepository::find)
+     * dari input mentah, tanpa validasi, agar draf tetap tampil di form.
+     *
+     * @return array<string, mixed>
+     */
+    private function draftQuestion(Request $request): array
+    {
+        $type = QuestionTypes::normalize((string)$request->input('question_type')) ?? QuestionTypes::SINGLE_CHOICE;
+        $options = [];
+
+        if ($type === QuestionTypes::TRUE_FALSE) {
+            $raw = strtolower(trim((string)$request->input('true_false_answer', 'benar')));
+            $isBenar = in_array($raw, ['benar', 'true', '1'], true);
+            $options = [
+                ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $isBenar ? 1 : 0],
+                ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $isBenar ? 0 : 1],
+            ];
+        } elseif ($type === QuestionTypes::SHORT_ANSWER) {
+            $lines = preg_split('/\r\n|\r|\n|\|/', (string)$request->input('short_answers', '')) ?: [];
+            $index = 0;
+            foreach ($lines as $line) {
+                $answer = trim((string)$line);
+                if ($answer === '') {
+                    continue;
+                }
+                $index++;
+                $options[] = [
+                    'option_key' => 'A' . $index,
+                    'option_text' => $answer,
+                    'match_text' => null,
+                    'is_correct' => 1,
+                ];
+            }
+        } elseif ($type === QuestionTypes::MATCHING) {
+            $left = $request->input('match_left');
+            $right = $request->input('match_right');
+            $left = is_array($left) ? $left : [];
+            $right = is_array($right) ? $right : [];
+            foreach ($left as $key => $leftText) {
+                $keyUpper = strtoupper(trim((string)$key));
+                if ($keyUpper === '') {
+                    continue;
+                }
+                $options[] = [
+                    'option_key' => $keyUpper,
+                    'option_text' => (string)$leftText,
+                    'match_text' => (string)($right[$key] ?? ''),
+                    'is_correct' => 1,
+                ];
+            }
+        } elseif ($type === QuestionTypes::SINGLE_CHOICE || $type === QuestionTypes::MULTIPLE_CHOICE) {
+            $rawOptions = $request->input('options');
+            $rawOptions = is_array($rawOptions) ? $rawOptions : [];
+            $isMultiple = $type === QuestionTypes::MULTIPLE_CHOICE;
+            $correctSingle = strtoupper(trim((string)$request->input('correct_answer')));
+            $correctMulti = $request->input('correct_answers');
+            $correctMulti = is_array($correctMulti)
+                ? array_map(static fn($value): string => strtoupper(trim((string)$value)), $correctMulti)
+                : [];
+
+            foreach ($rawOptions as $key => $text) {
+                $keyUpper = strtoupper(trim((string)$key));
+                if ($keyUpper === '') {
+                    continue;
+                }
+                $isCorrect = $isMultiple
+                    ? in_array($keyUpper, $correctMulti, true)
+                    : ($keyUpper === $correctSingle);
+                $options[] = [
+                    'option_key' => $keyUpper,
+                    'option_text' => (string)$text,
+                    'match_text' => null,
+                    'is_correct' => $isCorrect ? 1 : 0,
+                ];
+            }
+        }
+
+        return [
+            'subject_id' => (int)$request->input('subject_id'),
+            'class_id' => (int)$request->input('class_id', 0),
+            'question_type' => $type,
+            'question_text' => (string)$request->input('question_text'),
+            'explanation' => (string)$request->input('explanation'),
+            'topic' => (string)$request->input('topic'),
+            'options' => $options,
+        ];
+    }
+
+    private function buildPayload(Request $request): array
+    {
+        $subjectId = (int)$request->input('subject_id');
+        $classId = (int)$request->input('class_id', 0);
+        $classId = $classId > 0 ? $classId : null;
+        $questionType = QuestionTypes::normalize((string)$request->input('question_type'));
+        $questionText = HtmlSanitizer::toHtml((string)$request->input('question_text'));
+        $explanation = HtmlSanitizer::toHtml((string)$request->input('explanation'));
+
+        if ($subjectId <= 0) {
+            throw new HttpException(422, 'Pilih mata pelajaran terlebih dahulu.');
+        }
+        if ($this->subjects->find($subjectId) === null) {
+            throw new HttpException(422, 'Mata pelajaran tidak ditemukan.');
+        }
+        if ($classId !== null && $this->classes->find($classId) === null) {
+            throw new HttpException(422, 'Kelompok kelas tidak ditemukan.');
+        }
+        if ($questionType === null) {
+            throw new HttpException(422, 'Pilih tipe soal terlebih dahulu.');
+        }
+        if (HtmlSanitizer::isEmpty($questionText)) {
+            throw new HttpException(422, 'Naskah soal belum diisi.');
+        }
+
+        $options = $this->buildOptions($request, $questionType);
+        if (QuestionTypes::isManual($questionType)) {
+            $options = [];
+        }
+
+        return [
+            'subject_id' => $subjectId,
+            'class_id' => $classId,
+            'question_type' => $questionType,
+            'question_text' => $questionText,
+            'explanation' => $explanation,
+            'topic' => trim(strip_tags((string)$request->input('topic'))) ?: null,
+            'options' => $options,
+        ];
+    }
+
+    /**
+     * @return array<int, array{option_key: string, option_text: string, match_text?: string|null, is_correct: int}>
+     */
+    private function buildOptions(Request $request, string $questionType): array
+    {
+        if ($questionType === QuestionTypes::TRUE_FALSE) {
+            $raw = strtolower(trim((string)$request->input('true_false_answer', 'benar')));
+            $isBenar = in_array($raw, ['benar', 'true', '1'], true);
+
+            return [
+                ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $isBenar ? 1 : 0],
+                ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $isBenar ? 0 : 1],
+            ];
+        }
+
+        if ($questionType === QuestionTypes::SHORT_ANSWER) {
+            $raw = (string)$request->input('short_answers', '');
+            $lines = preg_split('/\r\n|\r|\n|\|/', $raw) ?: [];
+            $answers = [];
+            $seen = [];
+            foreach ($lines as $line) {
+                $answer = trim(html_entity_decode(strip_tags((string)$line), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $answer = preg_replace('/\s+/u', ' ', $answer) ?? $answer;
+                if ($answer === '') {
+                    continue;
+                }
+                $key = mb_strtolower($answer);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $answers[] = $answer;
+            }
+
+            if ($answers === []) {
+                throw new HttpException(422, 'Isian singkat minimal memiliki satu kunci jawaban yang diterima.');
+            }
+
+            $options = [];
+            foreach ($answers as $index => $answer) {
+                $options[] = [
+                    'option_key' => 'A' . ($index + 1),
+                    'option_text' => $answer,
+                    'match_text' => null,
+                    'is_correct' => 1,
+                ];
+            }
+            return $options;
+        }
+
+        if ($questionType === QuestionTypes::MATCHING) {
+            $left = $request->input('match_left');
+            $right = $request->input('match_right');
+            $left = is_array($left) ? $left : [];
+            $right = is_array($right) ? $right : [];
+
+            $options = [];
+            $seenKeys = [];
+            foreach ($left as $key => $leftText) {
+                $keyUpper = strtoupper(trim((string)$key));
+                if ($keyUpper === '' || !preg_match('/^[A-Z0-9]{1,10}$/', $keyUpper) || isset($seenKeys[$keyUpper])) {
+                    continue;
+                }
+                $leftHtml = HtmlSanitizer::toHtml((string)$leftText);
+                $rightHtml = HtmlSanitizer::toHtml((string)($right[$key] ?? ''));
+                if (HtmlSanitizer::isEmpty($leftHtml) || HtmlSanitizer::isEmpty($rightHtml)) {
+                    continue;
+                }
+                $seenKeys[$keyUpper] = true;
+                $options[] = [
+                    'option_key' => $keyUpper,
+                    'option_text' => $leftHtml,
+                    'match_text' => $rightHtml,
+                    'is_correct' => 1,
+                ];
+            }
+
+            if (count($options) < 2) {
+                throw new HttpException(422, 'Soal menjodohkan minimal memiliki 2 pasangan yang lengkap (kiri dan kanan).');
+            }
+            return $options;
+        }
+
+        if ($questionType === QuestionTypes::SINGLE_CHOICE || $questionType === QuestionTypes::MULTIPLE_CHOICE) {
+            $rawOptions = $request->input('options');
+            $rawOptions = is_array($rawOptions) ? $rawOptions : [];
+
+            $isMultiple = $questionType === QuestionTypes::MULTIPLE_CHOICE;
+            $correctSingle = strtoupper(trim((string)$request->input('correct_answer')));
+            $correctMulti = $request->input('correct_answers');
+            $correctMulti = is_array($correctMulti) ? array_map(static fn($v): string => strtoupper(trim((string)$v)), $correctMulti) : [];
+
+            $options = [];
+            $validKeys = [];
+            $seenKeys = [];
+            foreach ($rawOptions as $key => $text) {
+                $keyUpper = strtoupper(trim((string)$key));
+                if ($keyUpper === '' || !preg_match('/^[A-Z0-9]{1,10}$/', $keyUpper) || isset($seenKeys[$keyUpper])) {
+                    continue;
+                }
+                $html = HtmlSanitizer::toHtml((string)$text);
+                if (HtmlSanitizer::isEmpty($html)) {
+                    continue;
+                }
+                $seenKeys[$keyUpper] = true;
+                $validKeys[] = $keyUpper;
+                $isCorrect = $isMultiple
+                    ? in_array($keyUpper, $correctMulti, true)
+                    : ($keyUpper === $correctSingle);
+                $options[] = [
+                    'option_key' => $keyUpper,
+                    'option_text' => $html,
+                    'match_text' => null,
+                    'is_correct' => $isCorrect ? 1 : 0,
+                ];
+            }
+
+            if (count($options) < 2) {
+                throw new HttpException(422, 'Soal pilihan ganda minimal memiliki 2 opsi jawaban yang terisi.');
+            }
+
+            if ($isMultiple) {
+                $hasCorrect = false;
+                foreach ($options as $option) {
+                    if ((int)$option['is_correct'] === 1) {
+                        $hasCorrect = true;
+                        break;
+                    }
+                }
+                if (!$hasCorrect) {
+                    throw new HttpException(422, 'Pilih minimal satu kunci jawaban pada soal pilihan ganda kompleks.');
+                }
+            } elseif ($correctSingle === '' || !in_array($correctSingle, $validKeys, true)) {
+                throw new HttpException(422, 'Tepat satu kunci jawaban harus dipilih dari opsi yang diisi.');
+            }
+
+            return $options;
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array<int, array{key: string, text: string, match_text?: string, correct?: bool}>
+     */
+    private function optionDescriptors(Request $request, string $questionType): array
+    {
+        $descriptors = [];
+
+        if ($questionType === QuestionTypes::MATCHING) {
+            $left = $request->input('match_left');
+            $right = $request->input('match_right');
+            $left = is_array($left) ? $left : [];
+            $right = is_array($right) ? $right : [];
+            foreach ($left as $key => $text) {
+                $descriptors[] = [
+                    'key' => (string)$key,
+                    'text' => HtmlSanitizer::toPlainText(HtmlSanitizer::toHtml((string)$text)),
+                    'match_text' => HtmlSanitizer::toPlainText(HtmlSanitizer::toHtml((string)($right[$key] ?? ''))),
+                    'correct' => true,
+                ];
+            }
+            return $descriptors;
+        }
+
+        if ($questionType === QuestionTypes::TRUE_FALSE) {
+            $raw = strtolower(trim((string)$request->input('true_false_answer', 'benar')));
+            $isBenar = in_array($raw, ['benar', 'true', '1'], true);
+            return [
+                ['key' => 'BENAR', 'text' => 'Benar', 'correct' => $isBenar],
+                ['key' => 'SALAH', 'text' => 'Salah', 'correct' => !$isBenar],
+            ];
+        }
+
+        if ($questionType === QuestionTypes::SHORT_ANSWER) {
+            $raw = (string)$request->input('short_answers', '');
+            foreach (preg_split('/\r\n|\r|\n|\|/', $raw) ?: [] as $line) {
+                $answer = trim(strip_tags((string)$line));
+                if ($answer !== '') {
+                    $descriptors[] = ['key' => '', 'text' => $answer, 'correct' => true];
+                }
+            }
+            return $descriptors;
+        }
+
+        if ($questionType === QuestionTypes::SINGLE_CHOICE || $questionType === QuestionTypes::MULTIPLE_CHOICE) {
+            $rawOptions = $request->input('options');
+            $rawOptions = is_array($rawOptions) ? $rawOptions : [];
+            $correctSingle = strtoupper(trim((string)$request->input('correct_answer')));
+            $correctMulti = $request->input('correct_answers');
+            $correctMulti = is_array($correctMulti) ? array_map(static fn($v): string => strtoupper(trim((string)$v)), $correctMulti) : [];
+
+            foreach ($rawOptions as $key => $text) {
+                $plain = HtmlSanitizer::toPlainText(HtmlSanitizer::toHtml((string)$text));
+                if ($plain === '') {
+                    continue;
+                }
+                $keyUpper = strtoupper(trim((string)$key));
+                $correct = $questionType === QuestionTypes::MULTIPLE_CHOICE
+                    ? in_array($keyUpper, $correctMulti, true)
+                    : ($keyUpper === $correctSingle);
+                $descriptors[] = ['key' => $keyUpper, 'text' => $plain, 'correct' => $correct];
+            }
+            return $descriptors;
+        }
+
+        return [];
+    }
+
+    private function ai(): AiQuestionService
+    {
+        return $this->aiService ??= new AiQuestionService();
+    }
+}

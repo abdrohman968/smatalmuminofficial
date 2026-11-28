@@ -1,0 +1,135 @@
+<?php
+ob_start();
+/**
+ * @var array $user
+ * @var array<int, array<string, mixed>> $subjects
+ * @var array<int, array<string, mixed>> $classes
+ * @var int|null $prefill_subject_id
+ * @var int|null $prefill_class_id
+ * @var string $csrf
+ */
+$prefillSubjectId = (int)($prefill_subject_id ?? 0);
+$prefillClassId = (int)($prefill_class_id ?? 0);
+?>
+<div class="page-head import-page-head">
+    <div class="page-title">
+        <h1>Import Bank Soal</h1>
+        <p>Unggah file, periksa pratinjau, lalu simpan. Belum ada soal tersimpan sebelum pratinjau disetujui.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/admin/questions" class="back-link import-back-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            Kembali ke Bank Soal
+        </a>
+    </div>
+</div>
+
+<div class="step-strip">
+    <span class="step-pill active"><b>1</b> Unggah</span>
+    <span class="step-pill"><b>2</b> Pratinjau</span>
+    <span class="step-pill"><b>3</b> Simpan</span>
+</div>
+
+<div class="import-layout">
+    <section class="settings-card import-main">
+        <h2>Unggah file soal</h2>
+        <p class="import-lead">
+            Excel per kolom atau Word bernomor dengan opsi A-H. Kunci jawaban tetap terbaca.
+        </p>
+
+        <form method="post" action="/admin/questions/import/preview" enctype="multipart/form-data" id="questionImportForm">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+
+            <div class="import-fields">
+                <div class="field mb-0">
+                    <label for="import_subject_id" class="field-label">Mapel default <span class="muted">(opsional)</span></label>
+                    <select id="import_subject_id" name="subject_id" class="form-control">
+                        <option value="">-- Deteksi dari file --</option>
+                        <?php
+                        $subjects = $subjects ?? [];
+                        $subjectOptionsSelected = $prefillSubjectId;
+                        require dirname(__DIR__, 1) . '/subjects/_subject_options.php';
+                        ?>
+                    </select>
+                    <p class="field-help">Dipakai jika file tidak menyebut mapel.</p>
+                </div>
+
+                <div class="field mb-0">
+                    <label for="import_class_id" class="field-label">Kelas <span class="muted">(opsional)</span></label>
+                    <select id="import_class_id" name="class_id" class="form-control">
+                        <option value="" <?= $prefillClassId === 0 ? 'selected' : '' ?>>-- Umum --</option>
+                        <?php foreach (($classes ?? []) as $cls): ?>
+                            <option value="<?= (int)$cls['id'] ?>" <?= $prefillClassId === (int)$cls['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string)$cls['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="field-help">Sub-folder tujuan hasil import.</p>
+                </div>
+            </div>
+
+            <label class="upload-zone import-drop" for="questionImportFile">
+                <span class="upload-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </span>
+                <strong>Pilih file soal</strong>
+                <span class="btn btn-secondary import-pick" aria-hidden="true">Pilih dari perangkat</span>
+                <p class="import-formats" id="questionImportFormats">Excel .xlsx/.xls/.csv maks. 5 MB atau Word .docx maks. 10 MB</p>
+                <input type="file" id="questionImportFile" name="excel" accept=".xlsx,.xls,.csv,.docx" aria-describedby="questionImportFormats" required>
+                <span class="import-file-name" id="questionImportFileName" aria-live="polite"></span>
+            </label>
+
+            <div class="import-submit">
+                <a href="/admin/questions" class="btn btn-secondary">Kembali</a>
+                <button type="submit" class="btn btn-primary">Lihat Pratinjau</button>
+            </div>
+        </form>
+    </section>
+
+    <aside class="import-side">
+        <section class="settings-card">
+            <h2>Format cepat</h2>
+            <ul class="import-checklist">
+                <li><strong>Excel:</strong> satu baris untuk satu soal. Isi sesuai nama kolom, kode mapel aktif ada di template.</li>
+                <li><strong>Word:</strong> tulis "1. soal", lalu opsi "A. ...", "B. ...".</li>
+                <li><strong>PG:</strong> kunci "B". PG kompleks: kunci "A, C".</li>
+                <li><strong>Benar/Salah:</strong> tulis opsi "A. Benar", "B. Salah"; kunci "BENAR" atau "SALAH". Contoh "Subuh empat rakaat" kuncinya "SALAH".</li>
+                <li><strong>Esai:</strong> tulis soal tanpa opsi dan tanpa kunci.</li>
+            </ul>
+        </section>
+
+        <section class="settings-card">
+            <h2>Template</h2>
+            <p class="import-lead">Contoh soal, kunci jawaban, dan daftar kode mapel aktif.</p>
+            <div class="import-template-actions">
+                <a href="/admin/questions/import/template" class="btn btn-secondary btn-block">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                    Excel .xlsx
+                </a>
+                <a href="/admin/questions/import/template/word" class="btn btn-secondary btn-block">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                    Word .docx
+                </a>
+            </div>
+        </section>
+    </aside>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const input = document.getElementById('questionImportFile');
+    const label = document.getElementById('questionImportFileName');
+    if (!input || !label) return;
+
+    input.addEventListener('change', function () {
+        const file = input.files && input.files[0];
+        label.textContent = file ? file.name : '';
+    });
+})();
+</script>
+
+<?php
+$content = ob_get_clean();
+$activeMenu = 'questions';
+require dirname(__DIR__, 2) . '/layouts/admin.php';

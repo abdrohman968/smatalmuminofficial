@@ -1,0 +1,23 @@
+# Security & Go-live Checklist
+
+- [ ] Document root menunjuk ke `public/` saja.
+- [ ] `.env`, `vendor/`, `database/`, `storage/` tidak dapat diakses HTTP.
+- [ ] HTTPS aktif; `SESSION_SECURE=true`.
+- [ ] Password memakai `password_hash(PASSWORD_DEFAULT)` dan `password_verify()`.
+- [ ] Session ID diregenerasi setelah login; logout menghancurkan session.
+- [ ] Semua POST memakai CSRF; semua query memakai prepared statement.
+- [ ] Semua route privat memakai role check dan ownership check.
+- [ ] Siswa hanya dapat membaca sesi miliknya sendiri.
+- [ ] Kunci jawaban dan kolom `is_correct` tidak pernah dikirim ke browser selama ujian.
+- [ ] Token mentah hanya ditampilkan satu kali; database menyimpan hash.
+- [ ] Token dan login diberi rate limit pada reverse proxy atau middleware.
+- [ ] Import Excel memvalidasi format, ukuran, struktur, kode mapel, dan isi baris.
+- [ ] Gambar soal disimpan di luar public dan dilayani melalui controller terotorisasi.
+- [ ] PDF tidak memuat data yang tidak diperlukan.
+- [ ] Waktu, penilaian, dan finalisasi selalu diputuskan server.
+- [ ] Autosave diuji saat jaringan lambat/putus dan refresh halaman.
+- [ ] Indikator tab/fullscreen dijelaskan kepada peserta dan pengawas.
+- [ ] Ada prosedur klarifikasi untuk false positive; log bukan vonis otomatis.
+- [ ] Backup database dan simulasi restore berhasil.
+- [ ] Uji beban dilakukan untuk puncak peserta serentak.
+- [ ] Audit log dan retensi data mengikuti kebijakan sekolah.

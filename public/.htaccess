@@ -1,0 +1,17 @@
+# Front controller: semua request selain file/direktori nyata diarahkan ke index.php
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Produksi: hilangkan tanda komentar dua baris di bawah untuk memaksa HTTPS
+    # RewriteCond %{HTTPS} off
+    # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# File sensitif tidak boleh diakses langsung
+<FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml)$">
+    Require all denied
+</FilesMatch>

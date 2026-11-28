@@ -1,0 +1,154 @@
+# Panduan Deploy ke Hosting
+
+Langkah ringkas untuk meng-onlinekan aplikasi. Perkiraan waktu: 30-60 menit.
+
+## 1. Syarat Server
+
+- PHP 8.1+ dengan ekstensi: pdo_mysql, mbstring, gd, zip, dom (xml), openssl, fileinfo
+- MySQL 8+/MariaDB 10.4+
+- Direktori `storage/` writable (rekursif)
+- Akses cron (disarankan) untuk `php bin/console schedule`
+
+## 2. Unggah Kode
+
+- Document root sebaiknya menunjuk folder `public/`.
+- Bila tidak memungkinkan, biarkan root proyek sebagai docroot; `.htaccess` di root
+  menangani rewrite (aset + front controller) dan memblokir `config/`, `database/`,
+  `storage/`, `vendor/`, `tests/`, `app/`, `routes/`.
+- PENTING: file `.htaccess` diawali titik (hidden) - sering tidak tampil di file
+  manager/FTP. Pastikan ikut ter-upload, atau aplikasi akan 404 di semua sub-path.
+- Jalankan `vendor/` ikut ter-upload (Composer tidak harus tersedia di hosting).
+- **Bersihkan sebelum unggah:** hapus isi `storage/logs/` dan `storage/backups/`,
+  dan jangan pernah mengunggah `.env` pengembangan. Dump `.sql` lama berisi hash
+  password dan data uji.
+
+## 3. Konfigurasi `.env`
+
+1. Salin `.env.production.example` menjadi `.env`.
+2. Isi kredensial database hosting (bukan root).
+3. Isi `APP_URL` dengan domain asli (https).
+4. Buat `APP_KEY` acak (64 karakter hex):
+   `php -r "echo bin2hex(random_bytes(32));"`
+   Jangan memakai ulang APP_KEY pengembangan bila sudah pernah ada ujian/token.
+5. Set `SESSION_SECURE=true` dan `APP_FORCE_HTTPS=true` setelah SSL aktif.
+6. Pastikan `APP_ENV=production` dan `APP_DEBUG=false`.
+7. Isi `TRUSTED_PROXIES` hanya bila di balik proxy/CDN.
+
+## 4. Database
+
+1. Buat database kosong di hosting, misalnya `smatalmuminofficial`.
+2. **Wajib** jalankan migrasi lewat CLI:
+   `php bin/console migrate`
+3. Impor `database/schema.sql` (phpMyAdmin) **hanya** sebagai alternatif awal.
+   File itu berisi baseline (24 tabel) saja, sedangkan aplikasi membutuhkan
+   **32 tabel** (tabel konten website dan kolom verifikasi dokumen berasal dari
+   migrasi `000020` dan `000030`). Setelah impor manual, tetap jalankan
+   `php bin/console migrate` sampai status `UP-TO-DATE`.
+4. Verifikasi: `php bin/console migrate:status` harus `UP-TO-DATE` (exit 0).
+5. Seed awal: jalankan `php bin/console seed`. Di produksi, isi
+   `SEED_ADMIN_PASSWORD` lebih dulu, atau buat admin dengan
+   `php bin/console user:create admin admin <password>`.
+   Seeder tidak mengubah password akun yang sudah ada dan tidak menimpa
+   pengaturan/branding yang sudah dikonfigurasi.
+6. Akun demo hanya dibuat di local/testing, atau bila `SEED_DEMO_ACCOUNTS=true`
+   (jangan di produksi).
+
+## 5. HTTPS
+
+- Aktifkan SSL (Let's Encrypt) di panel hosting.
+- `APP_FORCE_HTTPS=true` akan mengalihkan semua trafik ke HTTPS.
+- Bila memakai Cloudflare/Nginx sebagai HTTPS terminator, isi `TRUSTED_PROXIES`
+  agar IP klien, skema URL, dan rate limit benar.
+
+## 6. Sesi dan Batas Login
+
+- `SESSION_LIFETIME` (detik) harus >= durasi ujian terpanjang. Nilai ini juga
+  dipakai untuk menaikkan `session.gc_maxlifetime`, sehingga siswa tidak
+  ter-logout karena setelan hosting default 24 menit.
+- Batas login bawaan: 5 salah password per akun dan 50 per IP dalam 5 menit.
+  Batas per IP dibuat longgar agar satu jaringan sekolah (NAT) tidak terkunci.
+  Sesuaikan lewat `LOGIN_MAX_ATTEMPTS_*` bila perlu.
+- Bila siswa terkunci, hapus file di `storage/logs/rate_limits/` atau tunggu
+  5 menit.
+
+## 7. Cron (disarankan)
+
+Jalankan tiap 5 menit:
+
+```
+*/5 * * * * cd /path/ke/aplikasi && php bin/console schedule >> storage/logs/cron.log 2>&1
+0 2 * * * cd /path/ke/aplikasi && php bin/console backup >> storage/logs/backup.log 2>&1
+```
+
+Perintah `schedule` menutup sesi ujian yang kedaluwarsa, membersihkan snapshot proctor,
+counter rate-limit, dan audit log lama. Perintah `backup` membuat cadangan database
+harian ke `storage/backups/` dan memutar (simpan `BACKUP_KEEP` terakhir, default 7).
+
+### Catatan rilis CBT/Ujian (27 November 2026)
+
+Paket perubahan CBT/Ujian tercatat di
+[`docs/fixes/00-INDEX.md`](docs/fixes/00-INDEX.md), terutama catatan `17`-`41`.
+Catatan `28` merangkum audit ulang Manajemen Soal (pembahasan/Saran AI,
+duplikat & ekspor topik, validasi mapel-kelas, TTL import), catatan `29`
+merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
+
+- migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php` ikut dan
+  `php bin/console migrate:status` kembali `UP-TO-DATE`;
+- `php vendor/bin/phpunit` lulus (`OK (219 tests, 1297 assertions)`);
+- cache-buster aset `app.css?v=20261127p` dan
+  `app.js?v=20261127p` sudah terpasang di layout admin dan siswa mengikuti
+  perubahan pada catatan `29`-`35`, `37`, `38`, `40`, dan `41`; catatan `36` dan
+  `39` tidak mengubah aset;
+- tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
+  tetap menempel ke kanan tanpa overflow pada layar 390 px (catatan `33` dan `35`);
+- route `GET /admin/questions/import/template/word` ikut terdeploy dan tombol
+  Word .docx pada halaman Import Bank Soal menghasilkan berkas nyata;
+- template Excel dan Word tidak lagi memuat isian `pembahasan`; parser berkas
+  lama yang masih memiliki kolom itu tetap diterima (catatan `34`);
+- lembar `Petunjuk` Excel memuat tabel `TIPE SOAL`, `YANG DIISI`, dan
+  `CONTOH KUNCI`, serta template Word memuat petunjuk `Format cepat` (catatan `35`);
+- template Excel dan Word memuat dua contoh Benar/Salah dengan kunci `SALAH`
+  dan `BENAR`, dan kartu `Format cepat` menampilkan contoh pendeknya (catatan `36`);
+- tabel Bank Soal dan ekspor mengurutkan PG, Benar/Salah, Menjodohkan, Isian
+  Singkat, lalu Esai; dalam satu jenis diurutkan `id ASC` (catatan `35`);
+- rumus MTK/IPA dan teks Arab dari teks polos terbaca otomatis setelah import,
+  kunci isian singkat berupa rumus tetap dinilai benar, dan tidak ada petunjuk
+  baru yang ditambahkan ke halaman import atau template (catatan `37`);
+- tombol Pratinjau pada daftar dan halaman edit menampilkan rumus serta
+  pembahasan, form edit mempost ke `POST /admin/questions/{id}`, draf validasi
+  tidak berpindah ke soal lain, dan mapel atau kelas nonaktif yang masih dipakai
+  soal tetap tampil terpilih (catatan `38`);
+- kontrol Bank Soal di layar 390 px berukuran minimal 44 px tanpa overflow
+  horizontal (catatan `38`);
+- folder `Umum (Tanpa Kelas)` tidak tampil bila kosong, tetapi tetap tampil
+  bila masih menyimpan soal tanpa kelas (catatan `39`);
+- `storage/proctor/` writable dan direktori tersebut tidak ikut terhapus saat
+  membersihkan `storage/`.
+
+## 8. Cek Fungsi (checklist hari-H)
+
+- [ ] `/health` mengembalikan 200 `{"status":"ok"}`
+- [ ] `php bin/console migrate:status` = UP-TO-DATE
+- [ ] Login admin, guru, dan siswa berjalan di domain produksi
+- [ ] Ganti password admin/guru; pastikan akun demo tidak aktif
+- [ ] Impor siswa/kelas/mapel; unduh password awal dari halaman kredensial dan bagikan satu kali
+- [ ] Upload logo/branding tampil
+- [ ] Buat ujian + token; siswa mulai, kerjakan, submit
+- [ ] Bank Soal: tambah soal dengan topik & pembahasan, buka Pratinjau dan Edit Soal, lalu pastikan rumus, pembahasan, mapel, dan kelas terbaca; duplikat soal, ekspor lalu impor ulang
+- [ ] Bank Soal: folder `Umum (Tanpa Kelas)` kosong tidak tampil, dan bila ada soal tanpa kelas folder itu masih bisa dibuka
+- [ ] Semua menu: header tabel terbaca 12 px dan isi tabel 13,5 px, termasuk pada layar ponsel
+- [ ] Aset memakai `?v=20261127p` di layout admin dan siswa
+- [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
+- [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
+- [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai
+- [ ] Koreksi esai massal dan PDF Per Siswa menghasilkan berkas
+- [ ] Backup .SQL terunduh (simpan salinan sebelum hari ujian)
+- [ ] Cron `schedule` berjalan (cek `storage/logs/cron.log`)
+- [ ] Matikan akun uji dan hapus `.env` dari salinan/arsip
+
+## 9. Sepekan Uji Coba
+
+- Backup .SQL manual setiap hari (atau aktifkan backup harian hosting).
+- Pantau `storage/logs/app-YYYY-MM-DD.log` untuk error.
+- Batasi ujian ke jendela waktu yang jelas; mode Maintenance aktifkan bila
+  perlu memperbaiki di luar jam ujian.

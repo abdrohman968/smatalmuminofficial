@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" role="presentation">
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#0E7A57"/>
+            <stop offset="1" stop-color="#043A2A"/>
+        </linearGradient>
+        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#E8C77E"/>
+            <stop offset="1" stop-color="#D8B45E"/>
+        </linearGradient>
+        <pattern id="dots" width="38" height="38" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.4" fill="#F7F5EF" opacity=".14"/>
+        </pattern>
+    </defs>
+
+    <rect width="1400" height="1000" fill="url(#bg)"/>
+    <rect width="1400" height="1000" fill="url(#dots)"/>
+
+    <circle cx="1078" cy="286" r="196" fill="url(#gold)" opacity=".9"/>
+    <circle cx="1078" cy="286" r="266" fill="none" stroke="#F7F5EF" stroke-opacity=".14" stroke-width="2"/>
+    <circle cx="1078" cy="286" r="336" fill="none" stroke="#F7F5EF" stroke-opacity=".06" stroke-width="2"/>
+
+    <g fill="none" stroke="#F7F5EF" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M648 826V534l212-118 212 118v292" stroke-width="7" stroke-opacity=".85"/>
+        <path d="M684 826V554l176-98 176 98v272" stroke-width="2.5" stroke-opacity=".4"/>
+        <path d="M860 826V672h-68v154M826 672v-46" stroke-width="6" stroke-opacity=".7"/>
+        <path d="M742 600h84v64h-84zM926 600h56v64h-56z" stroke-width="3" stroke-opacity=".5"/>
+        <path d="M566 826h664M606 866h584" stroke-width="2" stroke-opacity=".28"/>
+    </g>
+
+    <path d="M826 672v-46l34-22 34 22v46Z" fill="#D8B45E" opacity=".22"/>
+    <path d="M648 534l212-118 212 118" fill="none" stroke="#D8B45E" stroke-opacity=".45" stroke-width="4"/>
+
+    <g fill="#F7F5EF" opacity=".2">
+        <rect x="378" y="430" width="10" height="312" rx="5"/>
+        <rect x="412" y="386" width="10" height="356" rx="5"/>
+        <rect x="446" y="468" width="10" height="274" rx="5"/>
+        <rect x="480" y="414" width="10" height="328" rx="5"/>
+    </g>
+
+    <path d="M304 812c120-52 214-52 314 0" fill="none" stroke="#F7F5EF" stroke-opacity=".12" stroke-width="3"/>
+</svg>

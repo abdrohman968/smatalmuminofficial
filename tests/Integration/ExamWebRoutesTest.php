@@ -1,0 +1,585 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use PHPUnit\Framework\TestCase;
+use App\Core\Router;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Services\TokenService;
+use PDO;
+
+final class ExamWebRoutesTest extends TestCase
+{
+    private PDO $db;
+    private Router $router;
+    private int $examId;
+    private int $questionId;
+    private ?int $extraQuestionId = null;
+    private string $csrf = 'test-csrf-token';
+    private ?int $createdExamId = null;
+    private ?int $teacherUserId = null;
+    private ?int $teacherId = null;
+    /** @var int[] Subject uji yang dibuat helper teacher scope. */
+    private array $scopeSubjectIds = [];
+    /** @var int[] Kelas nonaktif yang dibuat tes edit form. */
+    private array $inactiveClassIds = [];
+
+    protected function setUp(): void
+    {
+        $this->db = new PDO(
+            'mysql:host=127.0.0.1;port=3306;dbname=smatalmuminofficial_test;charset=utf8mb4',
+            'root',
+            '',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+        Database::setConnection($this->db);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $subId = (int)$this->db->query("SELECT id FROM subjects LIMIT 1")->fetchColumn();
+
+        // Create dummy exam
+        $stmt = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, 'Integration Web Exam Test', '2026-01-01 00:00:00', '2030-01-01 00:00:00', 60, 'draft')");
+        $stmt->execute([$subId, $admin['id']]);
+        $this->examId = (int)$this->db->lastInsertId();
+
+        $classId = (int)$this->db->query("SELECT id FROM classes LIMIT 1")->fetchColumn();
+        $this->db->prepare("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)")->execute([$this->examId, $classId]);
+
+        $questionStmt = $this->db->prepare("INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active) VALUES (?, ?, 'single_choice', 'Soal Uji Status', 1.00, 1)");
+        $questionStmt->execute([$subId, $admin['id']]);
+        $this->questionId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 1.00)")->execute([$this->examId, $this->questionId]);
+        $this->db->prepare("INSERT INTO exam_tokens (exam_id, token_hash, created_by, status) VALUES (?, ?, ?, 'active')")
+            ->execute([$this->examId, hash('sha256', 'WEBEXAM' . $this->examId), (int)$admin['id']]);
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        $_SESSION['user'] = [
+            'id' => (int)$admin['id'],
+            'username' => $admin['username'],
+            'name' => $admin['full_name'],
+            'role' => $admin['role'],
+        ];
+        $_SESSION['_csrf'] = $this->csrf;
+
+        Response::$exitOnSend = false;
+        Response::$lastRedirect = null;
+
+        $this->router = new Router();
+        $router = $this->router;
+        require dirname(__DIR__, 2) . '/routes/web.php';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->prepare("DELETE FROM exam_tokens WHERE exam_id = ?")->execute([$this->examId]);
+        $this->db->prepare("DELETE FROM exam_question_pool WHERE exam_id = ?")->execute([$this->examId]);
+        $this->db->prepare("DELETE FROM exam_classes WHERE exam_id = ?")->execute([$this->examId]);
+        $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->examId]);
+        $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->questionId]);
+        if ($this->extraQuestionId !== null) {
+            $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->extraQuestionId]);
+        }
+        if ($this->createdExamId !== null) {
+            $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->createdExamId]);
+        }
+        if ($this->teacherUserId !== null) {
+            $this->db->prepare('DELETE FROM teacher_subjects WHERE teacher_id = ?')->execute([$this->teacherId]);
+            $this->db->prepare('DELETE FROM teachers WHERE id = ?')->execute([$this->teacherId]);
+            $this->db->prepare('DELETE FROM activity_logs WHERE user_id = ?')->execute([$this->teacherUserId]);
+            $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$this->teacherUserId]);
+        }
+        foreach ($this->scopeSubjectIds as $subjectId) {
+            $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
+        }
+        foreach ($this->inactiveClassIds as $classId) {
+            $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$classId]);
+        }
+        $this->inactiveClassIds = [];
+
+        Response::$exitOnSend = true;
+        Response::$lastRedirect = null;
+        Database::resetConnection();
+        unset($_SESSION['user'], $_SESSION['_csrf'], $_SESSION['flash_success'], $_SESSION['flash_error']);
+    }
+
+    private function post(string $path, array $body = []): Request
+    {
+        return new Request(
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $path],
+            [],
+            array_merge(['_csrf' => $this->csrf], $body)
+        );
+    }
+
+    private function dispatch(Request $request): string
+    {
+        ob_start();
+        try {
+            $this->router->dispatch($request);
+        } catch (\Exception $e) {
+            if ($e->getMessage() !== 'EXIT_SIMULATED') {
+                ob_end_clean();
+                throw $e;
+            }
+        }
+
+        return (string)ob_get_clean();
+    }
+
+    private function createScopeSubject(string $suffix): int
+    {
+        $code = 'EXSCOPE-' . $suffix . '-' . substr(uniqid(), -6);
+        $this->db->prepare("INSERT INTO subjects (code, name, is_active) VALUES (?, ?, 1)")
+            ->execute([$code, 'Mapel Scope Ujian ' . $suffix]);
+        $subjectId = (int)$this->db->lastInsertId();
+        $this->scopeSubjectIds[] = $subjectId;
+
+        return $subjectId;
+    }
+
+    private function actAsTeacherWithSubject(int $subjectId): string
+    {
+        $username = 'exam_scope_' . substr(uniqid(), -8);
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', 'Guru Scope Ujian', 'teacher', 1)")
+            ->execute([$username]);
+        $this->teacherUserId = (int)$this->db->lastInsertId();
+        $this->db->prepare('INSERT INTO teachers (user_id, employee_number) VALUES (?, ?)')
+            ->execute([$this->teacherUserId, 'EXM-' . substr((string)time(), -8)]);
+        $this->teacherId = (int)$this->db->lastInsertId();
+        $this->db->prepare('INSERT INTO teacher_subjects (teacher_id, subject_id) VALUES (?, ?)')
+            ->execute([$this->teacherId, $subjectId]);
+
+        $_SESSION['user'] = [
+            'id' => $this->teacherUserId,
+            'username' => $username,
+            'name' => 'Guru Scope Ujian',
+            'role' => 'teacher',
+        ];
+
+        return $username;
+    }
+
+    private function examStoreBody(int $subjectId, string $title): array
+    {
+        return [
+            'subject_id' => (string)$subjectId,
+            'title' => $title,
+            'duration_minutes' => '60',
+            'opens_at' => '2030-01-01 00:00',
+            'closes_at' => '2030-01-02 00:00',
+            'class_ids' => [],
+        ];
+    }
+
+    public function testRendersExamIndexRoute(): void
+    {
+        ob_start();
+        $request = new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+            ['search' => 'Integration Web Exam Test']
+        );
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Jadwal & Manajemen Ujian', html_entity_decode($output));
+        $this->assertStringContainsString('Buat Jadwal Ujian Baru', $output);
+        $this->assertStringContainsString('id="modalCreateExam"', $output);
+        $this->assertStringContainsString('modalEditExam', $output);
+        $this->assertStringContainsString('Kelas Peserta', $output);
+        $this->assertStringContainsString('Publikasikan', $output);
+        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/status', $output);
+        $this->assertStringContainsString('href="/admin/exams/' . $this->examId . '/tokens"', $output);
+        $this->assertStringContainsString('data-tip="Kelola token ujian"', $output);
+        $this->assertStringContainsString('class="exam-form-grid"', $output);
+    }
+
+    public function testCreateModalIgnoresLockedStateFromLastExam(): void
+    {
+        $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
+        $studentStmt = $this->db->prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1');
+        $studentStmt->execute([$classId]);
+        $studentId = (int)$studentStmt->fetchColumn();
+        $this->assertGreaterThan(0, $studentId);
+
+        $sessionStmt = $this->db->prepare(
+            "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
+             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+        );
+        $sessionStmt->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+
+        try {
+            $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams']);
+            $output = $this->dispatch($request);
+
+            $createPos = strpos($output, 'id="modalCreateExam"');
+            $this->assertNotFalse($createPos);
+            $createHtml = substr($output, $createPos);
+            $formEnd = strpos($createHtml, '</form>');
+            $this->assertNotFalse($formEnd);
+            $createHtml = substr($createHtml, 0, $formEnd + 7);
+
+            $this->assertStringContainsString('id="exam_title"', $createHtml);
+            $this->assertStringContainsString('class="exam-form-grid"', $createHtml);
+            $this->assertStringContainsString('Batas Integritas', $createHtml);
+            $this->assertStringNotContainsString('disabled', $createHtml);
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
+        }
+    }
+
+    public function testPublishesDraftExamThroughStatusRoute(): void
+    {
+        $this->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'published']));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $status = $this->db->query("SELECT status FROM exams WHERE id = {$this->examId}")->fetchColumn();
+        $this->assertSame('published', $status);
+        $this->assertStringContainsString('Status ujian menjadi', (string)($_SESSION['flash_success'] ?? ''));
+    }
+
+    public function testPublishWithoutQuestionIsRejected(): void
+    {
+        $this->db->prepare("DELETE FROM exam_question_pool WHERE exam_id = ?")->execute([$this->examId]);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('bank soal ujian masih kosong');
+        $this->router->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'published']));
+    }
+
+    public function testRendersExamCreateRoute(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams/create']);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Buat Jadwal Ujian Baru', $output);
+        $this->assertStringContainsString('Kelas Peserta', $output);
+    }
+
+    public function testRendersExamQuestionsAllocationRoute(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/questions"]);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Alokasi Bank Soal:', $output);
+        $this->assertStringContainsString('Daftar Butir Soal Tersedia', $output);
+    }
+
+    public function testRendersExamTokensManagementRoute(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/tokens"]);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Token Ujian:', $output);
+        $this->assertStringContainsString('Terbitkan Token Baru', $output);
+        $this->assertStringContainsString('Rotasi Token', $output);
+    }
+
+    public function testIssuedTokenExpiryIsStoredInUtc(): void
+    {
+        // datetime-local 09:00 WIB == 02:00 UTC.
+        $this->dispatch($this->post("/admin/exams/{$this->examId}/tokens", [
+            'expires_at' => '2030-01-01 09:00',
+            'usage_limit' => '',
+        ]));
+
+        $this->assertSame("/admin/exams/{$this->examId}/tokens", Response::$lastRedirect);
+        $stored = $this->db->query("SELECT expires_at FROM exam_tokens WHERE exam_id = {$this->examId} ORDER BY id DESC LIMIT 1")->fetchColumn();
+        $this->assertSame('2030-01-01 02:00:00', $stored);
+    }
+
+    public function testTeacherCreatesExamOnlyForMappedSubject(): void
+    {
+        $ownSubjectId = $this->createScopeSubject('Own');
+        $otherSubjectId = $this->createScopeSubject('Other');
+        $this->actAsTeacherWithSubject($ownSubjectId);
+
+        $this->dispatch($this->post('/admin/exams', $this->examStoreBody($ownSubjectId, 'Ujian Mapel Sendiri')));
+
+        $this->assertMatchesRegularExpression('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect);
+        preg_match('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect, $matches);
+        $this->createdExamId = (int)($matches[1] ?? 0);
+        $this->assertGreaterThan(0, $this->createdExamId);
+
+        $stmt = $this->db->prepare("SELECT subject_id, created_by, status FROM exams WHERE id = ?");
+        $stmt->execute([$this->createdExamId]);
+        $exam = $stmt->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame($ownSubjectId, (int)$exam['subject_id']);
+        $this->assertSame($this->teacherUserId, (int)$exam['created_by']);
+        $this->assertSame('draft', $exam['status']);
+        $this->assertNotSame($otherSubjectId, (int)$exam['subject_id']);
+    }
+
+    public function testTeacherCannotCreateExamForUnmappedSubject(): void
+    {
+        $ownSubjectId = $this->createScopeSubject('Own');
+        $otherSubjectId = $this->createScopeSubject('Other');
+        $this->actAsTeacherWithSubject($ownSubjectId);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Mapel ujian bukan mapel yang Anda ampu.');
+        $this->router->dispatch($this->post('/admin/exams', $this->examStoreBody($otherSubjectId, 'Ujian Mapel Orang Lain')));
+    }
+
+    public function testExamStoreRejectsInvalidWallClockWithHttp422(): void
+    {
+        $subjectId = (int)$this->db->query("SELECT id FROM subjects LIMIT 1")->fetchColumn();
+        $body = $this->examStoreBody($subjectId, 'Ujian Tanggal Invalid');
+        $body['opens_at'] = '2030-02-30 00:00';
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(422);
+        $this->router->dispatch($this->post('/admin/exams', $body));
+    }
+
+    public function testRejectsQuestionPoolFromAnotherSubject(): void
+    {
+        $otherSubjectId = $this->createScopeSubject('Pool');
+        $adminId = (int)$this->db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn();
+        $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, 'single_choice', 'Soal mapel lain', 1.00, 1)"
+        )->execute([$otherSubjectId, $adminId]);
+        $this->extraQuestionId = (int)$this->db->lastInsertId();
+
+        $before = (int)$this->db->query(
+            "SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}"
+        )->fetchColumn();
+
+        try {
+            $this->router->dispatch($this->post("/admin/exams/{$this->examId}/questions", [
+                'question_ids' => [(string)$this->questionId, (string)$this->extraQuestionId],
+            ]));
+            $this->fail('Soal dari mapel lain harus ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('sesuai dengan mata pelajaran', $e->getMessage());
+        }
+
+        $after = (int)$this->db->query(
+            "SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}"
+        )->fetchColumn();
+        $this->assertSame($before, $after);
+    }
+
+    public function testEditFormOnlyOffersTeacherMappedSubjects(): void
+    {
+        $ownSubjectId = $this->createScopeSubject('EditOwn');
+        $otherSubjectId = $this->createScopeSubject('EditOther');
+        $this->actAsTeacherWithSubject($ownSubjectId);
+
+        $this->dispatch($this->post('/admin/exams', $this->examStoreBody($ownSubjectId, 'Ujian Edit Guru')));
+        preg_match('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect, $matches);
+        $examId = (int)($matches[1] ?? 0);
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        ob_start();
+        $this->router->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$examId}/edit"]
+        ));
+        $output = html_entity_decode((string)ob_get_clean());
+
+        $this->assertStringContainsString('Mapel Scope Ujian EditOwn', $output);
+        $this->assertStringNotContainsString('Mapel Scope Ujian EditOther', $output);
+        $this->assertNotSame($ownSubjectId, $otherSubjectId);
+    }
+
+    public function testStoreRejectsMalformedClassIds(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $body = $this->examStoreBody($subjectId, 'Ujian Kelas Invalid');
+        $body['class_ids'] = ['bukan-id'];
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(422);
+        $this->router->dispatch($this->post('/admin/exams', $body));
+    }
+
+    public function testStoreRejectsUnknownClassId(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $body = $this->examStoreBody($subjectId, 'Ujian Kelas Tidak Ada');
+        $body['class_ids'] = ['99999999'];
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('tidak ditemukan atau tidak aktif');
+        $this->router->dispatch($this->post('/admin/exams', $body));
+    }
+
+    public function testStoreRejectsTitleBeyondServerLimit(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $body = $this->examStoreBody($subjectId, str_repeat('x', 181));
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Judul ujian maksimal 180 karakter');
+        $this->router->dispatch($this->post('/admin/exams', $body));
+    }
+
+    public function testStoreRejectsDurationBeyondServerLimit(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $body = $this->examStoreBody($subjectId, 'Ujian Durasi Invalid');
+        $body['duration_minutes'] = '601';
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Durasi ujian harus antara 1 dan 600 menit');
+        $this->router->dispatch($this->post('/admin/exams', $body));
+    }
+
+    public function testChangingSubjectClearsPreviousQuestionPool(): void
+    {
+        $newSubjectId = $this->createScopeSubject('ClearPool');
+        $body = $this->examStoreBody($newSubjectId, 'Ujian Ganti Mapel');
+        $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
+        $body['class_ids'] = [(string)$classId];
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $storedSubjectId = (int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn();
+        $this->assertSame($newSubjectId, $storedSubjectId);
+        $poolCount = (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn();
+        $this->assertSame(0, $poolCount);
+    }
+
+    public function testPublishRejectsExamWithoutUsableToken(): void
+    {
+        $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$this->examId]);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('belum ada token aktif');
+        $this->router->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'published']));
+    }
+
+    public function testPublishRejectsClosedExamWindow(): void
+    {
+        $this->db->prepare("UPDATE exams SET closes_at = '2020-01-01 00:00:00' WHERE id = ?")->execute([$this->examId]);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('jendela waktu ujian sudah berakhir');
+        $this->router->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'published']));
+    }
+
+    public function testChangingPublishedExamBackToDraftIsRejectedWhenSessionIsActive(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+        $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
+        $studentStmt = $this->db->prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1');
+        $studentStmt->execute([$classId]);
+        $studentId = (int)$studentStmt->fetchColumn();
+        $this->assertGreaterThan(0, $studentId);
+
+        $sessionStmt = $this->db->prepare(
+            "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
+             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+        );
+        $sessionStmt->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+
+        try {
+            $this->expectException(HttpException::class);
+            $this->expectExceptionCode(422);
+            $this->router->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'draft']));
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
+        }
+    }
+
+    public function testIndexAndQuestionPagesDoNotRedisplayPlainToken(): void
+    {
+        $plain = strtoupper(substr(uniqid(), -8));
+        (new TokenService($this->db))->issue($this->examId, (int)($_SESSION['user']['id'] ?? 0), null, null, $plain);
+
+        $index = $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams']));
+        $questions = $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/questions"]));
+
+        $this->assertMatchesRegularExpression('/^[A-F0-9]{8}$/', $plain);
+        $this->assertStringNotContainsString($plain, $index);
+        $this->assertStringNotContainsString($plain, $questions);
+        $this->assertStringContainsString('Token aktif tersedia', $index);
+    }
+
+    public function testTokenPageDowngradesExpiredTokenWithoutUsingIt(): void
+    {
+        $plain = strtoupper(substr(uniqid(), -8));
+        (new TokenService($this->db))->issue($this->examId, (int)($_SESSION['user']['id'] ?? 0), '2020-01-01 00:00:00', null, $plain);
+
+        $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/tokens"]));
+
+        $stmt = $this->db->prepare('SELECT status, usage_count FROM exam_tokens WHERE exam_id = ? AND token_hash = ?');
+        $stmt->execute([$this->examId, hash('sha256', $plain)]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('expired', (string)$row['status']);
+        $this->assertSame(0, (int)$row['usage_count']);
+    }
+
+    public function testUsageLimitZeroIsRejected(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Batas pemakaian token');
+        $this->router->dispatch($this->post("/admin/exams/{$this->examId}/tokens", [
+            'expires_at' => '',
+            'usage_limit' => '0',
+        ]));
+    }
+
+    public function testRevokeTokenChecksExamExists(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(404);
+        $this->router->dispatch($this->post('/admin/exams/99999999/tokens/1/revoke'));
+    }
+
+    public function testUpdateDoesNotRotateTokenFromHiddenField(): void
+    {
+        $before = (int)$this->db->query("SELECT COUNT(*) FROM exam_tokens WHERE exam_id = {$this->examId}")->fetchColumn();
+        $subjectId = (int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn();
+        $body = $this->examStoreBody($subjectId, 'Ujian Tanpa Rotasi Diam-Diam');
+        $body['token'] = 'ROTATE1';
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+
+        $after = (int)$this->db->query("SELECT COUNT(*) FROM exam_tokens WHERE exam_id = {$this->examId}")->fetchColumn();
+        $this->assertSame($before, $after);
+        $this->assertStringNotContainsString('Token ujian diperbarui', (string)($_SESSION['flash_success'] ?? ''));
+    }
+
+    public function testEditFormKeepsInactiveSubjectAndClassSelected(): void
+    {
+        $inactiveSubjectId = $this->createScopeSubject('Nonaktif');
+        $this->db->prepare('UPDATE subjects SET is_active = 0 WHERE id = ?')->execute([$inactiveSubjectId]);
+
+        $className = 'Kelas Ujian Nonaktif ' . substr(uniqid(), -6);
+        $this->db->prepare("INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2026/2027', 10, 0)")
+            ->execute([$className]);
+        $inactiveClassId = (int)$this->db->lastInsertId();
+        $this->inactiveClassIds[] = $inactiveClassId;
+
+        $this->db->prepare('UPDATE exams SET subject_id = ? WHERE id = ?')->execute([$inactiveSubjectId, $this->examId]);
+        $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$this->examId, $inactiveClassId]);
+
+        ob_start();
+        $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/edit"]));
+        $output = html_entity_decode((string)ob_get_clean());
+
+        $this->assertStringContainsString('Mapel Scope Ujian Nonaktif (nonaktif)', $output);
+        $this->assertStringContainsString('value="' . $inactiveSubjectId . '" selected', $output);
+        $this->assertStringContainsString($className . ' (nonaktif)', $output);
+        $this->assertStringContainsString('value="' . $inactiveClassId . '" checked', $output);
+    }
+}

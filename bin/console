@@ -1,0 +1,153 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+define('BASE_PATH', dirname(__DIR__));
+
+require BASE_PATH . '/vendor/autoload.php';
+
+use Dotenv\Dotenv;
+use App\Core\Database;
+use App\Core\MigrationRunner;
+use App\Services\AccountDocService;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\WebsiteSeeder;
+
+if (is_file(BASE_PATH . '/.env')) {
+    Dotenv::createImmutable(BASE_PATH)->safeLoad();
+}
+
+$command = $argv[1] ?? 'help';
+
+try {
+    switch ($command) {
+        case 'migrate':
+            echo "Menjalankan migrasi database...\n";
+            $runner = new MigrationRunner(Database::connection(), BASE_PATH . '/database/migrations');
+            $executed = $runner->run();
+            if (empty($executed)) {
+                echo "Semua migrasi sudah up-to-date (tidak ada file baru).\n";
+            } else {
+                foreach ($executed as $m) {
+                    echo " - [OK] {$m}\n";
+                }
+                echo "Selesai: " . count($executed) . " migrasi berhasil dijalankan.\n";
+            }
+            break;
+
+        case 'migrate:status':
+        case 'migrate:check':
+            $runner = new MigrationRunner(Database::connection(), BASE_PATH . '/database/migrations');
+            $applied = $runner->getApplied();
+            $pending = $runner->pending();
+
+            echo "Migrasi terapan: " . count($applied) . "\n";
+            if (!empty($pending)) {
+                echo "Migrasi tertunda (" . count($pending) . "):\n";
+                foreach ($pending as $m) {
+                    echo " - {$m}\n";
+                }
+                echo "STATUS: PENDING — jalankan `php bin/console migrate` sebelum rilis.\n";
+                exit(1);
+            }
+            echo "STATUS: UP-TO-DATE\n";
+            break;
+
+        case 'seed':
+            echo "Menjalankan seeder database...\n";
+            DatabaseSeeder::run(Database::connection());
+            $synced = (new AccountDocService(Database::connection()))->sync(BASE_PATH . '/docs/ACCOUNTS.md');
+            echo "[OK] Seeding berhasil diselesaikan. Akun awal dan konfigurasi siap.\n";
+            echo "[OK] Dokumentasi akun disinkronkan ke docs/ACCOUNTS.md ({$synced} akun).\n";
+            echo "[INFO] Akun demo hanya dibuat di local/testing (atau SEED_DEMO_ACCOUNTS=true).\n";
+            echo "[INFO] Password akun yang sudah ada tidak diubah; gunakan user:create untuk reset.\n";
+            break;
+
+        case 'content:seed':
+            echo "Menjalankan seeder konten website...\n";
+            WebsiteSeeder::run(Database::connection());
+            echo "[OK] Halaman draf, tanya jawab, dan pengumuman awal siap ditinjau di /admin/konten.\n";
+            break;
+
+        case 'schedule':
+            echo "Menjalankan pekerjaan terjadwal...\n";
+            $result = (new \App\Services\ScheduleService(Database::connection()))->run();
+            printf(
+                "[OK] Sesi ujian diakhiri otomatis: %d | snapshot proctor dibersihkan: %d | file rate-limit dibersihkan: %d | log audit dibersihkan: %d\n",
+                $result['expired_sessions'],
+                $result['proctor_purged'],
+                $result['rate_limit_files_purged'],
+                $result['audit_purged']
+            );
+            break;
+
+        case 'backup':
+        case 'backup:create':
+            $backupDir = BASE_PATH . '/storage/backups';
+            if (!is_dir($backupDir)) {
+                @mkdir($backupDir, 0755, true);
+            }
+            $fileName = 'backup-' . date('Ymd-His') . '.sql';
+            $filePath = $backupDir . '/' . $fileName;
+            (new \App\Services\DatabaseBackupService(Database::connection()))->dumpToFile($filePath);
+            $keep = max(1, (int)($_ENV['BACKUP_KEEP'] ?? 7));
+            $pruned = (new \App\Services\DatabaseBackupService(Database::connection()))->prune($backupDir, $keep);
+            echo "[OK] Backup dibuat: {$filePath}\n";
+            if ($pruned > 0) {
+                echo "[OK] {$pruned} backup lama dihapus (simpan {$keep} terakhir).\n";
+            }
+            break;
+
+        case 'accounts:sync':
+            $count = (new AccountDocService(Database::connection()))->sync(BASE_PATH . '/docs/ACCOUNTS.md');
+            echo "[OK] Dokumentasi akun disinkronkan ke docs/ACCOUNTS.md ({$count} akun).\n";
+            break;
+
+        case 'user:create':
+            $username = $argv[2] ?? null;
+            $role = $argv[3] ?? 'admin';
+            $password = $argv[4] ?? null;
+
+            if (!$username || !$password) {
+                echo "Penggunaan: php bin/console user:create <username> <role> <password>\n";
+                echo "Role yang valid: admin, teacher, student\n";
+                exit(1);
+            }
+
+            if (!in_array($role, ['admin', 'teacher', 'student'], true)) {
+                echo "Error: Role harus salah satu dari: admin, teacher, student\n";
+                exit(1);
+            }
+
+            $db = Database::connection();
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active)
+                VALUES (?, ?, ?, ?, 1)
+                ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = VALUES(role), is_active = 1");
+            $fullName = ucfirst($role) . ' ' . ucfirst($username);
+            $stmt->execute([$username, $hash, $fullName, $role]);
+            $synced = (new AccountDocService($db))->sync(BASE_PATH . '/docs/ACCOUNTS.md');
+            echo "[OK] Pengguna '{$username}' dengan peran '{$role}' berhasil dibuat/diperbarui.\n";
+            echo "[OK] Dokumentasi akun diperbarui ({$synced} akun).\n";
+            break;
+
+        case 'help':
+        default:
+            echo "smatalmuminofficial — CLI Console Management\n";
+            echo "Perintah yang tersedia:\n";
+            echo "  php bin/console migrate                     Menjalankan file migrasi database\n";
+            echo "  php bin/console migrate:status              Cek migrasi tertunda (exit 1 jika ada, untuk gate rilis)\n";
+            echo "  php bin/console seed                        Menjalankan seeder data awal dan identitas sekolah\n";
+            echo "  php bin/console content:seed                Menambahkan halaman draf, tanya jawab, dan pengumuman awal\n";
+            echo "  php bin/console accounts:sync               Sinkronkan daftar akun ke docs/ACCOUNTS.md\n";
+            echo "  php bin/console schedule                    Pekerjaan terjadwal: auto-finish sesi expired, purge snapshot proctor & rate-limit (jalankan via cron, mis. */5 menit)\n";
+    echo "  php bin/console backup                     Backup database ke storage/backups (rotasi, simpan BACKUP_KEEP terakhir)\n";
+            echo "  php bin/console user:create <user> <role> <pass>  Membuat atau mereset password akun pengguna\n";
+            break;
+    }
+} catch (Throwable $e) {
+    echo "ERROR: " . $e->getMessage() . "\n";
+    exit(1);
+}
+

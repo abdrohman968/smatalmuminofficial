@@ -1,0 +1,712 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use PDO;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use App\Core\HttpException;
+use App\Core\Database;
+use App\Support\QuestionTypes;
+
+final class QuestionImportService
+{
+    private const BATCH_TTL = 6 * 3600;
+
+    public function __construct(private PDO $db, private AuditService $audit) {}
+
+    /**
+     * Stage 1: Parse and validate spreadsheet without committing to DB.
+     */
+    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw new HttpException(422, 'File Excel gagal diunggah.');
+        }
+
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            throw new HttpException(413, 'Ukuran file maksimal 5 MB.');
+        }
+
+        $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+            throw new HttpException(422, 'Format file harus berupa .xlsx, .xls, atau .csv.');
+        }
+
+        if (PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
+            throw new HttpException(422, 'File tidak valid.');
+        }
+
+        $spreadsheet = IOFactory::load($file['tmp_name']);
+        $sheet = $spreadsheet->getActiveSheet();
+        $rawRows = $sheet->toArray(null, true, true, true);
+
+        if (count($rawRows) < 2) {
+            throw new HttpException(422, 'File Excel tidak memiliki baris data soal.');
+        }
+
+        // Header mapping
+        $rawHeaders = array_shift($rawRows);
+        $headers = [];
+        foreach ($rawHeaders as $col => $val) {
+            $normalized = strtolower(trim((string)$val));
+            // Buang BOM UTF-8 (umum pada file CSV) agar header pertama tetap terbaca.
+            $normalized = str_replace("\u{FEFF}", '', $normalized);
+            $normalized = str_replace([' ', '-', '_'], '', $normalized);
+            if ($normalized !== '') {
+                $headers[$normalized] = $col;
+            }
+        }
+
+        $aliases = [
+            'subject_code' => ['subjectcode', 'kodemapel', 'mapel', 'subject'],
+            'question_type' => ['questiontype', 'tipesoal', 'tipe', 'type'],
+            'question_text' => ['questiontext', 'tekssoal', 'soal', 'pertanyaan'],
+            'option_a' => ['optiona', 'opsia', 'pilihana', 'a'],
+            'option_b' => ['optionb', 'opsib', 'pilihanb', 'b'],
+            'option_c' => ['optionc', 'opsic', 'pilihanc', 'c'],
+            'option_d' => ['optiond', 'opsid', 'pilihand', 'd'],
+            'option_e' => ['optione', 'opsie', 'pilihane', 'e'],
+            'option_f' => ['optionf', 'opsif', 'pilihanf', 'f'],
+            'option_g' => ['optiong', 'opsig', 'pilihang', 'g'],
+            'option_h' => ['optionh', 'opsih', 'pilihanh', 'h'],
+            'correct_answer' => ['correctanswer', 'kunci', 'kuncijawaban', 'jawaban', 'answer'],
+            'explanation' => ['explanation', 'pembahasan', 'keterangan'],
+            'topic' => ['topic', 'topik', 'bab', 'materi'],
+        ];
+
+        $columnMap = [];
+        foreach ($aliases as $field => $aliasList) {
+            foreach ($aliasList as $alias) {
+                if (isset($headers[$alias])) {
+                    $columnMap[$field] = $headers[$alias];
+                    break;
+                }
+            }
+        }
+
+        if (!isset($columnMap['subject_code']) || !isset($columnMap['question_type']) || !isset($columnMap['question_text'])) {
+            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom: Kode Mapel, Tipe Soal, dan Teks Soal.');
+        }
+
+        // Cache active subjects: uppercase code => id & name
+        $subStmt = $this->db->query("SELECT id, code, name FROM subjects WHERE is_active = 1");
+        $subjects = [];
+        $subjectsById = [];
+        while ($sub = $subStmt->fetch(PDO::FETCH_ASSOC)) {
+            $entry = [
+                'id' => (int)$sub['id'],
+                'code' => (string)$sub['code'],
+                'name' => $sub['name'],
+            ];
+            $subjects[strtoupper(trim((string)$sub['code']))] = $entry;
+            $subjectsById[(int)$sub['id']] = $entry;
+        }
+
+        $validRows = [];
+        $invalidRows = [];
+        $rowNumber = 1; // 1 was header
+
+        foreach ($rawRows as $row) {
+            $rowNumber++;
+
+            $getValue = function (string $field) use ($columnMap, $row): string {
+                if (!isset($columnMap[$field])) {
+                    return '';
+                }
+                // Nilai sel dibaca apa adanya; proteksi formula dilakukan saat ekspor.
+                return trim((string)($row[$columnMap[$field]] ?? ''));
+            };
+
+            $subjectCode = strtoupper($getValue('subject_code'));
+            $questionTypeRaw = strtolower($getValue('question_type'));
+            $questionText = $getValue('question_text');
+            $optA = $getValue('option_a');
+            $optB = $getValue('option_b');
+            $optC = $getValue('option_c');
+            $optD = $getValue('option_d');
+            $optE = $getValue('option_e');
+            $optF = $getValue('option_f');
+            $optG = $getValue('option_g');
+            $optH = $getValue('option_h');
+            $correctRaw = $getValue('correct_answer');
+            $correct = strtoupper($correctRaw);
+            $explanation = $getValue('explanation');
+            $topic = mb_substr($getValue('topic'), 0, 120);
+
+            // Skip completely empty rows
+            if ($subjectCode === '' && $questionText === '' && $optA === '') {
+                continue;
+            }
+
+            $errors = [];
+
+            // 1. Validate Subject
+            if ($subjectCode === '') {
+                if ($defaultSubjectId !== null && isset($subjectsById[$defaultSubjectId])) {
+                    $subjectId = $subjectsById[$defaultSubjectId]['id'];
+                    $subjectCode = strtoupper(trim($subjectsById[$defaultSubjectId]['code']));
+                    $subjectName = $subjectsById[$defaultSubjectId]['name'];
+                } else {
+                    $errors[] = 'Kode mapel wajib diisi';
+                    $subjectId = null;
+                    $subjectName = '-';
+                }
+            } elseif (!isset($subjects[$subjectCode])) {
+                $errors[] = "Mapel '{$subjectCode}' tidak ditemukan atau non-aktif";
+                $subjectId = null;
+                $subjectName = '-';
+            } else {
+                $subjectId = $subjects[$subjectCode]['id'];
+                $subjectName = $subjects[$subjectCode]['name'];
+            }
+
+            // 2. Validate Question Type
+            $normalizedType = QuestionTypes::normalize($questionTypeRaw);
+            if ($normalizedType === null) {
+                $errors[] = "Tipe soal tidak valid ('{$questionTypeRaw}'). Gunakan: single_choice, multiple_choice (kompleks), true_false (benar_salah), matching (menjodohkan), short_answer (isian_singkat), atau essay (uraian).";
+            }
+
+            // 3. Validate Question Text
+            if ($questionText === '') {
+                $errors[] = 'Teks soal tidak boleh kosong';
+            }
+
+            // 4. Validate Options & Correct Answer sesuai tipe soal
+            $optionsData = [];
+            $correctDisplay = $correct;
+            $optionsList = [
+                'A' => $optA,
+                'B' => $optB,
+                'C' => $optC,
+                'D' => $optD,
+                'E' => $optE,
+                'F' => $optF,
+                'G' => $optG,
+                'H' => $optH,
+            ];
+            $filledOptions = [];
+            foreach ($optionsList as $key => $text) {
+                if ($text !== '') {
+                    $filledOptions[$key] = $text;
+                }
+            }
+
+            if ($normalizedType === 'single_choice' || $normalizedType === 'multiple_choice') {
+                if (count($filledOptions) < 2) {
+                    $errors[] = 'Pilihan ganda minimal memiliki 2 opsi (misal A dan B)';
+                }
+
+                $correctKeys = [];
+                if ($normalizedType === 'multiple_choice') {
+                    $correctKeys = preg_split('/[,\s;]+/', $correct, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                    $correctKeys = array_values(array_unique(array_map('strtoupper', $correctKeys)));
+                    if ($correctKeys === []) {
+                        $errors[] = 'Kunci jawaban belum diisi untuk tipe pilihan ganda kompleks';
+                    }
+                    foreach ($correctKeys as $key) {
+                        if (!isset($filledOptions[$key])) {
+                            $errors[] = "Kunci jawaban '{$key}' tidak sesuai dengan opsi yang tersedia (" . implode(', ', array_keys($filledOptions)) . ")";
+                        }
+                    }
+                    $correctDisplay = implode(', ', $correctKeys);
+                } else {
+                    if ($correct === '') {
+                        $errors[] = 'Kunci jawaban belum diisi untuk tipe pilihan ganda';
+                    } elseif (!isset($filledOptions[$correct])) {
+                        $errors[] = "Kunci jawaban '{$correct}' tidak sesuai dengan opsi yang tersedia (" . implode(', ', array_keys($filledOptions)) . ")";
+                    }
+                    $correctKeys = [$correct];
+                }
+
+                foreach ($filledOptions as $k => $text) {
+                    $optionsData[] = [
+                        'option_key' => $k,
+                        'option_text' => $text,
+                        'match_text' => null,
+                        'is_correct' => in_array($k, $correctKeys, true) ? 1 : 0,
+                    ];
+                }
+            } elseif ($normalizedType === 'true_false') {
+                $tf = strtoupper($correct);
+                if (in_array($tf, ['BENAR', 'TRUE', 'B', '1', 'T'], true)) {
+                    $correctDisplay = 'BENAR';
+                } elseif (in_array($tf, ['SALAH', 'FALSE', 'S', '0', 'F'], true)) {
+                    $correctDisplay = 'SALAH';
+                } else {
+                    $errors[] = "Kunci jawaban benar/salah harus BENAR atau SALAH (ditemukan '{$correct}')";
+                    $correctDisplay = 'BENAR';
+                }
+                $optionsData = [
+                    ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $correctDisplay === 'BENAR' ? 1 : 0],
+                    ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $correctDisplay === 'SALAH' ? 1 : 0],
+                ];
+            } elseif ($normalizedType === 'matching') {
+                $pairs = [];
+                foreach ($filledOptions as $k => $text) {
+                    $parts = preg_split('/\s*(?:=>|->|::)\s*/', $text, 2);
+                    $left = trim((string)($parts[0] ?? ''));
+                    $right = trim((string)($parts[1] ?? ''));
+                    if ($left === '' || $right === '') {
+                        $errors[] = "Pasangan {$k} harus ditulis 'pernyataan kiri => pasangan kanan'";
+                        continue;
+                    }
+                    $pairs[] = [
+                        'option_key' => $k,
+                        'option_text' => $left,
+                        'match_text' => $right,
+                        'is_correct' => 1,
+                    ];
+                }
+                if (count($pairs) < 2) {
+                    $errors[] = 'Soal menjodohkan minimal memiliki 2 pasangan lengkap (format: kiri => kanan)';
+                }
+                $optionsData = $pairs;
+                $correctDisplay = count($pairs) . ' pasangan';
+            } elseif ($normalizedType === 'short_answer') {
+                $alternatives = preg_split('/\r\n|\r|\n|\|/', $correctRaw) ?: [];
+                $answers = [];
+                $seen = [];
+                foreach ($alternatives as $line) {
+                    $answer = trim((string)$line);
+                    if ($answer === '') {
+                        continue;
+                    }
+                    $fingerprint = mb_strtolower($answer);
+                    if (isset($seen[$fingerprint])) {
+                        continue;
+                    }
+                    $seen[$fingerprint] = true;
+                    $answers[] = $answer;
+                }
+                if ($answers === []) {
+                    $errors[] = 'Isian singkat minimal memiliki satu kunci jawaban yang diterima';
+                }
+                foreach ($answers as $i => $answer) {
+                    $optionsData[] = [
+                        'option_key' => 'A' . ($i + 1),
+                        'option_text' => $answer,
+                        'match_text' => null,
+                        'is_correct' => 1,
+                    ];
+                }
+                $correctDisplay = implode(' | ', $answers);
+            } elseif ($normalizedType === 'essay') {
+                $optionsData = [];
+                $correctDisplay = '';
+            }
+
+            $rowData = [
+                'row_index' => $rowNumber,
+                'subject_id' => $subjectId,
+                'class_id' => $defaultClassId,
+                'subject_code' => $subjectCode,
+                'subject_name' => $subjectName,
+                'question_type' => $normalizedType,
+                'question_text' => $questionText,
+                'options' => $optionsData,
+                'correct_answer' => $correctDisplay,
+                'explanation' => $explanation,
+                'topic' => $topic !== '' ? $topic : null,
+                'errors' => $errors,
+                'status' => empty($errors) ? 'valid' : 'invalid',
+            ];
+
+            if (empty($errors)) {
+                $validRows[] = $rowData;
+            } else {
+                $invalidRows[] = $rowData;
+            }
+        }
+
+        // Store valid rows in session with a unique batch_id
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        $batchId = bin2hex(random_bytes(16));
+        $_SESSION['question_import_batch_' . $batchId] = [
+            'valid_rows' => $validRows,
+            'created_at' => time(),
+        ];
+
+        return [
+            'batch_id' => $batchId,
+            'total_rows' => count($validRows) + count($invalidRows),
+            'valid_count' => count($validRows),
+            'invalid_count' => count($invalidRows),
+            'valid_rows' => $validRows,
+            'invalid_rows' => $invalidRows,
+        ];
+    }
+
+    /**
+     * Stage 2: Commit verified preview batch into database atomically.
+     */
+    public function commit(string $batchId, int $createdBy): array
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        $key = 'question_import_batch_' . $batchId;
+        if (!isset($_SESSION[$key])) {
+            throw new HttpException(404, 'Sesi preview import tidak ditemukan atau telah kadaluarsa.');
+        }
+
+        $batch = $_SESSION[$key];
+        $validRows = $batch['valid_rows'] ?? [];
+
+        // Sama seperti import Word: preview yang ditinggalkan terlalu lama
+        // tidak boleh dipakai sebagai izin menulis ke bank soal.
+        if ((int)($batch['created_at'] ?? 0) + self::BATCH_TTL < time()) {
+            unset($_SESSION[$key]);
+            throw new HttpException(410, 'Preview import sudah kadaluarsa. Unggah ulang file.');
+        }
+
+        if (empty($validRows)) {
+            throw new HttpException(422, 'Tidak ada baris valid untuk diimpor.');
+        }
+
+        $imported = 0;
+
+        Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported): void {
+            $insertQ = $db->prepare(
+                "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, explanation, topic, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+
+            $insertO = $db->prepare(
+                "INSERT INTO question_options (question_id, option_key, option_text, match_text, is_correct)
+                 VALUES (?, ?, ?, ?, ?)"
+            );
+
+            // Teks polos dari spreadsheet dibungkus jadi HTML aman supaya rumus dan
+            // arah tulis Arab terbaca otomatis. HTML yang sudah ada dibersihkan.
+            $normalizeHtml = static function (string $text): string {
+                return HtmlSanitizer::toHtml(trim($text));
+            };
+
+            foreach ($validRows as $row) {
+                $insertQ->execute([
+                    $row['subject_id'],
+                    !empty($row['class_id']) ? (int)$row['class_id'] : null,
+                    $createdBy,
+                    $row['question_type'],
+                    $normalizeHtml((string)$row['question_text']),
+                    ($row['explanation'] ?? '') !== '' ? $normalizeHtml((string)$row['explanation']) : null,
+                    $row['topic'] ?? null,
+                    1,
+                ]);
+
+                $questionId = (int)$db->lastInsertId();
+
+                if (!empty($row['options'])) {
+                    foreach ($row['options'] as $opt) {
+                        $matchText = (string)($opt['match_text'] ?? '');
+                        $insertO->execute([
+                            $questionId,
+                            $opt['option_key'],
+                            $normalizeHtml((string)$opt['option_text']),
+                            $matchText !== '' ? $normalizeHtml($matchText) : null,
+                            $opt['is_correct'],
+                        ]);
+                    }
+                }
+
+                $imported++;
+            }
+        });
+
+        // Clean up session
+        unset($_SESSION[$key]);
+
+        $this->audit->log('questions.import', 'questions', null, [
+            'batch_id' => $batchId,
+            'imported_count' => $imported,
+        ]);
+
+        return [
+            'imported' => $imported,
+            'message' => "Diimpor {$imported} butir soal.",
+        ];
+    }
+
+    /**
+     * Generate Excel template with data validation and examples.
+     */
+    public function generateTemplate(): string
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Template Bank Soal');
+
+        // Headers
+        $headers = [
+            'A1' => 'kode_mapel',
+            'B1' => 'tipe_soal',
+            'C1' => 'teks_soal',
+            'D1' => 'opsi_a',
+            'E1' => 'opsi_b',
+            'F1' => 'opsi_c',
+            'G1' => 'opsi_d',
+            'H1' => 'opsi_e',
+            'I1' => 'opsi_f',
+            'J1' => 'opsi_g',
+            'K1' => 'opsi_h',
+            'L1' => 'kunci_jawaban',
+            'M1' => 'topik',
+        ];
+
+        foreach ($headers as $cell => $text) {
+            $sheet->setCellValue($cell, $text);
+            $sheet->getStyle($cell)->getFont()->setBold(true);
+            $sheet->getStyle($cell)->getFill()
+                ->setFillType(Fill::FILL_SOLID)
+                ->getStartColor()->setARGB('FFE8F5EE');
+        }
+
+        // Example rows memakai kode mapel aktif di aplikasi agar template bisa
+        // langsung diunggah tanpa harus menebak kode mapel yang tersedia.
+        $activeSubjects = [];
+        $subjectStmt = $this->db->query(
+            "SELECT code, name FROM subjects WHERE is_active = 1 ORDER BY name ASC"
+        );
+        while ($subject = $subjectStmt->fetch(PDO::FETCH_ASSOC)) {
+            $activeSubjects[] = [
+                'code' => (string)$subject['code'],
+                'name' => (string)$subject['name'],
+            ];
+        }
+
+        $pickSubjectCode = static function (array $keywords, array $subjects): string {
+            foreach ($subjects as $subject) {
+                $name = mb_strtolower($subject['name']);
+                foreach ($keywords as $keyword) {
+                    if (str_contains($name, $keyword)) {
+                        return $subject['code'];
+                    }
+                }
+            }
+            return $subjects !== [] ? $subjects[0]['code'] : 'MAT-10';
+        };
+
+        $mathCode = $pickSubjectCode(['matematika', 'math'], $activeSubjects);
+        $paiCode = $pickSubjectCode(['agama', 'pai'], $activeSubjects);
+        $langCode = $pickSubjectCode(['indonesia', 'bahasa'], $activeSubjects);
+
+        // Example rows
+        $examples = [
+            [
+                $paiCode,
+                'single_choice',
+                'Rukun Islam yang kedua adalah...',
+                'Membayar zakat',
+                'Mendirikan shalat',
+                'Berpuasa di bulan Ramadhan',
+                'Melaksanakan ibadah haji',
+                'Mengucapkan dua kalimat syahadat',
+                '',
+                '',
+                '',
+                'B',
+                'Rukun Islam',
+            ],
+            [
+                $mathCode,
+                'single_choice',
+                'Jika 2x + 6 = 16, maka nilai x adalah...',
+                '3',
+                '4',
+                '5',
+                '6',
+                '7',
+                '',
+                '',
+                '',
+                'C',
+                'Persamaan Linear',
+            ],
+            [
+                $langCode,
+                'essay',
+                'Jelaskan perbedaan mendasar antara teks eksposisi dan teks argumentasi!',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'Teks Eksposisi',
+            ],
+            [
+                $mathCode,
+                'multiple_choice',
+                'Manakah yang termasuk bilangan prima? (boleh lebih dari satu)',
+                '2',
+                '3',
+                '4',
+                '9',
+                '',
+                '',
+                '',
+                '',
+                'A, B',
+                'Bilangan Prima',
+            ],
+            [
+                $paiCode,
+                'true_false',
+                'Shalat Subuh terdiri dari empat rakaat.',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'SALAH',
+                'Rakaat Shalat',
+            ],
+            [
+                $mathCode,
+                'true_false',
+                'Air mendidih pada suhu 100 derajat Celsius pada tekanan 1 atm.',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'BENAR',
+                'Titik Didih Air',
+            ],
+            [
+                $mathCode,
+                'matching',
+                'Jodohkan bangun datar dengan rumus luasnya!',
+                'Persegi => s x s',
+                'Segitiga => 1/2 x alas x tinggi',
+                'Lingkaran => pi x r x r',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'Bangun Datar',
+            ],
+            [
+                $langCode,
+                'short_answer',
+                'Sebutkan ibu kota Provinsi Jawa Barat.',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'Bandung|Kota Bandung',
+                'Geografi Jawa Barat',
+            ],
+        ];
+
+        $rowIdx = 2;
+        foreach ($examples as $example) {
+            $colIdx = 'A';
+            foreach ($example as $val) {
+                // Formula injection safeguard: prefix formula-like characters with single quote
+                if (is_string($val) && strlen($val) > 0 && in_array($val[0], ['=', '+', '-', '@'], true)) {
+                    $val = "'" . $val;
+                }
+                $sheet->setCellValue($colIdx . $rowIdx, $val);
+                $colIdx++;
+            }
+            $rowIdx++;
+        }
+
+        // Auto width
+        foreach (range('A', 'M') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet->freezePane('A2');
+
+        // Lembar petunjuk berbentuk tabel supaya guru bisa memindai format dengan cepat.
+        $guide = $spreadsheet->createSheet();
+        $guide->setTitle('Petunjuk');
+        $guide->fromArray([
+            ['PETUNJUK PENGISIAN'],
+            ['Isi mulai baris 2 pada lembar "Template Bank Soal". Jangan ubah nama kolom baris 1.'],
+            ['Kode mapel aktif ada di lembar "Daftar Mapel".'],
+            [],
+            ['TIPE SOAL', 'YANG DIISI', 'CONTOH KUNCI'],
+            ['PG (single_choice)', 'Opsional opsi_a sampai opsi_h, minimal dua opsi', 'B'],
+            ['PG kompleks (multiple_choice)', 'Minimal dua opsi, kunci beberapa huruf dipisah koma', 'A, C'],
+            ['Benar/Salah (true_false)', 'Tulis soal pernyataan; kolom opsi boleh kosong', 'BENAR atau SALAH'],
+            ['Isian singkat (short_answer)', 'Alternatif jawaban dipisah tanda |', 'Bandung|Kota Bandung'],
+            ['Menjodohkan (matching)', 'Pasangan kiri => kanan, minimal dua pasangan', 'Persegi => s x s'],
+            ['Esai (essay)', 'Teks soal saja, opsi dan kunci boleh kosong', '(kosong)'],
+            [],
+            ['Contoh Benar/Salah: "Air mendidih pada 100 derajat Celsius" kuncinya BENAR; "Subuh empat rakaat" kuncinya SALAH.'],
+            ['Topik opsional, contoh: Aljabar.'],
+            ['Periksa pratinjau sebelum menyimpan. Baris bermasalah tidak diimpor.'],
+        ]);
+        $guide->mergeCells('A1:C1');
+        $guide->mergeCells('A2:C2');
+        $guide->mergeCells('A3:C3');
+        $guide->mergeCells('A13:C13');
+        $guide->mergeCells('A14:C14');
+        $guide->mergeCells('A15:C15');
+        $guide->getStyle('A1')->getFont()->setBold(true);
+        $guide->getStyle('A5:C5')->getFont()->setBold(true);
+        $guide->getStyle('A5:C5')->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('FFE8F5EE');
+        $guide->getColumnDimension('A')->setWidth(34);
+        $guide->getColumnDimension('B')->setWidth(66);
+        $guide->getColumnDimension('C')->setWidth(30);
+
+        // Lembar referensi kode mapel aktif agar guru tidak salah menulis kode.
+        $subjectSheet = $spreadsheet->createSheet();
+        $subjectSheet->setTitle('Daftar Mapel');
+        $subjectSheet->fromArray([['KODE MAPEL', 'NAMA MAPEL']], null, 'A1');
+        $subjectSheet->getStyle('A1:B1')->getFont()->setBold(true);
+        $subjectSheet->getStyle('A1:B1')->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('FFE8F5EE');
+        $rowIndex = 2;
+        foreach ($activeSubjects as $subject) {
+            $subjectSheet->setCellValue('A' . $rowIndex, $subject['code']);
+            $subjectSheet->setCellValue('B' . $rowIndex, $subject['name']);
+            $rowIndex++;
+        }
+        if ($activeSubjects === []) {
+            $subjectSheet->setCellValue('A2', 'Belum ada mapel aktif');
+        }
+        $subjectSheet->getColumnDimension('A')->setWidth(20);
+        $subjectSheet->getColumnDimension('B')->setWidth(55);
+        $subjectSheet->freezePane('A2');
+
+        // Buka kembali lembar data sebagai sheet aktif saat file dibuka.
+        $spreadsheet->setActiveSheetIndex(0);
+
+        // Temporary file
+        $tempFile = tempnam(sys_get_temp_dir(), 'tpl_q_') . '.xlsx';
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($tempFile);
+
+        return $tempFile;
+    }
+}

@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use PHPUnit\Framework\TestCase;
+use App\Core\Database;
+use App\Core\RateLimiter;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Router;
+use App\Core\Settings;
+use PDO;
+
+/**
+ * Halaman masuk portal: tampilan sekolah, galat inline, dan tujuan aman.
+ */
+final class AuthWebRoutesTest extends TestCase
+{
+    private PDO $db;
+    private Router $router;
+    private string $csrf = 'test-csrf-token';
+
+    protected function setUp(): void
+    {
+        $this->db = new PDO(
+            'mysql:host=127.0.0.1;port=3306;dbname=smatalmuminofficial_test;charset=utf8mb4',
+            'root',
+            '',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+        Database::setConnection($this->db);
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        $_SESSION['_csrf'] = $this->csrf;
+        unset($_SESSION['user'], $_SESSION['login_error'], $_SESSION['login_old'], $_SESSION['admin_login_error'], $_SESSION['admin_login_old']);
+
+        Settings::set('maintenance_mode', '0');
+        $this->clearLoginLimits();
+
+        Response::$exitOnSend = false;
+        Response::$lastRedirect = null;
+        Response::$lastStatusCode = null;
+
+        $this->router = new Router();
+        $router = $this->router;
+        require dirname(__DIR__, 2) . '/routes/web.php';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clearLoginLimits();
+
+        Response::$exitOnSend = true;
+        Response::$lastRedirect = null;
+        Response::$lastStatusCode = null;
+        Database::resetConnection();
+
+        unset(
+            $_SESSION['user'],
+            $_SESSION['_csrf'],
+            $_SESSION['login_error'],
+            $_SESSION['login_old'],
+            $_SESSION['admin_login_error'],
+            $_SESSION['admin_login_old']
+        );
+    }
+
+    private function get(string $path): Request
+    {
+        return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    }
+
+    /** Bersihkan counter rate limit agar tes bisa dijalankan berulang. */
+    private function clearLoginLimits(): void
+    {
+        foreach ([
+            'login-ip:127.0.0.1',
+            'admin-login-ip:127.0.0.1',
+            'login-account:127.0.0.1:siswa-tidak-ada',
+            'admin-login-account:127.0.0.1:admin',
+        ] as $key) {
+            RateLimiter::clear($key);
+        }
+    }
+
+    private function post(string $path, array $body): Request
+    {
+        return new Request(
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $path],
+            [],
+            array_merge(['_csrf' => $this->csrf], $body)
+        );
+    }
+
+    private function dispatch(Request $request): string
+    {
+        ob_start();
+        try {
+            $this->router->dispatch($request);
+        } catch (\Exception $e) {
+            if ($e->getMessage() !== 'EXIT_SIMULATED') {
+                ob_end_clean();
+                throw $e;
+            }
+        }
+
+        return (string)ob_get_clean();
+    }
+
+    private function dispatchRedirect(Request $request): ?string
+    {
+        $this->dispatch($request);
+        $redirect = Response::$lastRedirect;
+        Response::$lastRedirect = null;
+
+        return $redirect;
+    }
+
+    public function testLoginPagesUseSchoolBranding(): void
+    {
+        $student = $this->dispatch($this->get('/login'));
+        $this->assertStringContainsString('auth.css', $student);
+        $this->assertStringContainsString('Masuk portal siswa', $student);
+        $this->assertStringContainsString('Portal siswa', $student);
+        $this->assertStringNotContainsString('smatalmuminofficial</span>', $student);
+
+        $admin = $this->dispatch($this->get('/admin/login'));
+        $this->assertStringContainsString('Masuk administrator', $admin);
+        $this->assertStringContainsString('Portal administrator', $admin);
+        $this->assertStringContainsString('auth.css', $admin);
+    }
+
+    public function testInvalidStudentLoginReturnsToFormWithInlineError(): void
+    {
+        $redirect = $this->dispatchRedirect($this->post('/login', [
+            'nisn' => 'SISWA-TIDAK-ADA',
+            'password' => 'salah-sekali',
+            'next' => '/student/dashboard',
+        ]));
+
+        $this->assertSame('/login?next=%2Fstudent%2Fdashboard', $redirect);
+        $this->assertArrayHasKey('login_error', $_SESSION);
+        $this->assertStringContainsString('NISN atau password tidak sesuai', (string)$_SESSION['login_error']);
+        $this->assertSame(['nisn' => 'SISWA-TIDAK-ADA'], $_SESSION['login_old']);
+    }
+
+    public function testAdminLoginWithoutCredentialsReturnsInlineError(): void
+    {
+        $redirect = $this->dispatchRedirect($this->post('/admin/login', [
+            'username' => '',
+            'password' => '',
+        ]));
+
+        $this->assertSame('/admin/login', $redirect);
+        $this->assertSame('Username dan password wajib diisi.', $_SESSION['admin_login_error']);
+        $this->assertSame(['username' => ''], $_SESSION['admin_login_old']);
+    }
+
+    public function testLoginErrorIsShownOnceOnTheForm(): void
+    {
+        $_SESSION['login_error'] = 'Pesan uji coba.';
+        $_SESSION['login_old'] = ['nisn' => '1234567890'];
+
+        $html = $this->dispatch($this->get('/login'));
+
+        $this->assertStringContainsString('Pesan uji coba.', $html);
+        $this->assertStringContainsString('value="1234567890"', $html);
+        $this->assertArrayNotHasKey('login_error', $_SESSION);
+        $this->assertArrayNotHasKey('login_old', $_SESSION);
+    }
+}

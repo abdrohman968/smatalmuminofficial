@@ -1,0 +1,752 @@
+/* ==========================================================================
+   smatalmuminofficial — UI helpers
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    /* ------------------------------ Modals ------------------------------ */
+    var scrollLockCount = 0;
+    var previousBodyPaddingRight = '';
+
+    function lockScroll() {
+        if (scrollLockCount === 0) {
+            // Kunci scroll tanpa menggeser halaman saat scrollbar hilang.
+            var gap = window.innerWidth - document.documentElement.clientWidth;
+            previousBodyPaddingRight = document.body.style.paddingRight;
+            document.body.style.overflow = 'hidden';
+            if (gap > 0) document.body.style.paddingRight = gap + 'px';
+        }
+        scrollLockCount += 1;
+    }
+
+    function unlockScroll() {
+        scrollLockCount = Math.max(0, scrollLockCount - 1);
+        if (scrollLockCount === 0) {
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = previousBodyPaddingRight;
+        }
+    }
+
+    function openModal(id) {
+        var el = typeof id === 'string' ? document.getElementById(id) : id;
+        if (!el || el.classList.contains('open')) return;
+        el.classList.add('open');
+        lockScroll();
+        var focusable = el.querySelector('input:not([type="hidden"]), select, textarea');
+        if (focusable) setTimeout(function () { focusable.focus(); }, 60);
+    }
+
+    function closeModal(id) {
+        var el = typeof id === 'string' ? document.getElementById(id) : id;
+        if (!el || !el.classList.contains('open')) return;
+        el.classList.remove('open');
+        unlockScroll();
+    }
+
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+
+    document.addEventListener('click', function (event) {
+        var closer = event.target.closest('[data-close-modal]');
+        if (closer) {
+            closeModal(closer.closest('.modal-backdrop'));
+            return;
+        }
+        if (event.target.classList && event.target.classList.contains('modal-backdrop') && !event.target.hasAttribute('data-locked')) {
+            closeModal(event.target);
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            var open = document.querySelectorAll('.modal-backdrop.open:not([data-locked])');
+            if (open.length) {
+                open.forEach(function (el) { closeModal(el); });
+            }
+        }
+    });
+
+    /* -------------------------- Account menu ---------------------------- */
+    document.querySelectorAll('.account').forEach(function (account) {
+        var toggle = account.querySelector('.account-toggle');
+        if (!toggle) return;
+        toggle.addEventListener('click', function (event) {
+            event.stopPropagation();
+            account.classList.toggle('open');
+            toggle.setAttribute('aria-expanded', account.classList.contains('open') ? 'true' : 'false');
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('.account.open').forEach(function (account) {
+            if (!account.contains(event.target)) account.classList.remove('open');
+        });
+    });
+
+    /* ------------------------- Filter otomatis -------------------------- */
+    document.querySelectorAll('form[data-auto-filter]').forEach(function (form) {
+        var timer = null;
+
+        function applyFilter() {
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        }
+
+        form.querySelectorAll('select').forEach(function (select) {
+            select.addEventListener('change', applyFilter);
+        });
+
+        form.querySelectorAll('input[type="text"], input[type="search"]').forEach(function (input) {
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(applyFilter, 500);
+            });
+            input.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    clearTimeout(timer);
+                    applyFilter();
+                }
+            });
+        });
+    });
+
+    /* ------------------------- Nav groups ------------------------------- */
+    document.querySelectorAll('.nav-group').forEach(function (group) {
+        var toggle = group.querySelector(':scope > .nav-toggle');
+        if (!toggle) return;
+        toggle.addEventListener('click', function () {
+            group.classList.toggle('open');
+        });
+    });
+
+    /* --------------------------- Sidebar -------------------------------- */
+    var sidebar = document.querySelector('.sidebar');
+    var scrim = document.querySelector('.sidebar-scrim');
+
+    function closeSidebar() {
+        if (sidebar) sidebar.classList.remove('open');
+        if (scrim) scrim.classList.remove('open');
+    }
+
+    document.querySelectorAll('[data-sidebar-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!sidebar) return;
+            sidebar.classList.toggle('open');
+            if (scrim) scrim.classList.toggle('open', sidebar.classList.contains('open'));
+        });
+    });
+
+    if (scrim) scrim.addEventListener('click', closeSidebar);
+
+    /* -------------------------- Fullscreen ------------------------------ */
+    document.querySelectorAll('[data-fullscreen]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(function () {});
+                }
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function () {});
+            }
+        });
+    });
+
+    /* ---------------------------- Alerts -------------------------------- */
+    document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alert) {
+        setTimeout(function () {
+            alert.style.transition = 'opacity .25s ease, transform .25s ease';
+            alert.style.opacity = '0';
+            alert.style.transform = 'translateY(-6px)';
+            setTimeout(function () { alert.remove(); }, 260);
+        }, 6000);
+    });
+
+    /* -------------------------- File inputs & In-Box Previews ----------------------------- */
+    document.querySelectorAll('input[type="file"]').forEach(function (input) {
+        var targetId = input.getAttribute('data-file-name');
+        if (targetId) {
+            input.addEventListener('change', function () {
+                var label = document.getElementById(targetId);
+                if (!label) return;
+                label.textContent = input.files && input.files.length ? input.files[0].name : 'Tidak ada file yang dipilih';
+            });
+        }
+
+        // Live preview & auto-compression for image uploads
+        var accept = (input.getAttribute('accept') || '').toLowerCase();
+        var isImage = accept.indexOf('image') !== -1 || /\.(jpe?g|png|webp|gif)$/i.test(input.name || '');
+        if (isImage) {
+            setupInBoxImagePreview(input);
+        }
+    });
+
+    function setupInBoxImagePreview(input) {
+        // Cek apakah input berada di dalam .hero-menu-card (Foto Hero Menu di Profil Sekolah)
+        var heroCard = input.closest('.hero-menu-card');
+        var heroPreview = heroCard ? heroCard.querySelector('.hero-menu-preview') : null;
+
+        // Cek apakah input berada di dalam .upload-row (Pengaturan Logo / Favicon)
+        var uploadRow = input.closest('.upload-row');
+
+        // Cek apakah ada gambar eksisting di dekat input (Posts / Pages / Soal)
+        var parentField = input.closest('.field') || input.closest('.form-group');
+
+        // Jika input standar, buat inline thumbnail preview tepat di dalam / samping kontrol input (bukan baris baru besar)
+        var inlineThumb = null;
+        if (!heroPreview) {
+            inlineThumb = document.createElement('div');
+            inlineThumb.className = 'input-inline-thumb';
+            inlineThumb.style.display = 'none';
+            inlineThumb.style.alignItems = 'center';
+            inlineThumb.style.gap = '8px';
+            inlineThumb.style.marginTop = '6px';
+            inlineThumb.style.padding = '4px 8px';
+            inlineThumb.style.background = '#f1f8f4';
+            inlineThumb.style.border = '1px solid #c7e6d4';
+            inlineThumb.style.borderRadius = '8px';
+            inlineThumb.style.fontSize = '12px';
+            inlineThumb.style.color = '#254b38';
+
+            input.parentNode.insertBefore(inlineThumb, input.nextSibling);
+        }
+
+        input.addEventListener('change', function () {
+            if (!input.files || input.files.length === 0) {
+                if (inlineThumb) inlineThumb.style.display = 'none';
+                return;
+            }
+
+            var file = input.files[0];
+            if (!file || !file.type.match(/^image\//i)) return;
+
+            var objectUrl = URL.createObjectURL(file);
+
+            // 1. Kasus Hero Menu Card: langsung update background kotak preview di atasnya
+            if (heroPreview) {
+                heroPreview.style.backgroundImage = 'url("' + objectUrl + '")';
+                heroPreview.style.filter = 'brightness(0.95)';
+                var tag = heroPreview.querySelector('.hero-menu-tag');
+                if (tag) {
+                    tag.innerHTML = '<span style="color:#10b981;">&#10003;</span> Siap Disimpan';
+                }
+            }
+
+            // 2. Kasus Upload Logo / Favicon di .upload-row
+            if (uploadRow) {
+                var existingImg = uploadRow.querySelector('img');
+                var emptyNotice = uploadRow.querySelector('.file-name');
+                if (existingImg) {
+                    existingImg.src = objectUrl;
+                    existingImg.style.borderColor = 'var(--brand-500, #10b981)';
+                } else if (emptyNotice) {
+                    var newImg = document.createElement('img');
+                    newImg.src = objectUrl;
+                    newImg.style.height = input.id === 'favicon' ? '28px' : '42px';
+                    newImg.style.width = input.id === 'favicon' ? '28px' : '42px';
+                    newImg.style.objectFit = 'contain';
+                    newImg.style.border = '2px solid var(--brand-500, #10b981)';
+                    newImg.style.borderRadius = '8px';
+                    newImg.style.padding = '2px';
+                    newImg.style.background = '#fff';
+                    emptyNotice.parentNode.replaceChild(newImg, emptyNotice);
+                }
+            }
+
+            // 3. Kasus Form Posts / Pages / Soal / Form Umum
+            if (inlineThumb) {
+                var sizeKB = (file.size / 1024).toFixed(0);
+                inlineThumb.style.display = 'inline-flex';
+                inlineThumb.innerHTML = '<img src="' + objectUrl + '" style="height:36px;width:36px;object-fit:cover;border-radius:6px;border:1px solid #10b981;flex-shrink:0;">' +
+                    '<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">' +
+                    '<strong>' + file.name + '</strong> <span style="color:#6b7280;font-size:11px;">(' + sizeKB + ' KB)</span>' +
+                    '</div>' +
+                    '<button type="button" style="background:none;border:none;color:#dc2626;cursor:pointer;font-size:14px;padding:0 4px;margin-left:auto;" title="Batal">&#10005;</button>';
+
+                var cancelBtn = inlineThumb.querySelector('button');
+                if (cancelBtn) {
+                    cancelBtn.onclick = function () {
+                        input.value = '';
+                        inlineThumb.style.display = 'none';
+                        inlineThumb.innerHTML = '';
+                    };
+                }
+            }
+
+            // Update gambar eksisting di atasnya jika ada (mis. form sampul postingan)
+            if (parentField && parentField.previousElementSibling) {
+                var prevImg = parentField.previousElementSibling.querySelector('img');
+                if (prevImg) {
+                    prevImg.src = objectUrl;
+                    prevImg.style.borderColor = 'var(--brand-500, #10b981)';
+                }
+            }
+        });
+    }
+
+    /* ---------------------------- Toasts -------------------------------- */
+    var TOAST_ICONS = {
+        success: '<path d="m4 12 5 5L20 6"/>',
+        danger: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',
+        warning: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+    };
+
+    function toastStack() {
+        var stack = document.getElementById('toastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'toastStack';
+            stack.className = 'toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            stack.setAttribute('aria-atomic', 'false');
+            document.body.appendChild(stack);
+        }
+        return stack;
+    }
+
+    function dismissToast(toast) {
+        if (!toast || toast.classList.contains('is-leaving')) return;
+        toast.classList.add('is-leaving');
+        setTimeout(function () { toast.remove(); }, 220);
+    }
+
+    function showToast(options) {
+        options = options || {};
+        var variant = options.variant === 'error' ? 'danger' : (options.variant || 'success');
+        var stack = toastStack();
+
+        var toast = document.createElement('div');
+        toast.className = 'toast toast-' + variant;
+        toast.setAttribute('role', variant === 'danger' ? 'alert' : 'status');
+
+        var icon = document.createElement('span');
+        icon.className = 'toast-icon';
+        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            + (TOAST_ICONS[variant] || TOAST_ICONS.success) + '</svg>';
+
+        var body = document.createElement('div');
+        body.className = 'toast-body';
+        if (options.title) {
+            var title = document.createElement('strong');
+            title.textContent = options.title;
+            body.appendChild(title);
+        }
+        if (options.message) {
+            var message = document.createElement('p');
+            message.textContent = options.message;
+            body.appendChild(message);
+        }
+
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'toast-close';
+        close.setAttribute('aria-label', 'Tutup notifikasi');
+        close.innerHTML = '&times;';
+        close.addEventListener('click', function () { dismissToast(toast); });
+
+        toast.appendChild(icon);
+        toast.appendChild(body);
+        toast.appendChild(close);
+
+        var timeout = options.timeout === undefined ? 6500 : Number(options.timeout);
+        if (timeout > 0) {
+            toast.classList.add('has-timer');
+            toast.style.setProperty('--toast-life', timeout + 'ms');
+        }
+
+        stack.appendChild(toast);
+
+        if (timeout > 0) setTimeout(function () { dismissToast(toast); }, timeout);
+        return toast;
+    }
+
+    window.showToast = showToast;
+
+    if (Array.isArray(window.__toasts)) {
+        window.__toasts.forEach(function (item) { showToast(item); });
+    }
+
+    /* -------------------------- Confirm dialog --------------------------- */
+    function appConfirm(options) {
+        options = options || {};
+
+        return new Promise(function (resolve) {
+            var previousFocus = document.activeElement;
+            var backdrop = document.createElement('div');
+            backdrop.className = 'modal-backdrop is-confirm open';
+            // Dialog konfirmasi menangani klik backdrop dan Escape sendiri.
+            backdrop.setAttribute('data-locked', '');
+
+            var card = document.createElement('div');
+            card.className = 'dialog-card is-confirm' + (options.danger === false ? '' : ' is-danger');
+            card.setAttribute('role', 'alertdialog');
+            card.setAttribute('aria-modal', 'true');
+            card.setAttribute('aria-labelledby', 'appConfirmTitle');
+            card.setAttribute('aria-describedby', 'appConfirmText');
+
+            var kicker = document.createElement('span');
+            kicker.className = 'confirm-kicker';
+            kicker.textContent = 'Konfirmasi';
+
+            var title = document.createElement('h2');
+            title.className = 'dialog-title';
+            title.id = 'appConfirmTitle';
+            title.textContent = options.title || 'Konfirmasi';
+
+            var text = document.createElement('p');
+            text.className = 'dialog-text';
+            text.id = 'appConfirmText';
+            text.textContent = options.message || 'Lanjutkan tindakan ini?';
+
+            var actions = document.createElement('div');
+            actions.className = 'dialog-actions';
+
+            var cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-secondary';
+            cancel.textContent = options.cancelText || 'Batal';
+
+            var confirm = document.createElement('button');
+            confirm.type = 'button';
+            confirm.className = 'btn ' + (options.danger === false ? 'btn-primary' : 'btn-danger');
+            confirm.textContent = options.okText || 'Ya, Lanjutkan';
+
+            function preventScroll(event) {
+                event.preventDefault();
+            }
+
+            function finish(result) {
+                document.removeEventListener('keydown', onKeydown, true);
+                backdrop.removeEventListener('wheel', preventScroll, false);
+                backdrop.removeEventListener('touchmove', preventScroll, false);
+                backdrop.classList.remove('open');
+                if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+                if (previousFocus && typeof previousFocus.focus === 'function') {
+                    previousFocus.focus();
+                }
+                resolve(result);
+            }
+
+            function onKeydown(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    finish(false);
+                    return;
+                }
+                if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].indexOf(event.key) !== -1) {
+                    event.preventDefault();
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+
+                var focusable = [cancel, confirm];
+                var first = focusable[0];
+                var last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+
+            cancel.addEventListener('click', function () { finish(false); });
+            confirm.addEventListener('click', function () { finish(true); });
+            backdrop.addEventListener('click', function (event) {
+                if (event.target === backdrop) finish(false);
+            });
+
+            actions.appendChild(cancel);
+            actions.appendChild(confirm);
+            card.appendChild(kicker);
+            card.appendChild(title);
+            card.appendChild(text);
+            card.appendChild(actions);
+            backdrop.appendChild(card);
+            document.body.appendChild(backdrop);
+            // Tidak menyentuh overflow/padding body: scrollbar tetap di tempatnya
+            // sehingga area transparan tidak bergeser saat dialog muncul.
+            backdrop.addEventListener('wheel', preventScroll, false);
+            backdrop.addEventListener('touchmove', preventScroll, false);
+
+            document.addEventListener('keydown', onKeydown, true);
+            setTimeout(function () { cancel.focus(); }, 40);
+        });
+    }
+
+    window.appConfirm = appConfirm;
+
+    /* Intercept destructive forms that opt in with data-confirm. */
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || form.tagName !== 'FORM') return;
+
+        var message = form.getAttribute('data-confirm');
+        if (!message) return;
+
+        if (form.dataset.confirmBypass === '1') {
+            delete form.dataset.confirmBypass;
+            return;
+        }
+
+        event.preventDefault();
+        var submitter = event.submitter && event.submitter.form === form ? event.submitter : undefined;
+
+        appConfirm({
+            title: form.getAttribute('data-confirm-title') || 'Konfirmasi',
+            message: message,
+            okText: form.getAttribute('data-confirm-ok') || 'Ya, Lanjutkan',
+            cancelText: form.getAttribute('data-confirm-cancel') || 'Batal',
+            danger: form.getAttribute('data-confirm-danger') !== 'false'
+        }).then(function (confirmed) {
+            if (!confirmed) return;
+            form.dataset.confirmBypass = '1';
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit(submitter);
+            } else {
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        });
+    });
+
+    /* --------------------------- Toggles -------------------------------- */
+    document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var target = document.getElementById(btn.getAttribute('data-toggle-target'));
+            if (target) target.classList.toggle('hidden');
+        });
+    });
+
+    /* --------------------------- Tooltips ------------------------------- */
+    /* Floating tooltip for [data-tip] so it never gets clipped by the
+       scrollable table container. */
+    (function () {
+        var tip = null;
+        var current = null;
+
+        function ensureTip() {
+            if (!tip) {
+                tip = document.createElement('div');
+                tip.className = 'app-tip';
+                tip.setAttribute('role', 'tooltip');
+                document.body.appendChild(tip);
+            }
+            return tip;
+        }
+
+        function show(target) {
+            var text = target.getAttribute('data-tip');
+            if (!text) return;
+            current = target;
+            var el = ensureTip();
+            el.textContent = text;
+            el.classList.remove('is-visible', 'is-below');
+
+            var r = target.getBoundingClientRect();
+            var tw = el.offsetWidth;
+            var th = el.offsetHeight;
+            var gap = 8;
+            var below = r.top - th - gap < 6;
+            var centerX = r.left + r.width / 2;
+            var minX = tw / 2 + 6;
+            var maxX = window.innerWidth - tw / 2 - 6;
+            centerX = Math.max(minX, Math.min(maxX, centerX));
+
+            el.style.left = centerX + 'px';
+            el.style.top = (below ? r.bottom : r.top) + 'px';
+            if (below) el.classList.add('is-below');
+            el.classList.add('is-visible');
+        }
+
+        function hide(target) {
+            if (!tip) return;
+            if (target && target !== current) return;
+            tip.classList.remove('is-visible');
+            current = null;
+        }
+
+        document.addEventListener('pointerover', function (event) {
+            var target = event.target.closest('[data-tip]');
+            if (target && target !== current) show(target);
+        });
+        document.addEventListener('pointerout', function (event) {
+            var target = event.target.closest('[data-tip]');
+            if (!target) return;
+            if (event.relatedTarget && target.contains(event.relatedTarget)) return;
+            hide(target);
+        });
+        document.addEventListener('focusin', function (event) {
+            var target = event.target.closest && event.target.closest('[data-tip]');
+            if (target) show(target);
+        });
+        document.addEventListener('focusout', function (event) {
+            var target = event.target.closest && event.target.closest('[data-tip]');
+            if (target) hide(target);
+        });
+        window.addEventListener('scroll', function () { hide(); }, true);
+        window.addEventListener('resize', function () { hide(); });
+    })();
+
+    /* -------------------- Dashboard: tab grafik ujian -------------------- */
+    document.querySelectorAll('[data-chart]').forEach(function (root) {
+        var tabs = root.querySelectorAll('.chart-tab');
+        var series = root.querySelectorAll('.chart-series');
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                var range = tab.getAttribute('data-range');
+                tabs.forEach(function (item) {
+                    var active = item === tab;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                series.forEach(function (item) {
+                    item.hidden = item.getAttribute('data-series') !== range;
+                });
+            });
+        });
+    });
+
+    /* ------------- Tabel daftar: kartu label–nilai di ponsel ------------- */
+    var mqPhone = window.matchMedia('(max-width: 720px)');
+    var INDEX_LABELS = /^(no|no\.|id|#|baris)$/i;
+
+    function tableHeaders(table) {
+        var head = table.tHead;
+        if (!head || !head.rows.length) return null;
+        var row = head.rows[head.rows.length - 1];
+        var labels = [];
+        for (var i = 0; i < row.cells.length; i++) {
+            var cell = row.cells[i];
+            if (cell.colSpan > 1) return null;
+            labels.push((cell.textContent || '').replace(/\s+/g, ' ').trim());
+        }
+        return labels;
+    }
+
+    function stackTable(table) {
+        if (table.hasAttribute('data-stack')) return true;
+        if (table.classList.contains('table-matrix')) return false;
+        if (table.closest('.modal-backdrop')) return false;
+        var labels = tableHeaders(table);
+        if (!labels) return false;
+        var body = table.tBodies[0];
+        if (!body || !body.rows.length) return false;
+        if (body.querySelector('td[colspan]')) return false;
+
+        for (var r = 0; r < body.rows.length; r++) {
+            var row = body.rows[r];
+            if (row.cells.length < 3) return false;
+            var leadDone = false;
+            for (var c = 0; c < row.cells.length; c++) {
+                var td = row.cells[c];
+                var label = labels[c] || '';
+                td.setAttribute('data-label', label);
+                var text = (td.textContent || '').replace(/\s+/g, ' ').trim();
+                var meaningful = text !== '' && !/^[-–—]+$/.test(text);
+                var control = td.querySelector('input, select, button, a, textarea');
+
+                if (td.querySelector('input[type="checkbox"]') && !meaningful) {
+                    td.classList.add('stack-select');
+                    continue;
+                }
+                if (label === '' && !meaningful) {
+                    td.classList.add('is-index');
+                    continue;
+                }
+                if (INDEX_LABELS.test(label) && text.length <= 12) {
+                    td.classList.add('is-index');
+                    continue;
+                }
+                if (!meaningful && !td.querySelector('.row-actions') && !control) {
+                    td.classList.add('is-empty');
+                    continue;
+                }
+                if (td.querySelector('.row-actions')) {
+                    td.classList.add('stack-actions');
+                }
+                if (!leadDone && meaningful) {
+                    td.classList.add('stack-lead');
+                    leadDone = true;
+                }
+            }
+        }
+        table.setAttribute('data-stack', '');
+        return true;
+    }
+
+    function unstackTable(table) {
+        table.removeAttribute('data-stack');
+        table.querySelectorAll('td').forEach(function (td) {
+            td.classList.remove('is-index', 'is-empty', 'stack-lead', 'stack-actions', 'stack-select');
+            td.removeAttribute('data-label');
+        });
+    }
+
+    function markScrollable() {
+        document.querySelectorAll('.table-responsive').forEach(function (wrap) {
+            wrap.removeAttribute('data-scroll');
+            var table = wrap.querySelector(':scope > table');
+            if (!mqPhone.matches || !table || table.hasAttribute('data-stack')) return;
+            if (wrap.scrollWidth <= wrap.clientWidth + 1) return;
+            wrap.setAttribute('data-scroll', '');
+            if (!wrap.previousElementSibling || !wrap.previousElementSibling.classList.contains('table-scroll-hint')) {
+                var hint = document.createElement('p');
+                hint.className = 'table-scroll-hint';
+                hint.textContent = 'Geser tabel ke samping untuk melihat kolom lainnya.';
+                wrap.parentNode.insertBefore(hint, wrap);
+            }
+        });
+    }
+
+    function refreshTables() {
+        document.querySelectorAll('table').forEach(function (table) {
+            if (mqPhone.matches) {
+                stackTable(table);
+            } else if (table.hasAttribute('data-stack')) {
+                unstackTable(table);
+            }
+        });
+        document.querySelectorAll('.table-scroll-hint').forEach(function (hint) {
+            hint.remove();
+        });
+        markScrollable();
+    }
+
+    refreshTables();
+    var tableResizeTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(tableResizeTimer);
+        tableResizeTimer = setTimeout(refreshTables, 180);
+    });
+
+    /* ---------------------- Dropdown Menu Titik Tiga (Global) ---------------------- */
+    window.toggleRowMenu = function (e, btn) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        var wrap = btn.closest('.menu-wrap');
+        if (!wrap) return;
+        var wasOpen = wrap.classList.contains('open');
+        document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
+            w.classList.remove('open');
+        });
+        if (!wasOpen) {
+            wrap.classList.add('open');
+        }
+    };
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.menu-wrap')) {
+            document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
+                w.classList.remove('open');
+            });
+        }
+    });
+})();

@@ -1,0 +1,139 @@
+<?php
+ob_start();
+/**
+ * @var array $rows
+ * @var array $pagination
+ * @var array $classes
+ * @var array $majors
+ * @var array $filters
+ * @var string $csrf
+ */
+?>
+<div class="page-head">
+    <div class="page-title">
+        <h1>
+            <span class="page-title-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            </span>
+            Hasil Ujian
+        </h1>
+        <p>Daftar nilai siswa yang telah menyelesaikan ujian.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/admin/reports/results/excel?<?= htmlspecialchars(http_build_query($filters), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-soft-success">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            Excel
+        </a>
+        <a href="/admin/reports/results/pdf?<?= htmlspecialchars(http_build_query($filters), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-soft-danger">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            PDF
+        </a>
+    </div>
+</div>
+
+<form method="get" action="/admin/reports/results" class="filter-card" data-auto-filter>
+    <div class="filter-grid" style="grid-template-columns:minmax(220px,1.4fr) minmax(150px,1fr) minmax(150px,1fr);">
+        <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="text" name="search" value="<?= htmlspecialchars($filters['search'], ENT_QUOTES, 'UTF-8') ?>" placeholder="Nama atau NISN..." aria-label="Cari siswa">
+        </div>
+        <select name="class_id" class="filter-select" aria-label="Filter kelas">
+            <option value="">Semua Kelas</option>
+            <?php foreach ($classes as $class): ?>
+                <option value="<?= (int)$class['id'] ?>" <?= (string)$class['id'] === $filters['class_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$class['name'], ENT_QUOTES, 'UTF-8') ?></option>
+            <?php endforeach; ?>
+        </select>
+        <select name="major_id" class="filter-select" aria-label="Filter jurusan">
+            <option value="">Semua Jurusan</option>
+            <?php foreach ($majors as $major): ?>
+                <option value="<?= (int)$major['id'] ?>" <?= (string)$major['id'] === $filters['major_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$major['name'], ENT_QUOTES, 'UTF-8') ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button type="submit" class="sr-only">Terapkan filter</button>
+    </div>
+</form>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 260px;">SISWA</th>
+                    <th>KELAS / JURUSAN</th>
+                    <th>UJIAN</th>
+                    <th style="width: 110px;">NILAI</th>
+                    <th style="width: 190px;">WAKTU SELESAI</th>
+                    <th style="width:68px; text-align: right;">AKSI</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($rows)): ?>
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state" style="padding:52px 16px;">
+                                <p style="margin:0;font-size:14.5px;color:var(--ink-400);">Belum ada hasil ujian.</p>
+                            </div>
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($rows as $i => $row): ?>
+                        <tr>
+                            <td>
+                                <div class="cell-title"><?= htmlspecialchars((string)$row['student_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-sub">NIS <?= htmlspecialchars((string)$row['student_number'], ENT_QUOTES, 'UTF-8') ?></div>
+                            </td>
+                            <td>
+                                <div class="cell-title" style="font-size:13px;"><?= htmlspecialchars((string)($row['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-sub"><?= htmlspecialchars((string)($row['major_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
+                            </td>
+                            <td>
+                                <div class="cell-title" style="font-size:13px;"><?= htmlspecialchars((string)$row['exam_title'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-sub upper"><?= htmlspecialchars((string)$row['subject_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                            </td>
+                            <td>
+                                <?php
+$scoreClass = $row['score'] === null ? 'badge-neutral' : (($row['score'] < 60 ? 'badge-danger' : ($row['score'] < 75 ? 'badge-warning' : 'badge-success')));
+?>
+<span class="badge <?= $scoreClass ?>" style="font-size:12.5px;"><?= $row['score'] !== null ? htmlspecialchars(number_format((float)$row['score'], 1, ',', '.'), ENT_QUOTES, 'UTF-8') : '-' ?></span>
+                            </td>
+                            <td class="cell-muted"><?= $row['submitted_at'] ? date('d M Y H:i', strtotime((string)$row['submitted_at'])) : '-' ?></td>
+                            <td>
+                                <div class="row-actions">
+                                    <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="icon-link neutral" data-tip="Lihat detail" aria-label="Lihat detail">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<?php
+$resultQs = array_filter([
+    'search' => $filters['search'],
+    'class_id' => $filters['class_id'],
+    'major_id' => $filters['major_id'],
+], static fn($v): bool => $v !== null && $v !== '');
+?>
+<?php if ($pagination['last_page'] > 1): ?>
+    <div class="exam-pagination">
+        <span>Halaman <?= (int)$pagination['page'] ?> dari <?= (int)$pagination['last_page'] ?> &bull; <?= (int)$pagination['total'] ?> hasil</span>
+        <div class="pagination-links">
+            <?php if ($pagination['page'] > 1): ?>
+                <a class="page-link" href="?<?= htmlspecialchars(http_build_query(['page' => $pagination['page'] - 1] + $resultQs), ENT_QUOTES, 'UTF-8') ?>" aria-label="Halaman sebelumnya">&lsaquo;</a>
+            <?php endif; ?>
+            <?php if ($pagination['page'] < $pagination['last_page']): ?>
+                <a class="page-link" href="?<?= htmlspecialchars(http_build_query(['page' => $pagination['page'] + 1] + $resultQs), ENT_QUOTES, 'UTF-8') ?>" aria-label="Halaman berikutnya">&rsaquo;</a>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php
+$content = ob_get_clean();
+$activeMenu = 'results';
+require dirname(__DIR__, 2) . '/layouts/admin.php';

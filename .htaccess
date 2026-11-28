@@ -1,0 +1,20 @@
+# Front controller untuk akses subdirektori (http://localhost/ujiantadz.v2/...)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Blokir direktori internal - tidak ada aset web yang sah di dalamnya
+    RewriteRule ^(config|database|storage|vendor|tests|anti-slop|docs|prompts|reports|visual|bin|app|routes|\.playwright-mcp)(/|$) - [F,L]
+
+    # Aset publik berada di public/assets
+    RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+
+    # Semua path lain ke front controller
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php [L]
+</IfModule>
+
+# File sensitif tidak boleh diakses langsung
+<FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml|schema\.sql|cookie.*\.txt)$">
+    Require all denied
+</FilesMatch>

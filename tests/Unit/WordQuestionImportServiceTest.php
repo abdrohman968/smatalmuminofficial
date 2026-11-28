@@ -1,0 +1,271 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Core\Database;
+use App\Services\AuditService;
+use App\Services\MediaService;
+use App\Services\WordQuestionImportService;
+use PDO;
+use PHPUnit\Framework\TestCase;
+use ZipArchive;
+
+final class WordQuestionImportServiceTest extends TestCase
+{
+    private PDO $db;
+    private WordQuestionImportService $service;
+    private int $userId;
+    private int $maxQuestionId = 0;
+    private string $tempDir = '';
+    private string $mediaDir = '';
+
+    protected function setUp(): void
+    {
+        $this->db = new PDO(
+            'mysql:host=127.0.0.1;port=3306;dbname=smatalmuminofficial_test;charset=utf8mb4',
+            'root',
+            '',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+        Database::setConnection($this->db);
+
+        $this->db->exec(
+            "INSERT INTO subjects (code, name, is_active)
+             VALUES ('PAI', 'Pendidikan Agama Islam', 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1"
+        );
+
+        $this->userId = (int)$this->db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn();
+        $this->maxQuestionId = (int)$this->db->query('SELECT COALESCE(MAX(id), 0) FROM questions')->fetchColumn();
+
+        $this->tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'word_import_' . bin2hex(random_bytes(6));
+        mkdir($this->tempDir, 0777, true);
+        $this->mediaDir = $this->tempDir . DIRECTORY_SEPARATOR . 'media';
+        mkdir($this->mediaDir, 0777, true);
+
+        $this->service = new WordQuestionImportService(
+            $this->db,
+            new AuditService($this->db),
+            new MediaService($this->mediaDir)
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->maxQuestionId > 0) {
+            $ids = $this->db->query(
+                'SELECT id FROM questions WHERE id > ' . $this->maxQuestionId
+            )->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($ids as $id) {
+                $this->db->exec('DELETE FROM question_options WHERE question_id = ' . (int)$id);
+                $this->db->exec('DELETE FROM questions WHERE id = ' . (int)$id);
+            }
+        }
+
+        Database::resetConnection();
+        $this->removeDir($this->tempDir);
+    }
+
+    public function testPreviewDetectsQuestionsOptionsFormattingAndKeys(): void
+    {
+        $path = $this->createDocx();
+
+        $preview = $this->service->preview([
+            'name' => 'contoh.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame('word', $preview['source']);
+        $this->assertSame('PAI', $preview['subject']['code']);
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+
+        $rows = $preview['valid_rows'];
+
+        $this->assertSame('single_choice', $rows[0]['question_type']);
+        $this->assertSame('B', $rows[0]['correct_answer']);
+        $this->assertStringContainsString('dir="rtl"', $rows[0]['question_text']);
+        $this->assertStringContainsString('<strong>', $rows[0]['options'][1]['option_text']);
+
+        $this->assertSame('single_choice', $rows[1]['question_type']);
+        $this->assertStringContainsString('m-frac', $rows[1]['question_text']);
+        $this->assertStringContainsString('<sup>2</sup>', $rows[1]['question_text']);
+
+        $this->assertSame('matching', $rows[2]['question_type']);
+        $this->assertSame('<p>Ibadah</p>', $rows[2]['options'][0]['match_text']);
+    }
+
+    public function testPreviewAddsRtlForArabicWithoutExplicitBidi(): void
+    {
+        $path = $this->createDocx(false);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'arab_tanpa_bidi.docx',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+
+            $this->assertSame(3, $preview['valid_count']);
+            $this->assertStringContainsString('dir="rtl"', $preview['valid_rows'][0]['question_text']);
+            $this->assertStringContainsString('اقرأ بسم الله الرحمن الرحيم', $preview['valid_rows'][0]['question_text']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testCommitStoresWordBatch(): void
+    {
+        $path = $this->createDocx();
+        $preview = $this->service->preview([
+            'name' => 'contoh.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $result = $this->service->commit($preview['batch_id'], $this->userId);
+        $this->assertSame(3, $result['imported']);
+
+        $stmt = $this->db->prepare(
+            'SELECT question_type, question_text FROM questions WHERE id > ? ORDER BY id ASC'
+        );
+        $stmt->execute([$this->maxQuestionId]);
+        $questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(3, $questions);
+        $this->assertSame('matching', $questions[2]['question_type']);
+        $this->assertStringContainsString('m-frac', $questions[1]['question_text']);
+    }
+
+    public function testGeneratedTemplateIsPreviewable(): void
+    {
+        $path = $this->service->generateTemplate();
+
+        try {
+            $this->assertSame('docx', pathinfo($path, PATHINFO_EXTENSION));
+
+            $zip = new ZipArchive();
+            $this->assertTrue($zip->open($path) === true);
+            $documentXml = $zip->getFromName('word/document.xml');
+            $this->assertNotFalse($documentXml);
+            $this->assertStringContainsString('Format cepat', (string)$documentXml);
+            $this->assertStringContainsString('Benar/Salah:', (string)$documentXml);
+            $this->assertStringContainsString('Kunci: BENAR', (string)$documentXml);
+            $this->assertStringNotContainsString('Pembahasan', (string)$documentXml);
+            $zip->close();
+
+            $preview = $this->service->preview([
+                'name' => 'template_bank_soal.docx',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+
+            $this->assertSame('word', $preview['source']);
+            $this->assertSame(4, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
+            $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
+            $this->assertSame('essay', $preview['valid_rows'][1]['question_type']);
+            $this->assertSame('', $preview['valid_rows'][0]['explanation']);
+            $this->assertSame('', $preview['valid_rows'][1]['explanation']);
+            $this->assertSame('true_false', $preview['valid_rows'][2]['question_type']);
+            $this->assertSame('SALAH', $preview['valid_rows'][2]['correct_answer']);
+            $this->assertSame('', $preview['valid_rows'][2]['explanation']);
+            $this->assertSame('true_false', $preview['valid_rows'][3]['question_type']);
+            $this->assertSame('BENAR', $preview['valid_rows'][3]['correct_answer']);
+            $this->assertSame('', $preview['valid_rows'][3]['explanation']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    private function createDocx(bool $bidi = true): string
+    {
+        $path = $this->tempDir . DIRECTORY_SEPARATOR . 'soal.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+        );
+
+        $zip->addFromString('word/document.xml', $this->documentXml($bidi));
+        $zip->close();
+
+        return $path;
+    }
+
+    private function documentXml(bool $bidi = true): string
+    {
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            . ' xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>'
+            . '<w:p><w:r><w:t>Mata Pelajaran: PAI</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>1. Apa hukum membaca basmalah sebelum shalat?</w:t></w:r></w:p>'
+            . '<w:p>' . ($bidi ? '<w:pPr><w:bidi/></w:pPr>' : '') . '<w:r><w:t>اقرأ بسم الله الرحمن الرحيم</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>a. Wajib</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>b. Sunnah</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>c. Makruh</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>d. Haram</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>2. Hitung hasil dari </w:t></w:r>'
+            . '<m:oMath><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath>'
+            . '<w:r><w:t> + </w:t></w:r>'
+            . '<m:oMath><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath>'
+            . '</w:p>'
+            . '<w:p><w:r><w:t>a. 1</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>b. 2</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Kunci: B</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>3. Jodohkan istilah dengan artinya.</w:t></w:r></w:p>'
+            . '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Shalat</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:t>Ibadah</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>Zakat</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:t>Harta</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+            . '<w:p><w:r><w:t>KUNCI JAWABAN</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>1. B</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>2. B</w:t></w:r></w:p>'
+            . '</w:body></w:document>';
+    }
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $dir . DIRECTORY_SEPARATOR . $entry;
+            if (is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+}
