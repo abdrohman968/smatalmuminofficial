@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (267 tests, 1433 assertions).
+Status: Selesai, seluruh suite pengujian lulus (268 tests, 1441 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -57,6 +57,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 44 | [44-audit-monitoring-akurasi-dan-pengamanan.md](44-audit-monitoring-akurasi-dan-pengamanan.md) | Audit Monitoring: sesi terakhir per siswa, scope siswa belum mulai, filter mapel konsisten, poll ringan, batas waktu add-time/reset, presensi dan reset massal valid, checkbox massal sesuai status, indeks sesi baru | `MonitoringController.php`, `MonitoringService.php`, `monitoring/index.php`, migrasi `000071`, schema, tes |
 | 45 | [45-backup-harian-dan-panduan-restore.md](45-backup-harian-dan-panduan-restore.md) | Backup harian lengkap: dump database + arsip uploads/proctor + manifest SHA-256 + rotasi + restore berkas aman, penjadwalan cron/Task Scheduler, dan panduan restore | `BackupBundleService.php`, `bin/backup-daily`, `bin/console`, `scripts/`, `docs/BACKUP-RESTORE.md`, tes |
 | 46 | [46-audit-hasil-ujian-zona-waktu.md](46-audit-hasil-ujian-zona-waktu.md) | Audit Hasil Ujian: waktu selesai dan tanggal cetak disimpan UTC tetapi ditampilkan sebagai WIB tanpa konversi, sehingga mundur 7 jam di tabel, Excel, PDF, rekap, dan PDF per siswa | `DisplayTime.php`, `ReportController.php`, `ReportService.php`, `results.php`, `recap.php`, tes |
+| 47 | [47-hasil-ujian-filter-mapel-dan-kerapian.md](47-hasil-ujian-filter-mapel-dan-kerapian.md) | Tindak lanjut Hasil Ujian: label zona waktu Asia/Jakarta, empty state seimbang, kolom NO dengan nomor berlanjut, dan filter jurusan diganti filter mapel | `results.php`, `ReportController.php`, `ReportService.php`, tes |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -134,11 +135,13 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/DisplayTimeTest.php`: waktu UTC dikonversi ke WIB, format tanggal
   cetak eksplisit, dan nilai kosong menjadi `-`.
 - `tests/Integration/ReportWebRoutesTest.php`: rekap dan daftar Hasil Ujian
-  menampilkan waktu selesai dalam WIB, bukan jam UTC mentah.
+  menampilkan waktu selesai dalam Asia/Jakarta, bukan jam UTC mentah. Tes
+  tambahan memeriksa label `Semua Mapel`, kolom NO, penomoran halaman 2, dan
+  empty state yang memakai ikon serta judul.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (267 tests, 1433 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (268 tests, 1441 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18) dan

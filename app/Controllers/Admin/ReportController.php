@@ -51,13 +51,14 @@ final class ReportController
                 'page' => $pageData['page'],
                 'last_page' => $pageData['last_page'],
                 'total' => $pageData['total'],
+                'per_page' => $pageData['per_page'],
             ],
             'classes' => $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC),
-            'majors' => $this->db->query('SELECT id, name FROM majors WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC),
+            'subjects' => $this->db->query('SELECT id, code, name FROM subjects WHERE is_active = 1 ORDER BY code ASC, name ASC')->fetchAll(PDO::FETCH_ASSOC),
             'filters' => [
                 'search' => trim((string)$request->query('search', '')),
                 'class_id' => (string)($request->query('class_id', '')),
-                'major_id' => (string)($request->query('major_id', '')),
+                'subject_id' => (string)($request->query('subject_id', '')),
             ],
             'csrf' => Csrf::token(),
         ]);
@@ -69,7 +70,7 @@ final class ReportController
 
         $rows = $this->resultRows($request);
 
-        $data = [['No', 'NIS', 'Nama Siswa', 'Kelas', 'Jurusan', 'Ujian', 'Mata Pelajaran', 'Nilai', 'Maks', 'Waktu Selesai']];
+        $data = [['No', 'NIS', 'Nama Siswa', 'Kelas', 'Jurusan', 'Ujian', 'Mata Pelajaran', 'Nilai', 'Maks', 'Waktu Selesai (Asia/Jakarta)']];
         foreach ($rows as $i => $row) {
             $data[] = [
                 $i + 1,
@@ -124,7 +125,7 @@ final class ReportController
             th{background:#2D5C44;color:#fff;text-align:left}
         </style></head><body>
         <div class="kop"><h2>' . $school . '</h2><p>Laporan Hasil Ujian' . ($searchName !== '' ? ' - Pencarian: ' . $searchName : '') . '</p></div>
-        <table><thead><tr><th>No</th><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>Jurusan</th><th>Ujian</th><th>Nilai</th><th>Waktu Selesai</th></tr></thead>
+        <table><thead><tr><th>No</th><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>Jurusan</th><th>Ujian</th><th>Nilai</th><th>Waktu Selesai (Asia/Jakarta)</th></tr></thead>
         <tbody>' . $body . '</tbody></table></body></html>';
 
         $options = new \Dompdf\Options();
@@ -173,10 +174,10 @@ final class ReportController
             $params[] = $classId;
         }
 
-        $majorId = (int)($request->query('major_id', 0));
-        if ($majorId > 0) {
-            $where[] = 'c.major_id = ?';
-            $params[] = $majorId;
+        $subjectId = (int)($request->query('subject_id', 0));
+        if ($subjectId > 0) {
+            $where[] = 'e.subject_id = ?';
+            $params[] = $subjectId;
         }
 
         return [implode(' AND ', $where), $params];
@@ -233,6 +234,7 @@ final class ReportController
             'total' => $total,
             'page' => $page,
             'last_page' => $lastPage,
+            'per_page' => $perPage,
         ];
     }
 

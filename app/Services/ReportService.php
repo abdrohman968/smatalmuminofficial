@@ -93,7 +93,7 @@ final class ReportService
         $schoolName = htmlspecialchars($settings['school_name'] ?? "SMA Terpadu Al-Mu'min", ENT_QUOTES, 'UTF-8');
         $examTitle = htmlspecialchars($exam['title'], ENT_QUOTES, 'UTF-8');
         $subjectName = htmlspecialchars($exam['subject_code'] . ' - ' . $exam['subject_name'], ENT_QUOTES, 'UTF-8');
-        $printDate = DisplayTime::nowJakarta() . ' WIB';
+        $printDate = DisplayTime::nowJakarta() . ' Asia/Jakarta';
 
         $tableRows = '';
         foreach ($students as $idx => $r) {

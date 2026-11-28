@@ -146,6 +146,28 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('28 Nov 2026 16:30', $output);
     }
 
+    public function testResultsPageUsesSubjectFilterAndClearEmptyState(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results']);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Semua Mapel', $output);
+        $this->assertStringNotContainsString('Semua Jurusan', $output);
+        $this->assertStringContainsString('aria-label="Filter mapel"', $output);
+        $this->assertStringContainsString('>NO</th>', $output);
+        $this->assertStringContainsString('WAKTU SELESAI (ASIA/JAKARTA)', $output);
+
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results'], ['subject_id' => 99999999]);
+        $this->router->dispatch($request);
+        $filtered = ob_get_clean();
+
+        $this->assertStringContainsString('Belum Ada Hasil Ujian', $filtered);
+        $this->assertStringContainsString('Belum ada hasil ujian.', $filtered);
+    }
+
     public function testRendersItemAnalysisView(): void
     {
         ob_start();
@@ -293,6 +315,7 @@ final class ReportWebRoutesTest extends TestCase
         $this->router->dispatch($request);
         $output = ob_get_clean();
         $this->assertStringContainsString('Halaman 2 dari', $output);
+        $this->assertStringContainsString('>26</span>', $output);
 
         // Filter yang tidak cocok apa pun menampilkan empty state
         ob_start();

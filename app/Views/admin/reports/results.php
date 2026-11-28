@@ -4,7 +4,7 @@ ob_start();
  * @var array $rows
  * @var array $pagination
  * @var array $classes
- * @var array $majors
+ * @var array $subjects
  * @var array $filters
  * @var string $csrf
  */
@@ -43,10 +43,10 @@ ob_start();
                 <option value="<?= (int)$class['id'] ?>" <?= (string)$class['id'] === $filters['class_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$class['name'], ENT_QUOTES, 'UTF-8') ?></option>
             <?php endforeach; ?>
         </select>
-        <select name="major_id" class="filter-select" aria-label="Filter jurusan">
-            <option value="">Semua Jurusan</option>
-            <?php foreach ($majors as $major): ?>
-                <option value="<?= (int)$major['id'] ?>" <?= (string)$major['id'] === $filters['major_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$major['name'], ENT_QUOTES, 'UTF-8') ?></option>
+        <select name="subject_id" class="filter-select" aria-label="Filter mapel">
+            <option value="">Semua Mapel</option>
+            <?php foreach ($subjects as $subject): ?>
+                <option value="<?= (int)$subject['id'] ?>" <?= (string)$subject['id'] === $filters['subject_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$subject['code'] . ' - ' . (string)$subject['name'], ENT_QUOTES, 'UTF-8') ?></option>
             <?php endforeach; ?>
         </select>
         <button type="submit" class="sr-only">Terapkan filter</button>
@@ -58,26 +58,33 @@ ob_start();
         <table class="data-table">
             <thead>
                 <tr>
+                    <th style="width: 70px;">NO</th>
                     <th style="width: 260px;">SISWA</th>
                     <th>KELAS / JURUSAN</th>
                     <th>UJIAN</th>
                     <th style="width: 110px;">NILAI</th>
-                    <th style="width: 190px;">WAKTU SELESAI</th>
+                    <th style="width: 190px;">WAKTU SELESAI (ASIA/JAKARTA)</th>
                     <th style="width:68px; text-align: right;">AKSI</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($rows)): ?>
                     <tr>
-                        <td colspan="6">
-                            <div class="empty-state" style="padding:52px 16px;">
-                                <p style="margin:0;font-size:14.5px;color:var(--ink-400);">Belum ada hasil ujian.</p>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <span class="empty-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                                </span>
+                                <h3>Belum Ada Hasil Ujian</h3>
+                                <p>Belum ada hasil ujian.</p>
                             </div>
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($rows as $i => $row): ?>
+                    <?php $rowNumber = ((int)$pagination['page'] - 1) * (int)$pagination['per_page']; ?>
+                    <?php foreach ($rows as $row): ?>
                         <tr>
+                            <td><span class="row-index"><?= ++$rowNumber ?></span></td>
                             <td>
                                 <div class="cell-title"><?= htmlspecialchars((string)$row['student_name'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub">NIS <?= htmlspecialchars((string)$row['student_number'], ENT_QUOTES, 'UTF-8') ?></div>
@@ -116,7 +123,7 @@ $scoreClass = $row['score'] === null ? 'badge-neutral' : (($row['score'] < 60 ? 
 $resultQs = array_filter([
     'search' => $filters['search'],
     'class_id' => $filters['class_id'],
-    'major_id' => $filters['major_id'],
+    'subject_id' => $filters['subject_id'],
 ], static fn($v): bool => $v !== null && $v !== '');
 ?>
 <?php if ($pagination['last_page'] > 1): ?>
