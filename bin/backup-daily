@@ -1,0 +1,135 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+define('BASE_PATH', dirname(__DIR__));
+
+require BASE_PATH . '/vendor/autoload.php';
+
+use App\Core\Database;
+use App\Services\BackupBundleService;
+use Dotenv\Dotenv;
+
+if (is_file(BASE_PATH . '/.env')) {
+    Dotenv::createImmutable(BASE_PATH)->safeLoad();
+}
+
+$backupDir = BASE_PATH . '/storage/backups';
+if (!is_dir($backupDir)) {
+    @mkdir($backupDir, 0755, true);
+}
+$logDir = BASE_PATH . '/storage/logs';
+if (!is_dir($logDir)) {
+    @mkdir($logDir, 0755, true);
+}
+
+$action = $argv[1] ?? 'create';
+$stamp = $argv[2] ?? 'latest';
+$keep = max(1, (int)($_ENV['BACKUP_KEEP'] ?? 7));
+$includeProctor = filter_var($_ENV['BACKUP_INCLUDE_PROCTOR'] ?? 'true', FILTER_VALIDATE_BOOLEAN);
+$service = new BackupBundleService(Database::connection(), $backupDir, BASE_PATH);
+
+$log = static function (string $message) use ($logDir): void {
+    @file_put_contents(
+        $logDir . '/backup.log',
+        '[' . gmdate('Y-m-d H:i:s') . ' UTC] ' . $message . PHP_EOL,
+        FILE_APPEND | LOCK_EX
+    );
+};
+
+$lock = @fopen($backupDir . '/.backup.lock', 'c');
+if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+    fwrite(STDERR, "[GAGAL] Proses backup lain masih berjalan.\n");
+    exit(1);
+}
+
+try {
+    switch ($action) {
+        case 'create':
+            $bundle = $service->create(null, $includeProctor, $keep);
+            $message = sprintf(
+                '[OK] Backup %s: %s (%d bytes), %s (%d bytes, %d berkas), disimpan %d bundle.',
+                $bundle['stamp'],
+                $bundle['database']['file'],
+                $bundle['database']['bytes'],
+                $bundle['files']['file'],
+                $bundle['files']['bytes'],
+                $bundle['files']['entries'],
+                $bundle['kept']
+            );
+            echo $message . PHP_EOL;
+            $log($message);
+            break;
+
+        case 'verify':
+            $result = $service->verify($stamp);
+            echo sprintf(
+                "[OK] Backup %s valid. Database %d bytes, berkas %d bytes.\n",
+                $result['stamp'],
+                $result['database']['bytes'],
+                $result['files']['bytes']
+            );
+            break;
+
+        case 'list':
+            $bundles = $service->list();
+            if ($bundles === []) {
+                echo "Belum ada backup.\n";
+                break;
+            }
+            foreach ($bundles as $item) {
+                echo sprintf(
+                    "%s  %s  db=%d bytes  files=%d bytes\n",
+                    $item['stamp'],
+                    $item['created_at'],
+                    $item['database_bytes'],
+                    $item['files_bytes']
+                );
+            }
+            break;
+
+        case 'prune':
+            $removed = $service->prune($keep);
+            echo "[OK] {$removed} berkas backup lama dihapus, simpan {$keep} bundle terakhir.\n";
+            break;
+
+        case 'restore-files':
+            if (!in_array('--yes', $argv, true)) {
+                fwrite(STDERR, "[GAGAL] Pulihkan berkas butuh konfirmasi: php bin/backup-daily restore-files {$stamp} --yes\n");
+                exit(1);
+            }
+            $restored = $service->restoreFiles($stamp, BASE_PATH);
+            $message = "[OK] {$restored} berkas dipulihkan ke " . BASE_PATH . ' dari backup ' . $stamp . '.';
+            echo $message . PHP_EOL;
+            $log($message);
+            break;
+
+        case 'help':
+        default:
+            echo <<<'HELP'
+Pemakaian: php bin/backup-daily [perintah] [stamp]
+
+  create                    Backup database + uploads + proctor (default)
+  verify [stamp|latest]     Cek keberadaan dan SHA-256 backup
+  list                      Daftar bundle yang tersimpan
+  prune                     Hapus bundle lama sesuai BACKUP_KEEP
+  restore-files <stamp> --yes  Pulihkan storage/uploads dan storage/proctor
+
+Contoh:
+  php bin/backup-daily create
+  php bin/backup-daily verify latest
+  php bin/backup-daily restore-files 20261129-060000 --yes
+HELP;
+            echo PHP_EOL;
+            break;
+    }
+} catch (\Throwable $e) {
+    $message = '[GAGAL] ' . $e->getMessage();
+    fwrite(STDERR, $message . PHP_EOL);
+    $log($message);
+    exit(1);
+} finally {
+    flock($lock, LOCK_UN);
+    fclose($lock);
+}

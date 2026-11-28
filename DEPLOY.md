@@ -77,12 +77,17 @@ Jalankan tiap 5 menit:
 
 ```
 */5 * * * * cd /path/ke/aplikasi && php bin/console schedule >> storage/logs/cron.log 2>&1
-0 2 * * * cd /path/ke/aplikasi && php bin/console backup >> storage/logs/backup.log 2>&1
+0 2 * * * cd /path/ke/aplikasi && sh scripts/backup-daily.sh
 ```
 
 Perintah `schedule` menutup sesi ujian yang kedaluwarsa, membersihkan snapshot proctor,
-counter rate-limit, dan audit log lama. Perintah `backup` membuat cadangan database
-harian ke `storage/backups/` dan memutar (simpan `BACKUP_KEEP` terakhir, default 7).
+counter rate-limit, dan audit log lama. `scripts/backup-daily.sh` menjalankan
+`php bin/backup-daily create`: dump database, arsip `storage/uploads/` dan
+`storage/proctor/`, manifest SHA-256, lalu rotasi `BACKUP_KEEP` bundle terakhir.
+
+Panduan penjadwalan Windows, salinan offsite, verifikasi, dan restore ada di
+[`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md). Repo GitHub bersifat public,
+jadi jangan pernah mengunggah bundled `.sql` atau `.zip` ke sana.
 
 ### Catatan rilis CBT/Ujian (27 November 2026)
 
@@ -92,11 +97,12 @@ Catatan `28` merangkum audit ulang Manajemen Soal (pembahasan/Saran AI,
 duplikat & ekspor topik, validasi mapel-kelas, TTL import), catatan `29`
 merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 
-- migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php` ikut dan
+- migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php` dan
+  `2026_11_29_000071_add_monitoring_session_indexes.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (219 tests, 1297 assertions)`);
-- cache-buster aset `app.css?v=20261127p` dan
-  `app.js?v=20261127p` sudah terpasang di layout admin dan siswa mengikuti
+- `php vendor/bin/phpunit` lulus (`OK (263 tests, 1424 assertions)`);
+- cache-buster aset `app.css?v=20261127q` dan
+  `app.js?v=20261127q` sudah terpasang di layout admin dan siswa mengikuti
   perubahan pada catatan `29`-`35`, `37`, `38`, `40`, dan `41`; catatan `36` dan
   `39` tidak mengubah aset;
 - tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
@@ -137,18 +143,18 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Bank Soal: tambah soal dengan topik & pembahasan, buka Pratinjau dan Edit Soal, lalu pastikan rumus, pembahasan, mapel, dan kelas terbaca; duplikat soal, ekspor lalu impor ulang
 - [ ] Bank Soal: folder `Umum (Tanpa Kelas)` kosong tidak tampil, dan bila ada soal tanpa kelas folder itu masih bisa dibuka
 - [ ] Semua menu: header tabel terbaca 12 px dan isi tabel 13,5 px, termasuk pada layar ponsel
-- [ ] Aset memakai `?v=20261127p` di layout admin dan siswa
+- [ ] Aset memakai `?v=20261127q` di layout admin dan siswa
 - [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
 - [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
 - [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai
 - [ ] Koreksi esai massal dan PDF Per Siswa menghasilkan berkas
-- [ ] Backup .SQL terunduh (simpan salinan sebelum hari ujian)
-- [ ] Cron `schedule` berjalan (cek `storage/logs/cron.log`)
+- [ ] `php bin/backup-daily create` dan `php bin/backup-daily verify latest` berhasil, lalu salinan bundle disimpan di luar server (bukan GitHub)
+- [ ] Cron `schedule` dan backup harian berjalan (cek `storage/logs/cron.log` dan `storage/logs/backup.log`)
 - [ ] Matikan akun uji dan hapus `.env` dari salinan/arsip
 
 ## 9. Sepekan Uji Coba
 
-- Backup .SQL manual setiap hari (atau aktifkan backup harian hosting).
+- Bundle backup harian berjalan dan salinan offsite tersimpan; verifikasi dengan `php bin/backup-daily verify latest`.
 - Pantau `storage/logs/app-YYYY-MM-DD.log` untuk error.
 - Batasi ujian ke jendela waktu yang jelas; mode Maintenance aktifkan bila
   perlu memperbaiki di luar jam ujian.

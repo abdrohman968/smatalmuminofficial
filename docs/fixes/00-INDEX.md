@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (257 tests, 1396 assertions).
+Status: Selesai, seluruh suite pengujian lulus (263 tests, 1424 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -55,6 +55,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 42 | [42-modal-jadwal-ujian-padat-rapih.md](42-modal-jadwal-ujian-padat-rapih.md) | Modal Jadwal Ujian dipadatkan jadi grid tiga kolom, reset `$locked`/`$fieldPrefix` agar form create tidak disable, area sentuh 44 px di ponsel; cache-buster `20261127q` | `index.php`, `_form_fields.php`, `app.css`, layout admin, layout siswa, `ExamWebRoutesTest` |
 | 43 | [43-audit-jadwal-ujian-validasi-dan-pengamanan.md](43-audit-jadwal-ujian-validasi-dan-pengamanan.md) | Sisa 13 temuan audit Jadwal Ujian: validasi kelas/batas server, publish aman, token hanya tampil sekali, rate-limit tebakan, guard sesi aktif antar-TOR, rotasi transaksional, status kedaluwarsa, audit token awal | `ExamController.php`, `ExamRepository.php`, `ExamService.php`, `TokenService.php`, `StudentExamController.php`, `TokenAttemptLimiter.php`, views exams, tes |
 | 44 | [44-audit-monitoring-akurasi-dan-pengamanan.md](44-audit-monitoring-akurasi-dan-pengamanan.md) | Audit Monitoring: sesi terakhir per siswa, scope siswa belum mulai, filter mapel konsisten, poll ringan, batas waktu add-time/reset, presensi dan reset massal valid, checkbox massal sesuai status, indeks sesi baru | `MonitoringController.php`, `MonitoringService.php`, `monitoring/index.php`, migrasi `000071`, schema, tes |
+| 45 | [45-backup-harian-dan-panduan-restore.md](45-backup-harian-dan-panduan-restore.md) | Backup harian lengkap: dump database + arsip uploads/proctor + manifest SHA-256 + rotasi + restore berkas aman, penjadwalan cron/Task Scheduler, dan panduan restore | `BackupBundleService.php`, `bin/backup-daily`, `bin/console`, `scripts/`, `docs/BACKUP-RESTORE.md`, tes |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -126,10 +127,13 @@ memiliki satu file catatan tersendiri di folder ini.
   menolak kondisi tidak sah, scope guru tetap menampilkan siswa yang belum
   memulai ujian, filter mapel memakai sesi mapel terpilih, dan checkbox reset
   massal hanya muncul untuk sesi `expired`/`cancelled`.
+- `tests/Unit/BackupBundleServiceTest.php`: bundle harian bisa diverifikasi,
+  dump yang diubah atau arsip hilang ditolak, rotasi menyisakan bundle terakhir,
+  proctor bisa disisihkan, dan ekstraksi menolak path zip tidak aman.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (257 tests, 1396 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (263 tests, 1424 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18) dan

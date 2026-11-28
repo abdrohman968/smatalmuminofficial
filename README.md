@@ -120,7 +120,7 @@ Semua endpoint POST harus memakai CSRF token. Tambahkan middleware role dan aute
 - Jangan pernah mengirim kunci jawaban ke payload ujian siswa.
 - Simpan file unggahan di luar `public/`; validasi MIME dan ukuran file.
 - Gunakan HTTPS, cookie `Secure`, `HttpOnly`, `SameSite=Lax/Strict`, regenerasi session ID setelah login, dan rate limit login/token.
-- Terapkan backup terjadwal, audit log, serta uji pemulihan database.
+- Terapkan backup terjadwal, audit log, serta uji pemulihan database. Panduan lengkap ada di [`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md).
 - Isi soal, tipe soal, penjelasan, opsi, dan kunci jawaban disalin menjadi snapshot pada saat sesi dimulai agar perubahan bank soal tidak mengubah ujian yang sedang berlangsung.
 - Browser tidak dapat menjamin anti-kecurangan mutlak. `visibilitychange` dan `fullscreenchange` hanya indikator yang bisa memiliki false positive atau tidak terpanggil pada kondisi tertentu. Sediakan prosedur pengawas dan mekanisme klarifikasi.
 - Terapkan kebijakan privasi dan retensi log. Catat hanya kejadian yang relevan, bukan rekaman layar/audio atau aktivitas pribadi lain.

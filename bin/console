@@ -99,6 +99,35 @@ try {
             }
             break;
 
+        case 'backup:daily':
+        case 'backup:verify':
+        case 'backup:list':
+        case 'backup:restore-files':
+            $backupService = new \App\Services\BackupBundleService(
+                Database::connection(),
+                BASE_PATH . '/storage/backups',
+                BASE_PATH
+            );
+            if ($command === 'backup:daily') {
+                $includeProctor = filter_var($_ENV['BACKUP_INCLUDE_PROCTOR'] ?? 'true', FILTER_VALIDATE_BOOLEAN);
+                $bundle = $backupService->create(null, $includeProctor, max(1, (int)($_ENV['BACKUP_KEEP'] ?? 7)));
+                echo "[OK] Backup lengkap {$bundle['stamp']} dibuat (database + berkas).\n";
+            } elseif ($command === 'backup:list') {
+                foreach ($backupService->list() as $item) {
+                    echo $item['stamp'] . '  ' . $item['created_at'] . "\n";
+                }
+            } elseif ($command === 'backup:verify') {
+                $result = $backupService->verify($argv[2] ?? 'latest');
+                echo "[OK] Backup {$result['stamp']} valid.\n";
+            } else {
+                if (!in_array('--yes', $argv, true)) {
+                    throw new \RuntimeException('Pulihkan berkas butuh konfirmasi --yes.');
+                }
+                $count = $backupService->restoreFiles($argv[2] ?? 'latest', BASE_PATH);
+                echo "[OK] {$count} berkas dipulihkan.\n";
+            }
+            break;
+
         case 'accounts:sync':
             $count = (new AccountDocService(Database::connection()))->sync(BASE_PATH . '/docs/ACCOUNTS.md');
             echo "[OK] Dokumentasi akun disinkronkan ke docs/ACCOUNTS.md ({$count} akun).\n";
@@ -134,7 +163,7 @@ try {
 
         case 'help':
         default:
-            echo "smatalmuminofficial — CLI Console Management\n";
+            echo "smatalmuminofficial - CLI Console Management\n";
             echo "Perintah yang tersedia:\n";
             echo "  php bin/console migrate                     Menjalankan file migrasi database\n";
             echo "  php bin/console migrate:status              Cek migrasi tertunda (exit 1 jika ada, untuk gate rilis)\n";
@@ -143,6 +172,10 @@ try {
             echo "  php bin/console accounts:sync               Sinkronkan daftar akun ke docs/ACCOUNTS.md\n";
             echo "  php bin/console schedule                    Pekerjaan terjadwal: auto-finish sesi expired, purge snapshot proctor & rate-limit (jalankan via cron, mis. */5 menit)\n";
     echo "  php bin/console backup                     Backup database ke storage/backups (rotasi, simpan BACKUP_KEEP terakhir)\n";
+            echo "  php bin/console backup:daily                Backup database + uploads + proctor + manifest (disarankan)\n";
+            echo "  php bin/console backup:verify [stamp]       Cek integritas backup sebelum restore\n";
+            echo "  php bin/console backup:list                 Daftar backup yang tersimpan\n";
+            echo "  php bin/console backup:restore-files <stamp> --yes  Pulihkan storage/uploads dan storage/proctor\n";
             echo "  php bin/console user:create <user> <role> <pass>  Membuat atau mereset password akun pengguna\n";
             break;
     }
