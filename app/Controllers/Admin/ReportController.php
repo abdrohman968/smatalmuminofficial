@@ -7,6 +7,7 @@ namespace App\Controllers\Admin;
 use PDO;
 use App\Core\Auth;
 use App\Core\Csrf;
+use App\Core\DisplayTime;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
@@ -80,7 +81,7 @@ final class ReportController
                 $row['subject_name'],
                 $row['score'] !== null ? (float)$row['score'] : '-',
                 $row['max_score'] !== null ? (float)$row['max_score'] : '-',
-                $row['submitted_at'] !== null ? date('d M Y H:i', strtotime((string)$row['submitted_at'])) : '-',
+                DisplayTime::jakarta($row['submitted_at']),
             ];
         }
 
@@ -105,7 +106,7 @@ final class ReportController
                 . '<td>' . htmlspecialchars((string)($row['major_name'] ?? '-'), ENT_QUOTES, 'UTF-8') . '</td>'
                 . '<td>' . htmlspecialchars((string)$row['exam_title'], ENT_QUOTES, 'UTF-8') . '</td>'
                 . '<td style="text-align:right"><strong>' . ($row['score'] !== null ? number_format((float)$row['score'], 1) : '-') . '</strong></td>'
-                . '<td>' . htmlspecialchars((string)($row['submitted_at'] !== null ? date('d M Y H:i', strtotime((string)$row['submitted_at'])) : '-'), ENT_QUOTES, 'UTF-8') . '</td>'
+                . '<td>' . htmlspecialchars(DisplayTime::jakarta($row['submitted_at']), ENT_QUOTES, 'UTF-8') . '</td>'
                 . '</tr>';
         }
         if ($body === '') {

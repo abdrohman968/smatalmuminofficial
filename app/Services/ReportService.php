@@ -7,6 +7,7 @@ namespace App\Services;
 use PDO;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use App\Core\DisplayTime;
 use App\Core\HttpException;
 
 final class ReportService
@@ -92,7 +93,7 @@ final class ReportService
         $schoolName = htmlspecialchars($settings['school_name'] ?? "SMA Terpadu Al-Mu'min", ENT_QUOTES, 'UTF-8');
         $examTitle = htmlspecialchars($exam['title'], ENT_QUOTES, 'UTF-8');
         $subjectName = htmlspecialchars($exam['subject_code'] . ' - ' . $exam['subject_name'], ENT_QUOTES, 'UTF-8');
-        $printDate = date('d F Y, H:i') . ' WIB';
+        $printDate = DisplayTime::nowJakarta() . ' WIB';
 
         $tableRows = '';
         foreach ($students as $idx => $r) {
@@ -251,8 +252,8 @@ final class ReportService
             $correctText = $r['correct_count'] !== null ? (int)$r['correct_count'] : '-';
             $answeredText = $r['answered_count'] !== null ? (int)$r['answered_count'] : '-';
             $finishAt = $r['submitted_at'] !== null
-                ? date('d M Y H:i', strtotime((string)$r['submitted_at']))
-                : ($r['started_at'] !== null ? date('d M Y H:i', strtotime((string)$r['started_at'])) . ' (mulai)' : '-');
+                ? DisplayTime::jakarta((string)$r['submitted_at'])
+                : ($r['started_at'] !== null ? DisplayTime::jakarta((string)$r['started_at']) . ' (mulai)' : '-');
 
             $pages .= "
             <div class='page" . ($idx < count($students) - 1 ? " page-break" : "") . "'>

@@ -104,6 +104,48 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Analisis Butir Soal', $output);
     }
 
+    public function testRecapViewShowsSubmissionTimeInJakarta(): void
+    {
+        $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
+            ->execute(['2026-11-29 00:30:00', $this->sessionId]);
+
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/recap"]);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Kirim 29 Nov 2026 07:30', $output);
+        $this->assertStringNotContainsString('Kirim 29 Nov 2026 00:30', $output);
+    }
+
+    public function testResultsViewShowsSubmissionTimeInJakarta(): void
+    {
+        $studentStmt = $this->db->prepare(
+            'SELECT st.id, st.nisn FROM exam_sessions es JOIN students st ON st.id = es.student_id WHERE es.id = ?'
+        );
+        $studentStmt->execute([$this->sessionId]);
+        $student = $studentStmt->fetch(PDO::FETCH_ASSOC);
+        $studentId = (int)$student['id'];
+        $originalNisn = $student['nisn'];
+        $searchNisn = 'REPORTTZ' . $this->sessionId;
+
+        $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
+            ->execute(['2026-11-28 16:30:00', $this->sessionId]);
+        $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$searchNisn, $studentId]);
+
+        try {
+            ob_start();
+            $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results'], ['search' => $searchNisn]);
+            $this->router->dispatch($request);
+            $output = ob_get_clean();
+        } finally {
+            $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$originalNisn, $studentId]);
+        }
+
+        $this->assertStringContainsString('28 Nov 2026 23:30', $output);
+        $this->assertStringNotContainsString('28 Nov 2026 16:30', $output);
+    }
+
     public function testRendersItemAnalysisView(): void
     {
         ob_start();
