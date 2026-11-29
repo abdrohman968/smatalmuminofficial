@@ -473,6 +473,9 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('Ringkasan Kelas', $html);
         $this->assertStringContainsString($studentName, $html);
         $this->assertStringContainsString('75,5', $html); // format desimal Indonesia
+        $this->assertStringContainsString('leger-class-tabs', $html);
+        $this->assertStringNotContainsString('<select name="class_id"', $html);
+        $this->assertStringNotContainsString('Pilih Kelas', $html);
 
         $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $f['class_id']]);
         $this->assertSame('PK', substr($excel, 0, 2)); // signature file XLSX (zip)

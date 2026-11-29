@@ -29,6 +29,12 @@ $tabHref = static function (string $target) use ($classId, $studentId): string {
     }
     return '/admin/reports/leger?' . http_build_query($query);
 };
+$classHref = static function (int $targetClassId) use ($mode): string {
+    return '/admin/reports/leger?' . http_build_query([
+        'mode' => $mode,
+        'class_id' => $targetClassId,
+    ]);
+};
 $excelQuery = ['mode' => $mode, 'class_id' => $classId];
 if ($studentId > 0 && $mode !== 'class') {
     $excelQuery['student_id'] = $studentId;
@@ -55,32 +61,34 @@ $canExport = $matrix !== null && $matrix['exams'] !== [] && ($mode === 'class' |
     </div>
 </div>
 
-<div class="leger-tabs" role="tablist" aria-label="Jenis Leger Nilai">
+<nav class="leger-tabs" role="tablist" aria-label="Jenis Leger Nilai">
     <a class="leger-tab <?= $mode === 'class' ? 'active' : '' ?>" role="tab" aria-selected="<?= $mode === 'class' ? 'true' : 'false' ?>" href="<?= $esc($tabHref('class')) ?>">Per Kelas</a>
     <a class="leger-tab <?= $mode === 'student' ? 'active' : '' ?>" role="tab" aria-selected="<?= $mode === 'student' ? 'true' : 'false' ?>" href="<?= $esc($tabHref('student')) ?>">Per Siswa</a>
     <a class="leger-tab <?= $mode === 'subjects' ? 'active' : '' ?>" role="tab" aria-selected="<?= $mode === 'subjects' ? 'true' : 'false' ?>" href="<?= $esc($tabHref('subjects')) ?>">Semua Mapel</a>
-</div>
+</nav>
 
-<form method="get" action="/admin/reports/leger" class="filter-card" data-auto-filter>
-    <input type="hidden" name="mode" value="<?= $esc($mode) ?>">
-    <div class="filter-grid" style="grid-template-columns:repeat(2,minmax(220px,1fr));">
-        <select name="class_id" class="filter-select" aria-label="Pilih kelas">
-            <option value="">Pilih Kelas</option>
-            <?php foreach ($classes as $c): ?>
-                <option value="<?= (int)$c['id'] ?>" <?= $classId === (int)$c['id'] ? 'selected' : '' ?>><?= $esc($c['name']) ?></option>
+<?php if ($classes !== []): ?>
+    <nav class="leger-class-tabs" aria-label="Pilih kelas">
+        <?php foreach ($classes as $c): ?>
+            <a class="leger-class-tab <?= $classId === (int)$c['id'] ? 'active' : '' ?>" href="<?= $esc($classHref((int)$c['id'])) ?>"><?= $esc($c['name']) ?></a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
+
+<?php if ($mode !== 'class'): ?>
+    <form method="get" action="/admin/reports/leger" class="leger-filter" data-auto-filter>
+        <input type="hidden" name="mode" value="<?= $esc($mode) ?>">
+        <input type="hidden" name="class_id" value="<?= $classId ?>">
+        <label for="leger_student_id">Pilih Siswa</label>
+        <select id="leger_student_id" name="student_id" class="filter-select" aria-label="Pilih siswa" <?= $classId <= 0 ? 'disabled' : '' ?>>
+            <option value="">Pilih Siswa</option>
+            <?php foreach ($students as $s): ?>
+                <option value="<?= (int)$s['id'] ?>" <?= $studentId === (int)$s['id'] ? 'selected' : '' ?>><?= $esc($s['student_number'] . ' - ' . $s['full_name']) ?></option>
             <?php endforeach; ?>
         </select>
-        <?php if ($mode !== 'class'): ?>
-            <select name="student_id" class="filter-select" aria-label="Pilih siswa" <?= $classId <= 0 ? 'disabled' : '' ?>>
-                <option value="">Pilih Siswa</option>
-                <?php foreach ($students as $s): ?>
-                    <option value="<?= (int)$s['id'] ?>" <?= $studentId === (int)$s['id'] ? 'selected' : '' ?>><?= $esc($s['student_number'] . ' - ' . $s['full_name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        <?php endif; ?>
-    </div>
-    <button type="submit" class="sr-only">Terapkan filter</button>
-</form>
+        <button type="submit" class="sr-only">Terapkan filter</button>
+    </form>
+<?php endif; ?>
 
 <?php if ($classId <= 0 || $matrix === null): ?>
     <div class="card" style="padding:0;">
@@ -89,7 +97,7 @@ $canExport = $matrix !== null && $matrix['exams'] !== [] && ($mode === 'class' |
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
             </span>
             <h3>Pilih Kelas</h3>
-            <p>Pilih kelas untuk menampilkan leger nilainya.</p>
+            <p>Pilih kelas pada daftar kelas di atas untuk menampilkan leger nilainya.</p>
         </div>
     </div>
 <?php elseif ($mode !== 'class' && $studentId <= 0): ?>
