@@ -102,7 +102,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `2026_11_29_000072_store_local_timezone.php`, dan
   `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (276 tests, 1493 assertions)`);
+- `php vendor/bin/phpunit` lulus (`OK (276 tests, 1494 assertions)`);
 - cache-buster aset `app.css?v=20261127q` dan
   `app.js?v=20261127q` sudah terpasang di layout admin dan siswa mengikuti
   perubahan pada catatan `29`-`35`, `37`, `38`, `40`, dan `41`; catatan `36` dan

@@ -70,7 +70,7 @@ final class ReportController
 
         $rows = $this->resultRows($request);
 
-        $data = [['No', 'NIS', 'Nama Siswa', 'Kelas', 'Jurusan', 'Ujian', 'Mata Pelajaran', 'Nilai', 'Maks', 'Waktu Selesai (Asia/Jakarta)']];
+        $data = [['No', 'NIS', 'Nama Siswa', 'Kelas', 'Jurusan', 'Ujian', 'Mata Pelajaran', 'Nilai', 'Maks', 'Waktu Selesai']];
         foreach ($rows as $i => $row) {
             $data[] = [
                 $i + 1,
@@ -125,7 +125,7 @@ final class ReportController
             th{background:#2D5C44;color:#fff;text-align:left}
         </style></head><body>
         <div class="kop"><h2>' . $school . '</h2><p>Laporan Hasil Ujian' . ($searchName !== '' ? ' - Pencarian: ' . $searchName : '') . '</p></div>
-        <table><thead><tr><th>No</th><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>Jurusan</th><th>Ujian</th><th>Nilai</th><th>Waktu Selesai (Asia/Jakarta)</th></tr></thead>
+        <table><thead><tr><th>No</th><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>Jurusan</th><th>Ujian</th><th>Nilai</th><th>Waktu Selesai</th></tr></thead>
         <tbody>' . $body . '</tbody></table></body></html>';
 
         $options = new \Dompdf\Options();

@@ -63,7 +63,7 @@ ob_start();
                     <th>KELAS / JURUSAN</th>
                     <th>UJIAN</th>
                     <th style="width: 110px;">NILAI</th>
-                    <th style="width: 190px;">WAKTU SELESAI (ASIA/JAKARTA)</th>
+                    <th style="width: 190px;">WAKTU SELESAI</th>
                     <th style="width:68px; text-align: right;">AKSI</th>
                 </tr>
             </thead>

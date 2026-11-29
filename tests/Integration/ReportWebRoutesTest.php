@@ -176,7 +176,8 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('Semua Jurusan', $output);
         $this->assertStringContainsString('aria-label="Filter mapel"', $output);
         $this->assertStringContainsString('>NO</th>', $output);
-        $this->assertStringContainsString('WAKTU SELESAI (ASIA/JAKARTA)', $output);
+        $this->assertStringContainsString('WAKTU SELESAI', $output);
+        $this->assertStringNotContainsString('(ASIA/JAKARTA)', $output);
 
         ob_start();
         $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results'], ['subject_id' => 99999999]);
