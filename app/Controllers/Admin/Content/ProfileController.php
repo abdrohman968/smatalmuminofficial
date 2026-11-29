@@ -110,7 +110,7 @@ final class ProfileController extends ContentAdminController
                 if ($principalPhoto !== '') {
                     $this->deleteStoredImage('avatars', $principalPhoto);
                 }
-                $principalPhoto = $stored;
+                $principalPhoto = '/media/avatar/' . $stored;
             } catch (HttpException $e) {
                 $errors[] = 'Foto kepala sekolah: ' . $e->getMessage();
             }

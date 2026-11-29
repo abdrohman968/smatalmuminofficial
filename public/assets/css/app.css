@@ -582,18 +582,16 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     max-width: 1560px;
     padding: 22px 26px 42px;
     margin: 0 auto;
-    animation: smoothContentFade 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: smoothContentFade 0.12s ease-out;
 }
 
 @keyframes smoothContentFade {
-    from {
-        opacity: 0.85;
-        transform: translateY(2px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0.96; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .content { animation: none; }
 }
 
 .date-chip {
@@ -2189,6 +2187,31 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-name { font-size: 13px; color: var(--ink-500); }
+
+/* Pratinjau berkas: tampil di samping kontrol, tidak terpotong oleh .file-btn. */
+.input-inline-thumb {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 5px 9px;
+    background: #f1f8f4;
+    border: 1px solid #c7e6d4;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #254b38;
+}
+.input-inline-thumb:not([hidden]) { display: inline-flex; }
+.input-inline-thumb img {
+    width: 38px;
+    height: 38px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #10b981;
+    flex-shrink: 0;
+}
+.input-inline-thumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.input-inline-thumb button { margin-left: auto; background: none; border: 0; color: #dc2626; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; }
 
 /* ==========================================================================
    Utility

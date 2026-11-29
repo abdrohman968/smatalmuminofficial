@@ -202,9 +202,13 @@ final class SettingsController
         $file = $request->file('photo');
         $newPhoto = null;
         if ($file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $currentStmt = $this->db->prepare('SELECT photo_path FROM users WHERE id = ?');
+            $currentStmt->execute([(int)$user['id']]);
+            $oldPhoto = (string)$currentStmt->fetchColumn();
+
             $name = $this->storeImage($file, 'avatars');
             $newPhoto = '/media/avatar/' . $name;
-            $this->deleteStoredImage('avatars', (string)($profile['photo_path'] ?? ''), $name);
+            $this->deleteStoredImage('avatars', $oldPhoto, $name);
             $fields[] = 'photo_path = ?';
             $params[] = $newPhoto;
         }

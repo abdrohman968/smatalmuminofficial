@@ -11,6 +11,8 @@
  * @var bool $ai_enabled
  */
 
+use App\Core\SchoolProfile;
+
 $isEdit = ($mode ?? 'create') === 'edit';
 $question = $question ?? [];
 $formError = trim((string)($form_error ?? ''));
@@ -178,7 +180,7 @@ if ((int)($question['subject_id'] ?? 0) > 0) {
                 </label>
                 <span class="file-name" id="imageName"><?= !empty($question['image_path']) ? $e($question['image_path']) : 'Belum ada file dipilih' ?></span>
                 <?php if ($isEdit && !empty($question['image_path'])): ?>
-                    <img src="/media/question/<?= $e((string)$question['image_path']) ?>" alt="Gambar soal" class="media-thumb" style="max-height:54px;">
+                    <img src="<?= $e(SchoolProfile::versionedMediaUrl('/media/question/' . (string)$question['image_path'])) ?>" alt="Gambar soal" class="media-thumb" style="max-height:54px;">
                     <label class="option-correct" style="color:var(--danger);margin-left:auto;">
                         <input type="checkbox" name="remove_image" value="1"> Hapus gambar
                     </label>

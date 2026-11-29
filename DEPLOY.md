@@ -103,7 +103,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
 - `php vendor/bin/phpunit` lulus (`OK (277 tests, 1507 assertions)`);
-- cache-buster aset `app.css?v=20261129h` dan `app.js?v=20261127p` sudah
+- cache-buster aset `app.css?v=20261129j` dan `app.js?v=20261129a` sudah
   terpasang di layout admin dan siswa mengikuti perubahan pada catatan
   `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`; catatan `36` dan `39` tidak
   mengubah aset;
@@ -145,7 +145,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Bank Soal: tambah soal dengan topik & pembahasan, buka Pratinjau dan Edit Soal, lalu pastikan rumus, pembahasan, mapel, dan kelas terbaca; duplikat soal, ekspor lalu impor ulang
 - [ ] Bank Soal: folder `Umum (Tanpa Kelas)` kosong tidak tampil, dan bila ada soal tanpa kelas folder itu masih bisa dibuka
 - [ ] Semua menu: header tabel terbaca 12 px dan isi tabel 13,5 px, termasuk pada layar ponsel
-- [ ] Aset memakai `app.css?v=20261129h` dan `app.js?v=20261127p` di layout admin dan siswa
+- [ ] Aset memakai `app.css?v=20261129j` dan `app.js?v=20261129a` di layout admin dan siswa
 - [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
 - [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
 - [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai

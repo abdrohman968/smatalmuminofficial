@@ -66,7 +66,7 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261129h">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261129j">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -319,7 +319,7 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <script>window.__toasts = <?= json_encode($toasts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <?php endif; ?>
 
-<script src="/assets/js/app.js?v=20261127p"></script>
+<script src="/assets/js/app.js?v=20261129a"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

@@ -124,11 +124,15 @@ final class MediaController extends ContentAdminController
             }
         }
 
-        if ($saved > 0) {
+        if ($saved > 0 && $errors === []) {
             $this->success($saved . ' gambar berhasil diunggah.');
         }
         if ($errors !== []) {
-            $this->error(implode(' ', array_unique($errors)));
+            $failed = count($errors);
+            $prefix = $saved > 0
+                ? $saved . ' gambar tersimpan, ' . $failed . ' gagal. '
+                : '';
+            $this->error($prefix . implode(' ', array_unique($errors)));
         }
 
         Response::redirect('/admin/konten/media');

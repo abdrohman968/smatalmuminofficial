@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (281 tests, 1532 assertions).
+Status: Selesai, seluruh suite pengujian lulus (289 tests, 1563 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -71,6 +71,8 @@ memiliki satu file catatan tersendiri di folder ini.
 | 58 | [58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md](58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md) | Label `(ASIA/JAKARTA)` dihapus dari kolom waktu selesai Hasil Ujian (tabel, Excel, PDF); tombol unduh Leger selalu tampil dan aktif di kanan, sejajar baris judul pada baris yang sama seperti Hasil Ujian (`flex-wrap: nowrap`), sub teks dua baris, ekspor tanpa kelas redirect dengan pesan; cache-buster `20261129h` | `results.php`, `ReportController.php`, `leger.php`, `app.css`, layout, `ReportWebRoutesTest.php`, `CbtFeaturesWebRoutesTest.php` |
 | 59 | [59-fix-tombol-simpan-pengaturan.md](59-fix-tombol-simpan-pengaturan.md) | Tombol `Simpan Perubahan` tidak merespons karena form cadangan bersarang di form pengaturan; tombol cadangan dipindah ke form eksternal lewat atribut `form`, unggah logo dan favicon kembali tersimpan | `settings.php`, `SettingsWebRoutesTest.php`, `00-INDEX.md` |
 | 60 | [60-jurusan-default-umum.md](60-jurusan-default-umum.md) | Data jurusan bawaan diganti dari MIPA menjadi Umum. Migrasi `000074` mengganti kode lama atau menggabungkan referensi bila kedua kode ada, seeder dan template impor mengikuti `UMUM` | `DatabaseSeeder.php`, migrasi `000074`, `MasterDataImportService.php`, `StudentImportService.php`, `MajorRepositoryTest.php` |
+| 61 | [61-perpindahan-menu-admin-halus.md](61-perpindahan-menu-admin-halus.md) | Hentakan saat pindah menu panel admin dikurangi: fade konten 0,12 detik tanpa pergeseran, dukungan `prefers-reduced-motion`, cache-buster aset diperbarui | `app.css`, layout admin/siswa, `AdminTransitionAnimationTest.php` |
+| 62 | [62-unggah-gambar-langsung-tampil.md](62-unggah-gambar-langsung-tampil.md) | Pratinjau gambar tampil otomatis di luar tombol berkas, URL gambar memakai penanda waktu agar tidak tersimpan di cache, notifikasi sukses hanya bila seluruh berkas tersimpan, dan path foto konsisten | `app.js`, `app.css`, `SchoolProfile.php`, controller unggah, view terkait, `UploadVisibilityTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -182,10 +184,15 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/MajorRepositoryTest.php`: migrasi `000074` mengganti MIPA menjadi
   UMUM secara idempoten dan memindahkan referensi kelas, mapel, serta pendaftar
   PPDB bila kedua kode sempat ada bersamaan.
+- `tests/Unit/AdminTransitionAnimationTest.php`: fade konten singkat tanpa
+  `translateY`, aturan `prefers-reduced-motion`, dan cache-buster aset terbaru.
+- `tests/Integration/UploadVisibilityTest.php`: foto profil, logo, dan media
+  muncul pada halaman setelah redirect dengan penanda waktu berkas, galeri tidak
+  memakai `loading="lazy"`, serta pratinjau diletakkan di luar `.file-btn`.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (281 tests, 1532 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (289 tests, 1563 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

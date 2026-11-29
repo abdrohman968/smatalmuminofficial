@@ -6,9 +6,11 @@ ob_start();
  */
 
 use App\Core\Auth;
+use App\Core\SchoolProfile;
 
 $initial = strtoupper(mb_substr(trim((string)($profile['full_name'] ?? 'U')), 0, 1));
 $photo = trim((string)($profile['photo_path'] ?? ''));
+$photoUrl = SchoolProfile::avatarUrl($photo);
 $role = (string)($profile['role'] ?? 'student');
 $roleLabel = match ($role) {
     'admin' => 'Administrator',
@@ -30,8 +32,8 @@ $isStudent = $role === 'student';
     <div class="split-2 split-even">
         <section class="profile-card">
             <span class="avatar avatar-lg" style="display:grid;place-items:center;background:var(--brand-100);color:var(--brand-900);font-weight:800;font-size:34px;overflow:hidden;">
-                <?php if ($photo !== ''): ?>
-                    <img src="<?= htmlspecialchars($photo, ENT_QUOTES, 'UTF-8') ?>" alt="Foto profil" style="width:100%;height:100%;object-fit:cover;">
+                <?php if ($photoUrl !== ''): ?>
+                    <img src="<?= htmlspecialchars($photoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Foto profil" style="width:100%;height:100%;object-fit:cover;">
                 <?php else: ?>
                     <?= htmlspecialchars($initial, ENT_QUOTES, 'UTF-8') ?>
                 <?php endif; ?>

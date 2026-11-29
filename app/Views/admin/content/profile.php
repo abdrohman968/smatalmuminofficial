@@ -184,9 +184,9 @@ foreach (MenuHero::MENUS as $key => $label) {
                     <div class="field span-2">
                         <label class="field-label" for="principal_photo">Foto kepala sekolah</label>
                         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--surface-sunken,#f8fafc);padding:10px 14px;border-radius:var(--radius-md);border:1px solid var(--border);">
-                            <?php $principalPhoto = trim((string)($profile['principal_photo_path'] ?? '')); ?>
+                            <?php $principalPhoto = SchoolProfile::avatarUrl((string)($profile['principal_photo_path'] ?? '')); ?>
                             <?php if ($principalPhoto !== ''): ?>
-                                <img src="/media/avatar/<?= $e($principalPhoto) ?>" alt="Foto kepala sekolah" style="height:54px;width:54px;object-fit:cover;border-radius:50%;border:2px solid var(--brand-500);flex-shrink:0;">
+                                <img src="<?= $e($principalPhoto) ?>" alt="Foto kepala sekolah" style="height:54px;width:54px;object-fit:cover;border-radius:50%;border:2px solid var(--brand-500);flex-shrink:0;">
                                 <label class="check-inline" style="color:var(--danger);margin-right:12px;">
                                     <input type="checkbox" name="remove_principal_photo" value="1"> Hapus foto
                                 </label>

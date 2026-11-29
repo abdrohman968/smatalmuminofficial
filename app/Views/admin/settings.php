@@ -4,8 +4,11 @@ ob_start();
  * @var array $settings
  * @var string $csrf
  */
-$logo = trim((string)($settings['logo_path'] ?? ''));
-$favicon = trim((string)($settings['favicon_path'] ?? ''));
+
+use App\Core\SchoolProfile;
+
+$logo = SchoolProfile::versionedMediaUrl((string)($settings['logo_path'] ?? ''));
+$favicon = SchoolProfile::versionedMediaUrl((string)($settings['favicon_path'] ?? ''));
 $theme = (string)($settings['theme_color'] ?? '#2D5C44');
 $maintenance = (string)($settings['maintenance_mode'] ?? '0') === '1';
 ?>

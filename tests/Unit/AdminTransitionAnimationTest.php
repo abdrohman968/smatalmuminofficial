@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+final class AdminTransitionAnimationTest extends TestCase
+{
+    private function css(): string
+    {
+        return (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/css/app.css');
+    }
+
+    public function testContentFadeIsShortAndDoesNotMoveLayout(): void
+    {
+        $css = $this->css();
+
+        $this->assertMatchesRegularExpression(
+            '/\.content\s*\{[^}]*animation:\s*smoothContentFade\s+0\.12s\s+ease-out/s',
+            $css
+        );
+        $this->assertMatchesRegularExpression(
+            '/@keyframes\s+smoothContentFade\s*\{\s*from\s*\{\s*opacity:\s*0\.96;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/s',
+            $css
+        );
+        $this->assertStringNotContainsString('translateY(2px)', $css);
+    }
+
+    public function testReducedMotionDisablesContentFade(): void
+    {
+        $css = $this->css();
+
+        $this->assertMatchesRegularExpression(
+            '/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.content\s*\{\s*animation:\s*none;\s*\}\s*\}/s',
+            $css
+        );
+    }
+
+    public function testLayoutsUseCurrentCssCacheBuster(): void
+    {
+        $base = dirname(__DIR__, 2);
+        foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
+            $source = (string)file_get_contents($base . '/' . $file);
+            $this->assertStringContainsString('app.css?v=20261129j', $source, $file);
+            $this->assertStringContainsString('app.js?v=20261129a', $source, $file);
+            $this->assertStringNotContainsString('app.css?v=20261129i', $source, $file);
+        }
+    }
+}

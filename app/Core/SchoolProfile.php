@@ -182,6 +182,56 @@ final class SchoolProfile
     }
 
     /**
+     * URL gambar dengan penanda waktu berkas.
+     *
+     * Browser dan CDN boleh menyimpan /media/... sampai satu jam. Bila foto
+     * diganti memakai nama berkas yang sama, penanda ini memaksa permintaan
+     * baru sehingga gambar langsung tampil setelah penyimpanan.
+     */
+    public static function versionedMediaUrl(?string $path): string
+    {
+        $url = self::mediaUrl($path);
+        if ($url === '' || preg_match('#^(https?:)?//#i', $url)) {
+            return $url;
+        }
+
+        $local = self::localMediaFile($url);
+        if ($local === null || !is_file($local)) {
+            return $url;
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . (int)filemtime($local);
+    }
+
+    /** Foto profil/kepala sekolah, baik disimpan sebagai path maupun nama berkas. */
+    public static function avatarUrl(?string $path): string
+    {
+        $path = trim((string)$path);
+        if ($path === '') {
+            return '';
+        }
+        if (preg_match('#^(https?:)?//#i', $path) || str_starts_with($path, '/')) {
+            return self::versionedMediaUrl($path);
+        }
+
+        return self::versionedMediaUrl('/media/avatar/' . $path);
+    }
+
+    private static function localMediaFile(string $url): ?string
+    {
+        $path = (string)(parse_url($url, PHP_URL_PATH) ?: '');
+        $base = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+
+        return match (true) {
+            str_starts_with($path, '/media/avatar/') => $base . '/storage/uploads/avatars/' . basename($path),
+            str_starts_with($path, '/media/branding/') => $base . '/storage/uploads/branding/' . basename($path),
+            str_starts_with($path, '/media/question/') => $base . '/storage/uploads/questions/' . basename($path),
+            str_starts_with($path, '/uploads/media/') => $base . '/public' . $path,
+            default => null,
+        };
+    }
+
+    /**
      * Status SPMB ringkas untuk utility bar, hero, dan banner.
      *
      * @return array<string, mixed>

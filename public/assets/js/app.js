@@ -166,17 +166,46 @@
     });
 
     /* -------------------------- File inputs & In-Box Previews ----------------------------- */
+    var previewUrls = new WeakMap();
+
+    function releasePreview(input) {
+        var previous = previewUrls.get(input);
+        if (previous) {
+            URL.revokeObjectURL(previous);
+            previewUrls.delete(input);
+        }
+    }
+
+    function previewHost(input) {
+        var host = input.closest('.upload-row') || input.closest('.field') || input.closest('.form-group') || input.parentNode;
+        // .file-btn memotong isinya (overflow:hidden), jadi pratinjau tidak boleh
+        // diletakkan di dalam label tombol pilih berkas.
+        if (host && host.closest && host.closest('.file-btn')) {
+            host = host.parentElement || host;
+        }
+        var box = host && host.querySelector ? host.querySelector('.input-inline-thumb') : null;
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'input-inline-thumb';
+            box.hidden = true;
+            host.appendChild(box);
+        }
+        return box;
+    }
+
     document.querySelectorAll('input[type="file"]').forEach(function (input) {
         var targetId = input.getAttribute('data-file-name');
         if (targetId) {
             input.addEventListener('change', function () {
                 var label = document.getElementById(targetId);
                 if (!label) return;
-                label.textContent = input.files && input.files.length ? input.files[0].name : 'Tidak ada file yang dipilih';
+                var files = input.files || [];
+                label.textContent = files.length > 1
+                    ? files.length + ' gambar dipilih'
+                    : (files.length ? files[0].name : 'Tidak ada file yang dipilih');
             });
         }
 
-        // Live preview & auto-compression for image uploads
         var accept = (input.getAttribute('accept') || '').toLowerCase();
         var isImage = accept.indexOf('image') !== -1 || /\.(jpe?g|png|webp|gif)$/i.test(input.name || '');
         if (isImage) {
@@ -185,98 +214,93 @@
     });
 
     function setupInBoxImagePreview(input) {
-        // Cek apakah input berada di dalam .hero-menu-card (Foto Hero Menu di Profil Sekolah)
         var heroCard = input.closest('.hero-menu-card');
         var heroPreview = heroCard ? heroCard.querySelector('.hero-menu-preview') : null;
-
-        // Cek apakah input berada di dalam .upload-row (Pengaturan Logo / Favicon)
         var uploadRow = input.closest('.upload-row');
-
-        // Cek apakah ada gambar eksisting di dekat input (Posts / Pages / Soal)
+        var box = heroPreview ? null : previewHost(input);
         var parentField = input.closest('.field') || input.closest('.form-group');
 
-        // Jika input standar, buat inline thumbnail preview tepat di dalam / samping kontrol input (bukan baris baru besar)
-        var inlineThumb = null;
-        if (!heroPreview) {
-            inlineThumb = document.createElement('div');
-            inlineThumb.className = 'input-inline-thumb';
-            inlineThumb.style.display = 'none';
-            inlineThumb.style.alignItems = 'center';
-            inlineThumb.style.gap = '8px';
-            inlineThumb.style.marginTop = '6px';
-            inlineThumb.style.padding = '4px 8px';
-            inlineThumb.style.background = '#f1f8f4';
-            inlineThumb.style.border = '1px solid #c7e6d4';
-            inlineThumb.style.borderRadius = '8px';
-            inlineThumb.style.fontSize = '12px';
-            inlineThumb.style.color = '#254b38';
-
-            input.parentNode.insertBefore(inlineThumb, input.nextSibling);
-        }
-
         input.addEventListener('change', function () {
-            if (!input.files || input.files.length === 0) {
-                if (inlineThumb) inlineThumb.style.display = 'none';
+            releasePreview(input);
+
+            var files = Array.prototype.slice.call(input.files || []);
+            var images = files.filter(function (file) {
+                return /^image\//i.test(file.type || '');
+            });
+
+            if (!images.length) {
+                if (box) {
+                    box.hidden = true;
+                    box.innerHTML = '';
+                }
                 return;
             }
 
-            var file = input.files[0];
-            if (!file || !file.type.match(/^image\//i)) return;
-
+            var file = images[0];
             var objectUrl = URL.createObjectURL(file);
+            previewUrls.set(input, objectUrl);
 
-            // 1. Kasus Hero Menu Card: langsung update background kotak preview di atasnya
+            // Hero menu: perbarui latar kotak pratinjau di atas kartu.
             if (heroPreview) {
                 heroPreview.style.backgroundImage = 'url("' + objectUrl + '")';
                 heroPreview.style.filter = 'brightness(0.95)';
                 var tag = heroPreview.querySelector('.hero-menu-tag');
-                if (tag) {
-                    tag.innerHTML = '<span style="color:#10b981;">&#10003;</span> Siap Disimpan';
-                }
+                if (tag) tag.textContent = '✓ Siap Disimpan';
             }
 
-            // 2. Kasus Upload Logo / Favicon di .upload-row
+            // Logo, favicon, dan foto profil: ganti gambar yang sudah tampil.
             if (uploadRow) {
                 var existingImg = uploadRow.querySelector('img');
-                var emptyNotice = uploadRow.querySelector('.file-name');
                 if (existingImg) {
                     existingImg.src = objectUrl;
                     existingImg.style.borderColor = 'var(--brand-500, #10b981)';
-                } else if (emptyNotice) {
-                    var newImg = document.createElement('img');
-                    newImg.src = objectUrl;
-                    newImg.style.height = input.id === 'favicon' ? '28px' : '42px';
-                    newImg.style.width = input.id === 'favicon' ? '28px' : '42px';
-                    newImg.style.objectFit = 'contain';
-                    newImg.style.border = '2px solid var(--brand-500, #10b981)';
-                    newImg.style.borderRadius = '8px';
-                    newImg.style.padding = '2px';
-                    newImg.style.background = '#fff';
-                    emptyNotice.parentNode.replaceChild(newImg, emptyNotice);
+                } else {
+                    var notice = uploadRow.querySelector('.file-name');
+                    if (notice) {
+                        var img = document.createElement('img');
+                        img.src = objectUrl;
+                        img.alt = 'Pratinjau gambar';
+                        img.style.height = input.id === 'favicon' ? '28px' : '42px';
+                        img.style.width = input.id === 'favicon' ? '28px' : '42px';
+                        img.style.objectFit = 'contain';
+                        img.style.border = '2px solid var(--brand-500, #10b981)';
+                        img.style.borderRadius = '8px';
+                        img.style.padding = '2px';
+                        img.style.background = '#fff';
+                        notice.parentNode.replaceChild(img, notice);
+                    }
                 }
             }
 
-            // 3. Kasus Form Posts / Pages / Soal / Form Umum
-            if (inlineThumb) {
-                var sizeKB = (file.size / 1024).toFixed(0);
-                inlineThumb.style.display = 'inline-flex';
-                inlineThumb.innerHTML = '<img src="' + objectUrl + '" style="height:36px;width:36px;object-fit:cover;border-radius:6px;border:1px solid #10b981;flex-shrink:0;">' +
-                    '<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">' +
-                    '<strong>' + file.name + '</strong> <span style="color:#6b7280;font-size:11px;">(' + sizeKB + ' KB)</span>' +
-                    '</div>' +
-                    '<button type="button" style="background:none;border:none;color:#dc2626;cursor:pointer;font-size:14px;padding:0 4px;margin-left:auto;" title="Batal">&#10005;</button>';
+            if (box) {
+                box.hidden = false;
+                box.innerHTML = '';
 
-                var cancelBtn = inlineThumb.querySelector('button');
-                if (cancelBtn) {
-                    cancelBtn.onclick = function () {
-                        input.value = '';
-                        inlineThumb.style.display = 'none';
-                        inlineThumb.innerHTML = '';
-                    };
-                }
+                var thumb = document.createElement('img');
+                thumb.src = objectUrl;
+                thumb.alt = 'Pratinjau gambar';
+                box.appendChild(thumb);
+
+                var info = document.createElement('span');
+                info.textContent = images.length > 1
+                    ? file.name + ' (+' + (images.length - 1) + ')'
+                    : file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
+                box.appendChild(info);
+
+                var cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.title = 'Batal';
+                cancel.textContent = '×';
+                cancel.addEventListener('click', function () {
+                    input.value = '';
+                    releasePreview(input);
+                    box.hidden = true;
+                    box.innerHTML = '';
+                });
+                box.appendChild(cancel);
             }
 
-            // Update gambar eksisting di atasnya jika ada (mis. form sampul postingan)
+            // Sampul halaman/berita dan gambar soal memakai <img> sebelum field.
             if (parentField && parentField.previousElementSibling) {
                 var prevImg = parentField.previousElementSibling.querySelector('img');
                 if (prevImg) {

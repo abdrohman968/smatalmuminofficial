@@ -65,7 +65,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
         <?php foreach ($rows as $item): ?>
             <?php
             $path = (string)$item['path'];
-            $url = SchoolProfile::mediaUrl($path);
+            $url = SchoolProfile::versionedMediaUrl($path);
             $used = (int)($usage[$path] ?? 0);
             $meta = [
                 'id' => (int)$item['id'],
@@ -78,7 +78,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
             ?>
             <div class="table-card" style="margin:0;overflow:hidden;">
                 <div style="aspect-ratio:4/3;background:#f1f4f5;display:grid;place-items:center;overflow:hidden;">
-                    <img src="<?= $e($url) ?>" alt="<?= $e((string)($item['alt'] ?? '')) ?>" loading="lazy" style="width:100%;height:100%;object-fit:cover;">
+                    <img src="<?= $e($url) ?>" alt="<?= $e((string)($item['alt'] ?? '')) ?>" style="width:100%;height:100%;object-fit:cover;">
                 </div>
                 <div style="padding:12px 14px;">
                     <div style="font-size:12px;font-weight:600;color:var(--ink-800);word-break:break-all;"><?= $e((string)$item['filename']) ?></div>
