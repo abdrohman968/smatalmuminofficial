@@ -168,7 +168,7 @@ final class WordQuestionImportServiceTest extends TestCase
             ]);
 
             $this->assertSame('word', $preview['source']);
-            $this->assertSame(4, $preview['valid_count']);
+            $this->assertSame(7, $preview['valid_count']);
             $this->assertSame(0, $preview['invalid_count']);
             $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
             $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
@@ -181,6 +181,14 @@ final class WordQuestionImportServiceTest extends TestCase
             $this->assertSame('true_false', $preview['valid_rows'][3]['question_type']);
             $this->assertSame('BENAR', $preview['valid_rows'][3]['correct_answer']);
             $this->assertSame('', $preview['valid_rows'][3]['explanation']);
+            $this->assertSame('multiple_choice', $preview['valid_rows'][4]['question_type']);
+            $this->assertSame('A, C', $preview['valid_rows'][4]['correct_answer']);
+            $this->assertSame('short_answer', $preview['valid_rows'][5]['question_type']);
+            $this->assertSame('Kelvin', $preview['valid_rows'][5]['correct_answer']);
+            $this->assertSame('matching', $preview['valid_rows'][6]['question_type']);
+            $this->assertSame('2 pasangan', $preview['valid_rows'][6]['correct_answer']);
+            $this->assertStringNotContainsString('[Esai]', (string)$preview['valid_rows'][1]['question_text']);
+            $this->assertStringNotContainsString('[PG Kompleks]', (string)$preview['valid_rows'][4]['question_text']);
         } finally {
             @unlink($path);
         }
@@ -231,6 +239,64 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertStringContainsString('Catatan penting untuk diedit manual', (string)$questions[0]['question_text']);
     }
 
+    public function testUnnumberedMarkersAreDetectedAsSixTypes(): void
+    {
+        $path = $this->createParagraphDocx('campur.docx', [
+            'Mata Pelajaran: PAI',
+            '[PG] Ibu kota Indonesia adalah ...',
+            'A. Jakarta',
+            'B. Bandung',
+            'Kunci: A',
+            '[Esai] Jelaskan pentingnya membaca basmalah!',
+            '[Isian Singkat] Unsur penyusun air adalah ...',
+            'Jawaban: H2O',
+            '[Menjodohkan] Pasangkan istilah dengan artinya.',
+            'A. Ibadah = Penyembahan',
+            'B. Zakat = Harta yang wajib dikeluarkan',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'campur.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertFalse($preview['fallback']);
+        $this->assertSame(4, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
+        $this->assertSame('A', $preview['valid_rows'][0]['correct_answer']);
+        $this->assertStringNotContainsString('[PG]', (string)$preview['valid_rows'][0]['question_text']);
+        $this->assertSame('essay', $preview['valid_rows'][1]['question_type']);
+        $this->assertSame('short_answer', $preview['valid_rows'][2]['question_type']);
+        $this->assertSame('matching', $preview['valid_rows'][3]['question_type']);
+        $this->assertSame('2 pasangan', $preview['valid_rows'][3]['correct_answer']);
+    }
+
+    public function testUploadLimitFollowsConfiguredMegabytes(): void
+    {
+        $previous = $_ENV['MAX_UPLOAD_MB'] ?? null;
+        $_ENV['MAX_UPLOAD_MB'] = '1';
+        try {
+            $this->expectException(HttpException::class);
+            $this->expectExceptionMessage('Ukuran file Word maksimal 1 MB');
+
+            $this->service->preview([
+                'name' => 'besar.docx',
+                'tmp_name' => __FILE__,
+                'error' => UPLOAD_ERR_OK,
+                'size' => 2 * 1024 * 1024,
+            ]);
+        } finally {
+            if ($previous === null) {
+                unset($_ENV['MAX_UPLOAD_MB']);
+            } else {
+                $_ENV['MAX_UPLOAD_MB'] = $previous;
+            }
+        }
+    }
+
     public function testPreviewStoredReusesSavedCopy(): void
     {
         $path = $this->createDocx();
@@ -253,6 +319,50 @@ final class WordQuestionImportServiceTest extends TestCase
             'error' => UPLOAD_ERR_INI_SIZE,
             'size' => 0,
         ]);
+    }
+
+    /**
+     * @param array<int, string> $paragraphs
+     */
+    private function createParagraphDocx(string $name, array $paragraphs): string
+    {
+        $path = $this->tempDir . DIRECTORY_SEPARATOR . $name;
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+        );
+
+        $body = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>';
+        foreach ($paragraphs as $paragraph) {
+            $body .= '<w:p><w:r><w:t xml:space="preserve">'
+                . htmlspecialchars($paragraph, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</w:t></w:r></w:p>';
+        }
+        $body .= '</w:body></w:document>';
+        $zip->addFromString('word/document.xml', $body);
+        $zip->close();
+
+        return $path;
     }
 
     private function createRawDocx(): string

@@ -9,6 +9,6 @@ return [
     'url' => rtrim($_ENV['APP_URL'] ?? '', '/'),
     'timezone' => $_ENV['APP_TIMEZONE'] ?? 'Asia/Jakarta',
     'key' => $_ENV['APP_KEY'] ?? '',
-    'max_upload_mb' => (int)($_ENV['MAX_UPLOAD_MB'] ?? 5),
+    'max_upload_mb' => (int)($_ENV['MAX_UPLOAD_MB'] ?? 64),
     'session_lifetime' => (int)($_ENV['SESSION_LIFETIME'] ?? 7200),
 ];

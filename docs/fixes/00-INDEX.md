@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (295 tests, 1594 assertions).
+Status: Selesai, seluruh suite pengujian lulus (298 tests, 1621 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -74,6 +74,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 61 | [61-perpindahan-menu-admin-halus.md](61-perpindahan-menu-admin-halus.md) | Hentakan saat pindah menu panel admin dikurangi: fade konten 0,12 detik tanpa pergeseran, dukungan `prefers-reduced-motion`, cache-buster aset diperbarui | `app.css`, layout admin/siswa, `AdminTransitionAnimationTest.php` |
 | 62 | [62-unggah-gambar-langsung-tampil.md](62-unggah-gambar-langsung-tampil.md) | Pratinjau gambar tampil otomatis di luar tombol berkas, URL gambar memakai penanda waktu agar tidak tersimpan di cache, notifikasi sukses hanya bila seluruh berkas tersimpan, dan path foto konsisten | `app.js`, `app.css`, `SchoolProfile.php`, controller unggah, view terkait, `UploadVisibilityTest.php` |
 | 63 | [63-import-soal-gagal-tetap-di-halaman-import.md](63-import-soal-gagal-tetap-di-halaman-import.md) | Kegagalan import tidak lagi menuju halaman 422: alasan spesifik ditampilkan di halaman import, berkas Word yang masih terbaca disimpan sementara untuk dibaca ulang dengan mapel lain, dan teks tanpa pola nomor diselamatkan sebagai soal esai | `QuestionController.php`, `WordQuestionImportService.php`, `DocxReader.php`, `QuestionImportService.php`, view import, tes import |
+| 64 | [64-batas-upload-dan-deteksi-tipe-soal.md](64-batas-upload-dan-deteksi-tipe-soal.md) | Batas unggah dinaikkan ke 64 MB via `.htaccess`/`user.ini`/`MAX_UPLOAD_MB`; ke-enam tipe soal dikenali otomatis dari penanda `[PG]`, opsi, dan kunci untuk Word maupun Excel, kolom tipe Excel jadi opsional | `UploadLimits.php`, `QuestionTypes.php`, `WordQuestionImportService.php`, `QuestionImportService.php`, `.htaccess`, `user.ini`, view import, tes import |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -195,10 +196,14 @@ memiliki satu file catatan tersendiri di folder ini.
   halaman import dengan alasan spesifik (tanpa halaman 422), berkas Word dapat
   dibaca ulang dengan mapel lain, teks tanpa nomor diselamatkan sebagai esai,
   dan hasil fallback dapat di-commit untuk diedit manual.
+- `tests/Unit/WordQuestionImportServiceTest.php` dan
+  `tests/Unit/QuestionImportServiceTest.php`: batas unggah mengikuti
+  `MAX_UPLOAD_MB`, penanda tipe tanpa nomor dikenali, serta kolom tipe Excel
+  yang kosong ditebak dari penanda/opsi/kunci menjadi enam tipe soal.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (295 tests, 1594 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (298 tests, 1621 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

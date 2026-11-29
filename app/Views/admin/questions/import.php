@@ -103,7 +103,9 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
     <section class="settings-card import-main">
         <h2>Unggah file soal</h2>
         <p class="import-lead">
-            Excel per kolom atau Word bernomor dengan opsi A-H. Kunci jawaban tetap terbaca.
+            Excel per kolom atau Word bernomor/bernanda tipe. Enam jenis soal ditebak otomatis dari
+            penanda, opsi, dan kunci jawaban. Batas berkas
+            <?= htmlspecialchars(\App\Support\UploadLimits::label(), ENT_QUOTES, 'UTF-8') ?>.
         </p>
 
         <form method="post" action="/admin/questions/import/preview" enctype="multipart/form-data" id="questionImportForm">

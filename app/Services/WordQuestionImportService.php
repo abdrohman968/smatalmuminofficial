@@ -6,6 +6,8 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Core\HttpException;
+use App\Support\QuestionTypes;
+use App\Support\UploadLimits;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -21,7 +23,6 @@ use ZipArchive;
  */
 final class WordQuestionImportService
 {
-    private const MAX_FILE_SIZE = 10 * 1024 * 1024;
     private const MAX_QUESTIONS = 300;
     private const TEMP_TTL = 6 * 3600;
 
@@ -286,8 +287,12 @@ final class WordQuestionImportService
         if ($error !== UPLOAD_ERR_OK) {
             throw new HttpException(422, $this->uploadErrorMessage($error));
         }
-        if (($file['size'] ?? 0) > self::MAX_FILE_SIZE) {
-            throw new HttpException(413, 'Ukuran file Word maksimal 10 MB. Bagi naskah menjadi beberapa berkas bila diperlukan.');
+        if (($file['size'] ?? 0) > UploadLimits::maxBytes()) {
+            throw new HttpException(
+                413,
+                'Ukuran file Word maksimal ' . UploadLimits::label()
+                . '. Bagi naskah menjadi beberapa berkas bila diperlukan.'
+            );
         }
         $ext = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
         if ($ext !== 'docx') {
@@ -413,10 +418,9 @@ final class WordQuestionImportService
     }
 
     /**
-     * Baca naskah yang tidak memakai pola penomoran dikenali sebagai butir esai.
-     *
-     * Tujuannya menyelamatkan berkas yang masih bisa dibaca: admin/guru tetap
-     * mendapat pratinjau, lalu isinya dicek dan soal diedit manual.
+     * Selamatkan naskah tanpa pola penomoran. Potongan dibaca memakai aturan
+     * yang sama dengan soal bernomor, sehingga penanda "[PG]", opsi A-H, dan
+     * kunci jawaban tetap dikenali. Bila tidak ada, potongan menjadi esai.
      *
      * @param array<int, array<string, mixed>> $blocks
      * @param array{id:int, code:string, name:string} $subject
@@ -427,8 +431,33 @@ final class WordQuestionImportService
         $keySection = $this->findKeySectionIndex($blocks);
         $rows = [];
         $chunk = [];
-        $images = [];
+        $chunkImages = [];
         $plainLength = 0;
+        $hasAutoType = false;
+
+        $flush = function () use (&$rows, &$chunk, &$chunkImages, &$plainLength, &$hasAutoType, $subject, $tempDir, &$warnings): void {
+            if ($chunk === []) {
+                return;
+            }
+            $first = array_shift($chunk);
+            $inner = (string)($first['inner'] ?? ($first['html'] ?? ''));
+            $question = [
+                'number' => count($rows) + 1,
+                'inner' => $inner,
+                'parts' => $inner !== '' ? [$inner] : [],
+                'items' => $chunk,
+                'images' => $chunkImages,
+                'explicit_type' => $this->detectExplicitType($inner, $chunk),
+            ];
+            $row = $this->buildRow($question, [], $subject, count($rows) + 1, $tempDir);
+            if ($row['question_type'] !== 'essay') {
+                $hasAutoType = true;
+            }
+            $rows[] = $row;
+            $chunk = [];
+            $chunkImages = [];
+            $plainLength = 0;
+        };
 
         foreach ($blocks as $index => $block) {
             if ($keySection !== null && $index >= $keySection) {
@@ -441,64 +470,50 @@ final class WordQuestionImportService
             if ($plain === '' && $html === '' && $blockImages === []) {
                 continue;
             }
+            if ($this->looksLikeMetadata($plain)) {
+                continue;
+            }
 
-            $chunk[] = $html !== '' ? $html : HtmlSanitizer::fromPlainText($plain);
-            $images = array_merge($images, $blockImages);
+            if ($chunk !== [] && QuestionTypes::fromMarker($plain) !== null) {
+                $flush();
+            }
+
+            $chunk[] = $block;
+            $chunkImages = array_merge($chunkImages, $blockImages);
             $plainLength += mb_strlen($plain);
 
             if ($plainLength < 350 && count($chunk) < 4) {
                 continue;
             }
-
-            $rows[] = $this->makeRawRow($chunk, $images, $subject, $tempDir, count($rows) + 1);
-            $chunk = [];
-            $images = [];
-            $plainLength = 0;
+            $flush();
         }
 
-        if ($chunk !== []) {
-            $rows[] = $this->makeRawRow($chunk, $images, $subject, $tempDir, count($rows) + 1);
-        }
+        $flush();
 
         if (count($rows) > self::MAX_QUESTIONS) {
             $warnings[] = 'Hanya ' . self::MAX_QUESTIONS . ' bagian pertama yang dibaca. Bagi naskah bila ingin menyimpan sisanya.';
             $rows = array_slice($rows, 0, self::MAX_QUESTIONS);
         }
         if ($rows !== []) {
-            $warnings[] = 'Pola penomoran soal tidak dikenali. Teks dibaca mentah sebagai soal esai; periksa dan edit manual setelah disimpan.';
+            $detail = $hasAutoType
+                ? 'Sebagian tipe soal dikenali otomatis dari penanda/opsi/kunci; periksa pratinjau.'
+                : 'Teks dibaca mentah sebagai soal esai; periksa dan edit manual setelah disimpan.';
+            $warnings[] = 'Pola penomoran soal tidak dikenali. ' . $detail;
         }
 
         return $rows;
     }
 
-    /**
-     * @param array<int, string> $chunk
-     * @param array<int, string> $images
-     * @param array{id:int, code:string, name:string} $subject
-     * @return array<string, mixed>
-     */
-    private function makeRawRow(array $chunk, array $images, array $subject, string $tempDir, int $sequence): array
+    private function looksLikeMetadata(string $plain): bool
     {
-        $warnings = [];
-        $imageTemp = $this->usableImage($images, $tempDir, $warnings);
-
-        return [
-            'row_index' => $sequence,
-            'question_number' => $sequence,
-            'subject_id' => $subject['id'],
-            'subject_code' => $subject['code'],
-            'subject_name' => $subject['name'],
-            'question_type' => 'essay',
-            'question_text' => HtmlSanitizer::sanitize(implode('<br>', $chunk)),
-            'options' => [],
-            'correct_answer' => '',
-            'explanation' => '',
-            'topic' => null,
-            'image_temp' => $imageTemp,
-            'warnings' => $warnings,
-            'errors' => [],
-            'status' => 'valid',
-        ];
+        $plain = trim($plain);
+        if ($plain === '') {
+            return false;
+        }
+        return (bool)preg_match(
+            '/^(?:template\s+import|mata\s+pelajaran|mapel|kelas|format\s+cepat|contoh\s+di\s+bawah|kunci\s+jawaban)\b/iu',
+            $plain
+        );
     }
 
     /**
@@ -554,17 +569,23 @@ final class WordQuestionImportService
             }
 
             $start = $this->matchQuestionStart($item);
-            if ($start !== null) {
+            $typeStart = $start === null ? $this->matchTypeStart($item) : null;
+            if ($start !== null || $typeStart !== null) {
                 if ($current !== null) {
                     $questions[] = $current;
                 }
+                $match = $start ?? $typeStart;
+                $number = $start !== null
+                    ? (int)$start['number']
+                    : count($questions) + 1;
                 $current = [
-                    'number' => $start['number'],
-                    'inner' => $start['inner'],
-                    'parts' => $start['inner'] !== '' ? [$start['inner']] : [],
+                    'number' => $number,
+                    'inner' => (string)($match['inner'] ?? ''),
+                    'parts' => ($match['inner'] ?? '') !== '' ? [(string)$match['inner']] : [],
                     'items' => [],
                     'images' => (array)($block['images'] ?? []),
                     'rtl' => (bool)($block['rtl'] ?? false),
+                    'explicit_type' => $typeStart['type'] ?? null,
                 ];
                 continue;
             }
@@ -614,27 +635,81 @@ final class WordQuestionImportService
         $plain = (string)$item['plain'];
         $inner = (string)($item['block']['inner'] ?? '');
 
-        if ($label !== '' && preg_match('/^\s*(\d{1,3})\s*[.)]\s*/u', $text, $m)) {
+        if ($label !== '' && preg_match('/^\s*(\d{1,3})\s*[.):-]\s*/u', $text, $m)) {
             return ['number' => (int)$m[1], 'inner' => $inner];
         }
 
-        if (preg_match('/^\s*(\d{1,3})\s*[.)](?!\d)\s*(.+)$/u', $plain, $m)) {
-            if ($this->looksLikeSectionHeading($m[2])) {
+        $patterns = [
+            '/^\s*(\d{1,3})\s*[.):-](?!\d)\s*(.+)$/u',
+            '/^\s*\(\s*(\d{1,3})\s*\)\s*(.+)$/u',
+            '/^\s*(?:soal|nomor|no\.?)\s*(\d{1,3})\s*[:.)-]?\s*(.+)$/iu',
+            '/^\s*soal\s*ke\s*-?\s*(\d{1,3})\s*[:.)-]?\s*(.+)$/iu',
+        ];
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $plain, $m) !== 1) {
+                continue;
+            }
+            $body = trim($m[2]);
+            if ($body === '' || $this->looksLikeSectionHeading($body)) {
                 return null;
             }
-            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($body);
             return [
                 'number' => (int)$m[1],
                 'inner' => $this->stripTextPrefix($inner, $prefixLength),
             ];
         }
 
-        if (preg_match('/^\s*soal\s*(\d{1,3})\s*[:.)]\s*(.+)$/iu', $plain, $m)) {
-            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
-            return [
-                'number' => (int)$m[1],
-                'inner' => $this->stripTextPrefix($inner, $prefixLength),
-            ];
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @return array{type:string, inner:string}|null
+     */
+    private function matchTypeStart(array $item): ?array
+    {
+        $plain = trim((string)$item['plain']);
+        if ($plain === '') {
+            return null;
+        }
+        $type = QuestionTypes::fromMarker($plain);
+        if ($type === null) {
+            return null;
+        }
+
+        $inner = (string)($item['block']['inner'] ?? '');
+        $remainder = preg_replace(
+            '/^\s*(?:[\[(]\s*[^\])]+\s*[\])]|(?:tipe|jenis|type)(?:\s*soal)?\s*[:：=-]\s*[^\s]+|\/\/[^\s]+)\s*/iu',
+            '',
+            $plain
+        ) ?? $plain;
+        $remainder = trim($remainder);
+        $prefixLength = mb_strlen($plain) - mb_strlen($remainder);
+
+        return [
+            'type' => $type,
+            'inner' => $this->stripTextPrefix($inner, $prefixLength),
+        ];
+    }
+
+    /**
+     * Deteksi penanda tipe dari seluruh naskah satu soal.
+     *
+     * @param array<int, array<string, mixed>> $items
+     */
+    private function detectExplicitType(string $inner, array $items): ?string
+    {
+        $candidates = [$inner];
+        foreach ($items as $item) {
+            $candidates[] = (string)($item['plain'] ?? '');
+        }
+
+        foreach ($candidates as $candidate) {
+            $type = QuestionTypes::fromMarker(trim($candidate));
+            if ($type !== null) {
+                return $type;
+            }
         }
 
         return null;
@@ -769,6 +844,28 @@ final class WordQuestionImportService
         $items = (array)($question['items'] ?? []);
         $images = array_values(array_unique((array)($question['images'] ?? [])));
 
+        $explicitType = (string)($question['explicit_type'] ?? '');
+        if ($explicitType === '') {
+            $explicitType = (string)($this->detectExplicitType(
+                HtmlSanitizer::toPlainText($this->composeHtml($parts)),
+                $items
+            ) ?? '');
+        }
+        if ($explicitType !== '') {
+            foreach ($parts as &$part) {
+                $part = QuestionTypes::stripMarker((string)$part);
+            }
+            unset($part);
+            foreach ($items as &$item) {
+                foreach (['inner', 'html', 'plain'] as $field) {
+                    if (array_key_exists($field, $item)) {
+                        $item[$field] = QuestionTypes::stripMarker((string)$item[$field]);
+                    }
+                }
+            }
+            unset($item);
+        }
+
         $inlineKey = '';
         $titleCheck = $this->extractInlineKey((string)end($parts));
         if ($titleCheck !== null) {
@@ -789,6 +886,9 @@ final class WordQuestionImportService
             $blockText = $blockLabel !== '' ? $blockLabel . ' ' . $blockPlain : $blockPlain;
 
             if ($blockPlain === '' && empty($block['images'])) {
+                continue;
+            }
+            if (QuestionTypes::fromMarker($blockPlain) !== null) {
                 continue;
             }
 
@@ -1011,6 +1111,24 @@ final class WordQuestionImportService
             $errors[] = 'Teks soal kosong.';
         }
 
+        if ($explicitType !== '') {
+            $plainStem = HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts)));
+            $key = $inlineKey;
+            if ($key === '' && isset($keys[$number])) {
+                $key = $keys[$number];
+            }
+            [$options, $correctDisplay] = $this->applyExplicitQuestionType(
+                $explicitType,
+                $options,
+                $matchingPairs,
+                $key,
+                $plainStem,
+                $errors,
+                $warnings
+            );
+            $questionType = $explicitType;
+        }
+
         if (in_array($questionType, ['single_choice', 'multiple_choice'], true) && count($options) < 2) {
             $errors[] = 'Pilihan ganda minimal memiliki 2 opsi.';
         }
@@ -1072,7 +1190,7 @@ final class WordQuestionImportService
 
     private function extractKeyLine(string $text): ?string
     {
-        if (preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:：]\s*(.+)$/iu', $text, $m)) {
+        if (preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key)\s*[:：=>-]\s*(.+)$/iu', $text, $m)) {
             return trim($m[1]);
         }
         return null;
@@ -1091,16 +1209,24 @@ final class WordQuestionImportService
      */
     private function matchOptionStart(string $text, string $inner): ?array
     {
-        if (preg_match('/^\s*([A-H])\s*[.)]\s*(.+)$/u', $text, $m)) {
-            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
-            if ($this->looksLikeSectionHeading($m[2])) {
+        $patterns = [
+            '/^\s*([A-H])\s*[.):=\-]\s*(.+)$/u',
+            '/^\s*([a-h])\s*[.):=\-]\s*(.+)$/u',
+            '/^\s*[\[(]\s*([A-Ha-h])\s*[\])]\s*(.+)$/u',
+        ];
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $text, $m) !== 1) {
+                continue;
+            }
+            $body = trim($m[2]);
+            if ($body === '' || $this->looksLikeSectionHeading($body)) {
                 return null;
             }
-            return ['letter' => $m[1], 'inner' => $this->stripTextPrefix($inner, $prefixLength)];
-        }
-        if (preg_match('/^\s*([a-h])\s*[.)]\s*(.+)$/u', $text, $m)) {
-            $prefixLength = mb_strlen($m[0]) - mb_strlen($m[2]);
-            return ['letter' => $m[1], 'inner' => $this->stripTextPrefix($inner, $prefixLength)];
+            $prefixLength = mb_strlen($m[0]) - mb_strlen($body);
+            return [
+                'letter' => strtoupper($m[1]),
+                'inner' => $this->stripTextPrefix($inner, $prefixLength),
+            ];
         }
         return null;
     }
@@ -1397,6 +1523,151 @@ final class WordQuestionImportService
     }
 
     /**
+     * Terapkan tipe yang dinyatakan eksplisit guru, misalnya "[PG]",
+     * "(Esai)", atau "Tipe: Isian Singkat".
+     *
+     * @param array<int, array<string, mixed>> $options
+     * @param array<int, array{left:string, right:string}> $pairs
+     * @return array{0:array<int, array<string, mixed>>, 1:string}
+     */
+    private function applyExplicitQuestionType(
+        string $type,
+        array $options,
+        array $pairs,
+        string $key,
+        string $stem,
+        array &$errors,
+        array &$warnings
+    ): array {
+        // Kunci dikelola ulang sesuai tipe eksplisit, jadi hapus error kunci
+        // dari klasifikasi umum yang sudah tidak relevan.
+        $errors = array_values(array_filter(
+            $errors,
+            static fn(string $message): bool => !str_contains($message, 'Kunci jawaban tidak ditemukan. Tulis "Kunci: A"')
+                && !str_contains($message, 'Kunci jawaban benar/salah harus BENAR atau SALAH')
+        ));
+
+        if ($type === QuestionTypes::ESSAY) {
+            return [[], ''];
+        }
+
+        if ($type === QuestionTypes::TRUE_FALSE) {
+            $tf = $this->normalizeTrueFalseKey($key) ?? $this->guessTrueFalseFromText($stem);
+            if ($tf === null) {
+                $errors[] = 'Tipe Benar/Salah memerlukan kunci BENAR atau SALAH.';
+            }
+            return [[
+                ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $tf === 'BENAR' ? 1 : 0],
+                ['option_key' => 'SALAH', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => $tf === 'SALAH' ? 1 : 0],
+            ], $tf ?? ''];
+        }
+
+        if ($type === QuestionTypes::SHORT_ANSWER) {
+            $answers = $this->splitShortAnswers($key);
+            if ($answers === []) {
+                $errors[] = 'Tipe isian singkat memerlukan kunci jawaban setelah "Jawaban:".';
+            }
+            $built = [];
+            foreach ($answers as $index => $answer) {
+                $built[] = [
+                    'option_key' => 'A' . ($index + 1),
+                    'option_text' => HtmlSanitizer::fromPlainText($answer),
+                    'match_text' => null,
+                    'is_correct' => 1,
+                ];
+            }
+            return [$built, implode(' | ', $answers)];
+        }
+
+        if ($type === QuestionTypes::MATCHING) {
+            if ($pairs === []) {
+                $pairs = $this->parseMatchingPairs($options, $stem);
+            }
+            if (count($pairs) < 2) {
+                $errors[] = 'Tipe menjodohkan memerlukan minimal 2 pasangan, misalnya "A. Ibadah = Penyembahan".';
+            }
+            $built = [];
+            foreach ($pairs as $index => $pair) {
+                $built[] = [
+                    'option_key' => chr(65 + $index),
+                    'option_text' => HtmlSanitizer::sanitize($pair['left']),
+                    'match_text' => HtmlSanitizer::sanitize($pair['right']),
+                    'is_correct' => 1,
+                ];
+            }
+            return [$built, count($built) . ' pasangan'];
+        }
+
+        if ($options === [] && $pairs !== []) {
+            foreach ($pairs as $index => $pair) {
+                $options[] = [
+                    'option_key' => chr(65 + $index),
+                    'option_text' => HtmlSanitizer::sanitize($pair['left']),
+                    'match_text' => null,
+                    'is_correct' => 0,
+                ];
+            }
+        }
+        if ($options === []) {
+            $errors[] = 'Tipe pilihan ganda memerlukan opsi A, B, C, dan seterusnya.';
+            return [[], ''];
+        }
+
+        $letters = $this->normalizeKeyLetters($key);
+        if ($letters === []) {
+            $errors[] = 'Kunci jawaban tidak ditemukan. Tulis "Kunci: A" atau "Kunci: A, C".';
+            return [$options, ''];
+        }
+        if ($type === QuestionTypes::SINGLE_CHOICE && count($letters) > 1) {
+            $warnings[] = 'Tipe Pilihan Ganda hanya memakai kunci pertama. Ubah ke PG Kompleks bila semua kunci benar.';
+            $letters = [$letters[0]];
+        }
+        $available = array_map(static fn(array $option): string => (string)($option['option_key'] ?? ''), $options);
+        foreach ($letters as $letter) {
+            if (!in_array($letter, $available, true)) {
+                $errors[] = "Kunci jawaban '{$letter}' tidak sesuai dengan opsi yang tersedia (" . implode(', ', $available) . ')';
+            }
+        }
+        foreach ($options as &$option) {
+            $option['is_correct'] = in_array((string)$option['option_key'], $letters, true) ? 1 : 0;
+        }
+        unset($option);
+
+        return [$options, implode(', ', $letters)];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $options
+     * @return array<int, array{left:string, right:string}>
+     */
+    private function parseMatchingPairs(array $options, string $stem): array
+    {
+        $lines = [];
+        foreach ($options as $option) {
+            $lines[] = HtmlSanitizer::toPlainText((string)($option['option_text'] ?? ''));
+        }
+        foreach (preg_split('/\R+/u', $stem) ?: [] as $line) {
+            $lines[] = (string)$line;
+        }
+
+        $pairs = [];
+        foreach ($lines as $line) {
+            $parts = preg_split('/\s*(?:=>|->|::|=)\s*/u', trim($line), 2);
+            if (!is_array($parts) || count($parts) !== 2) {
+                continue;
+            }
+            $left = trim($parts[0]);
+            $right = trim($parts[1]);
+            if ($left === '' || $right === '') {
+                continue;
+            }
+            $pairs[] = ['left' => $left, 'right' => $right];
+        }
+
+        return $pairs;
+    }
+
+    /**
      * @param array<int, array{option_key:string, option_text:string, match_text:?string, is_correct:int}> $options
      */
     private function isTrueFalseOptions(array $options): bool
@@ -1448,9 +1719,9 @@ final class WordQuestionImportService
             ['text' => 'Template Import Bank Soal', 'bold' => true],
             ['text' => 'Mata Pelajaran: ' . $subjectLabel],
             ['text' => 'Format cepat: "1. soal", opsi "A. ..." sampai "H. ...", lalu "Kunci: B".'],
-            ['text' => 'PG kompleks: "Kunci: A, C".'],
+            ['text' => 'Tipe boleh ditulis [PG], [PG Kompleks], [Benar/Salah], [Menjodohkan], [Isian Singkat], atau [Esai].'],
+            ['text' => 'Tanpa penanda, tipe ditebak dari opsi, bentuk kunci, dan kata kunci soal.'],
             ['text' => 'Benar/Salah: tulis "A. Benar" dan "B. Salah", lalu "Kunci: BENAR" atau "Kunci: SALAH".'],
-            ['text' => 'Esai ditulis tanpa opsi dan tanpa kunci. Kunci juga boleh dikumpulkan di "Kunci jawaban".'],
             ['text' => 'Contoh di bawah bisa langsung dipreview. Hapus contoh lalu isi soal sendiri.', 'bold' => true],
             ['text' => '1. Rukun Islam yang kedua adalah ...'],
             ['text' => 'A. Membayar zakat'],
@@ -1458,7 +1729,7 @@ final class WordQuestionImportService
             ['text' => 'C. Berpuasa di bulan Ramadhan'],
             ['text' => 'D. Melaksanakan ibadah haji'],
             ['text' => 'Kunci: B'],
-            ['text' => '2. Jelaskan perbedaan teks eksposisi dan teks argumentasi!'],
+            ['text' => '2. [Esai] Jelaskan perbedaan teks eksposisi dan teks argumentasi!'],
             ['text' => '3. Shalat Subuh terdiri dari empat rakaat.'],
             ['text' => 'A. Benar'],
             ['text' => 'B. Salah'],
@@ -1466,6 +1737,17 @@ final class WordQuestionImportService
             ['text' => 'A. Benar'],
             ['text' => 'B. Salah'],
             ['text' => 'Kunci: BENAR'],
+            ['text' => '5. [PG Kompleks] Pilih dua pernyataan yang benar tentang air.'],
+            ['text' => 'A. Air membeku pada 0 derajat Celsius'],
+            ['text' => 'B. Air mendidih pada 50 derajat Celsius'],
+            ['text' => 'C. Air adalah senyawa H2O'],
+            ['text' => 'D. Air tidak dapat melarutkan garam'],
+            ['text' => 'Kunci: A, C'],
+            ['text' => '6. [Isian Singkat] Satuan SI untuk suhu adalah ...'],
+            ['text' => 'Jawaban: Kelvin'],
+            ['text' => '7. [Menjodohkan] Pasangkan istilah dengan artinya.'],
+            ['text' => 'A. Ibadah = Penyembahan'],
+            ['text' => 'B. Zakat = Harta yang wajib dikeluarkan'],
             ['text' => 'Kunci jawaban', 'bold' => true],
             ['text' => '3. SALAH'],
         ];

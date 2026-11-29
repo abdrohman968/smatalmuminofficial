@@ -15,6 +15,14 @@
 </IfModule>
 
 # File sensitif tidak boleh diakses langsung
-<FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml|schema\.sql|cookie.*\.txt)$">
+<FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml|schema\.sql|cookie.*\.txt|user\.ini)$">
     Require all denied
 </FilesMatch>
+
+# Batas unggah untuk import soal. PHP-FPM/hosting bisa menimpa nilai ini;
+# .env MAX_UPLOAD_MB tetap menjadi sumber kebijakan aplikasi.
+php_value upload_max_filesize 64M
+php_value post_max_size 70M
+php_value memory_limit 256M
+php_value max_execution_time 300
+php_value max_input_time 300

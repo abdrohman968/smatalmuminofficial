@@ -102,6 +102,7 @@ final class QuestionTypes
     {
         $value = strtolower(trim((string)$raw));
         $value = str_replace(['-', ' '], '_', $value);
+        $flat = preg_replace('/[^a-z0-9]/', '', $value) ?? $value;
 
         $aliases = [
             'single_choice' => self::SINGLE_CHOICE,
@@ -109,33 +110,89 @@ final class QuestionTypes
             'pg' => self::SINGLE_CHOICE,
             'pilihan_ganda' => self::SINGLE_CHOICE,
             'pilihanganda' => self::SINGLE_CHOICE,
+            'pilganda' => self::SINGLE_CHOICE,
+            'pg_ganda' => self::SINGLE_CHOICE,
             'multiple_choice' => self::MULTIPLE_CHOICE,
             'multiple' => self::MULTIPLE_CHOICE,
             'multi' => self::MULTIPLE_CHOICE,
             'kompleks' => self::MULTIPLE_CHOICE,
             'pilihan_ganda_kompleks' => self::MULTIPLE_CHOICE,
             'pilihan_kompleks' => self::MULTIPLE_CHOICE,
+            'pg_kompleks' => self::MULTIPLE_CHOICE,
+            'pgkompleks' => self::MULTIPLE_CHOICE,
+            'pilgandakompleks' => self::MULTIPLE_CHOICE,
             'true_false' => self::TRUE_FALSE,
             'truefalse' => self::TRUE_FALSE,
             'benar_salah' => self::TRUE_FALSE,
             'benarsalah' => self::TRUE_FALSE,
+            'bs' => self::TRUE_FALSE,
             'tf' => self::TRUE_FALSE,
             'b_s' => self::TRUE_FALSE,
             'matching' => self::MATCHING,
             'match' => self::MATCHING,
             'menjodohkan' => self::MATCHING,
             'jodoh' => self::MATCHING,
+            'jodohkan' => self::MATCHING,
+            'pasangkan' => self::MATCHING,
             'short_answer' => self::SHORT_ANSWER,
             'short' => self::SHORT_ANSWER,
             'isian_singkat' => self::SHORT_ANSWER,
             'isian' => self::SHORT_ANSWER,
+            'isiansingkat' => self::SHORT_ANSWER,
+            'isianpendek' => self::SHORT_ANSWER,
             'essay' => self::ESSAY,
             'esai' => self::ESSAY,
             'uraian' => self::ESSAY,
             'essay_uraian' => self::ESSAY,
             'uraian_essay' => self::ESSAY,
+            'essayuraian' => self::ESSAY,
         ];
 
-        return $aliases[$value] ?? null;
+        return $aliases[$value] ?? $aliases[$flat] ?? null;
+    }
+
+    /**
+     * Kenali penanda tipe soal yang ditulis guru di naskah, misalnya
+     * "[PG]", "(Esai)", "Tipe: Isian Singkat", atau "// Benar/Salah".
+     */
+    public static function fromMarker(?string $text): ?string
+    {
+        $raw = trim((string)$text);
+        if ($raw === '') {
+            return null;
+        }
+
+        $patterns = [
+            '/^\s*[\[(]\s*([^\])]+)\s*[\])]\s*(?:soal|pertanyaan)?\s*[:.)-]?\s*(.*)$/iu',
+            '/^\s*(?:tipe|jenis|type)\s*soal\s*[:：=-]\s*(.+)$/iu',
+            '/^\s*(?:tipe|jenis|type)\s*[:：=-]\s*(.+)$/iu',
+            '/^\s*\/\/\s*(.+)$/u',
+        ];
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $raw, $matches) === 1) {
+                $type = self::normalize(trim($matches[1]));
+                if ($type !== null) {
+                    return $type;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Hapus penanda tipe dari awal teks/HTML tanpa mengubah isi soal. */
+    public static function stripMarker(?string $text): string
+    {
+        $text = (string)$text;
+        if (self::fromMarker(strip_tags($text)) === null) {
+            return trim($text);
+        }
+        $cleaned = preg_replace(
+            '/^(\s*<(?:p|div|span|strong|em)[^>]*>\s*)?(?:[\[(]\s*[^\])]+\s*[\])]|(?:tipe|jenis|type)(?:\s*soal)?\s*[:：=-]\s*[^\s]+|\/\/[^\s]+)\s*/iu',
+            '$1',
+            $text
+        ) ?? $text;
+        return trim($cleaned);
     }
 }

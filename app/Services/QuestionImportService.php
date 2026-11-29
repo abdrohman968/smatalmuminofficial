@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use App\Core\HttpException;
 use App\Core\Database;
 use App\Support\QuestionTypes;
+use App\Support\UploadLimits;
 
 final class QuestionImportService
 {
@@ -47,8 +48,8 @@ final class QuestionImportService
             throw new HttpException(422, $this->uploadErrorMessage((int)($file['error'] ?? UPLOAD_ERR_NO_FILE)));
         }
 
-        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
-            throw new HttpException(413, 'Ukuran file maksimal 5 MB.');
+        if (($file['size'] ?? 0) > UploadLimits::maxBytes()) {
+            throw new HttpException(413, 'Ukuran file maksimal ' . UploadLimits::label() . '.');
         }
 
         $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
@@ -82,18 +83,18 @@ final class QuestionImportService
         }
 
         $aliases = [
-            'subject_code' => ['subjectcode', 'kodemapel', 'mapel', 'subject'],
-            'question_type' => ['questiontype', 'tipesoal', 'tipe', 'type'],
+            'subject_code' => ['subjectcode', 'kodemapel', 'kodemp', 'mapel', 'subject'],
+            'question_type' => ['questiontype', 'tipesoal', 'jenissoal', 'jenis', 'tipe', 'type'],
             'question_text' => ['questiontext', 'tekssoal', 'soal', 'pertanyaan'],
-            'option_a' => ['optiona', 'opsia', 'pilihana', 'a'],
-            'option_b' => ['optionb', 'opsib', 'pilihanb', 'b'],
-            'option_c' => ['optionc', 'opsic', 'pilihanc', 'c'],
-            'option_d' => ['optiond', 'opsid', 'pilihand', 'd'],
-            'option_e' => ['optione', 'opsie', 'pilihane', 'e'],
-            'option_f' => ['optionf', 'opsif', 'pilihanf', 'f'],
-            'option_g' => ['optiong', 'opsig', 'pilihang', 'g'],
-            'option_h' => ['optionh', 'opsih', 'pilihanh', 'h'],
-            'correct_answer' => ['correctanswer', 'kunci', 'kuncijawaban', 'jawaban', 'answer'],
+            'option_a' => ['optiona', 'opsia', 'pilihana', 'jawabana', 'a'],
+            'option_b' => ['optionb', 'opsib', 'pilihanb', 'jawabanb', 'b'],
+            'option_c' => ['optionc', 'opsic', 'pilihanc', 'jawabanc', 'c'],
+            'option_d' => ['optiond', 'opsid', 'pilihand', 'jawaband', 'd'],
+            'option_e' => ['optione', 'opsie', 'pilihane', 'jawabane', 'e'],
+            'option_f' => ['optionf', 'opsif', 'pilihanf', 'jawabanf', 'f'],
+            'option_g' => ['optiong', 'opsig', 'pilihang', 'jawabang', 'g'],
+            'option_h' => ['optionh', 'opsih', 'pilihanh', 'jawabanh', 'h'],
+            'correct_answer' => ['correctanswer', 'kunci', 'kuncijawaban', 'jawaban', 'jawabanbenar', 'answer', 'key'],
             'explanation' => ['explanation', 'pembahasan', 'keterangan'],
             'topic' => ['topic', 'topik', 'bab', 'materi'],
         ];
@@ -108,8 +109,8 @@ final class QuestionImportService
             }
         }
 
-        if (!isset($columnMap['subject_code']) || !isset($columnMap['question_type']) || !isset($columnMap['question_text'])) {
-            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom: Kode Mapel, Tipe Soal, dan Teks Soal.');
+        if (!isset($columnMap['subject_code']) || !isset($columnMap['question_text'])) {
+            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom: Kode Mapel dan Teks Soal. Kolom Tipe Soal opsional dan akan ditebak otomatis.');
         }
 
         // Cache active subjects: uppercase code => id & name
@@ -184,11 +185,9 @@ final class QuestionImportService
                 $subjectName = $subjects[$subjectCode]['name'];
             }
 
-            // 2. Validate Question Type
+            // 2. Question type: validasi bila diisi, tebak bila kosong/tidak dikenali.
             $normalizedType = QuestionTypes::normalize($questionTypeRaw);
-            if ($normalizedType === null) {
-                $errors[] = "Tipe soal tidak valid ('{$questionTypeRaw}'). Gunakan: single_choice, multiple_choice (kompleks), true_false (benar_salah), matching (menjodohkan), short_answer (isian_singkat), atau essay (uraian).";
-            }
+            $typeAuto = false;
 
             // 3. Validate Question Text
             if ($questionText === '') {
@@ -212,6 +211,14 @@ final class QuestionImportService
             foreach ($optionsList as $key => $text) {
                 if ($text !== '') {
                     $filledOptions[$key] = $text;
+                }
+            }
+
+            if ($normalizedType === null) {
+                $normalizedType = $this->detectQuestionType($questionText, $filledOptions, $correctRaw);
+                $typeAuto = $normalizedType !== null;
+                if ($normalizedType === null) {
+                    $errors[] = "Tipe soal tidak ditemukan dan tidak dapat ditebak. Isi kolom Tipe Soal atau gunakan: pg, pg kompleks, benar/salah, menjodohkan, isian singkat, esai.";
                 }
             }
 
@@ -267,7 +274,7 @@ final class QuestionImportService
             } elseif ($normalizedType === 'matching') {
                 $pairs = [];
                 foreach ($filledOptions as $k => $text) {
-                    $parts = preg_split('/\s*(?:=>|->|::)\s*/', $text, 2);
+                    $parts = preg_split('/\s*(?:=>|->|::|=)\s*/', $text, 2);
                     $left = trim((string)($parts[0] ?? ''));
                     $right = trim((string)($parts[1] ?? ''));
                     if ($left === '' || $right === '') {
@@ -326,6 +333,7 @@ final class QuestionImportService
                 'subject_code' => $subjectCode,
                 'subject_name' => $subjectName,
                 'question_type' => $normalizedType,
+                'type_auto' => $typeAuto,
                 'question_text' => $questionText,
                 'options' => $optionsData,
                 'correct_answer' => $correctDisplay,
@@ -361,6 +369,65 @@ final class QuestionImportService
             'valid_rows' => $validRows,
             'invalid_rows' => $invalidRows,
         ];
+    }
+
+    /**
+     * Tebak tipe soal bila kolom Tipe Soal kosong atau tidak dikenali.
+     *
+     * @param array<string, string> $options
+     */
+    private function detectQuestionType(string $text, array $options, string $correctRaw): ?string
+    {
+        $marker = QuestionTypes::fromMarker($text);
+        if ($marker !== null) {
+            return $marker;
+        }
+
+        $pairs = 0;
+        foreach ($options as $option) {
+            $parts = preg_split('/\s*(?:=>|->|::|=)\s*/u', (string)$option, 2) ?: [];
+            if (count($parts) === 2 && trim($parts[0]) !== '' && trim($parts[1]) !== '') {
+                $pairs++;
+            }
+        }
+        if ($pairs >= 2) {
+            return QuestionTypes::MATCHING;
+        }
+
+        if (count($options) === 2) {
+            $values = array_map(
+                static fn(string $option): string => strtoupper(trim($option)),
+                array_values($options)
+            );
+            sort($values);
+            if (in_array($values, [['B', 'S'], ['BENAR', 'SALAH'], ['FALSE', 'TRUE']], true)) {
+                return QuestionTypes::TRUE_FALSE;
+            }
+        }
+
+        $correct = strtoupper(trim($correctRaw));
+        if (in_array($correct, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA', 'SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)) {
+            return QuestionTypes::TRUE_FALSE;
+        }
+
+        $letters = [];
+        if (preg_match_all('/\b[A-H]\b/', $correct, $matches)) {
+            $letters = array_values(array_unique($matches[0]));
+        }
+        if (count($letters) > 1 && count($options) >= 2) {
+            return QuestionTypes::MULTIPLE_CHOICE;
+        }
+        if ($letters !== [] && count($options) >= 2 && count($options) <= 8) {
+            return QuestionTypes::SINGLE_CHOICE;
+        }
+        if (count($options) >= 2) {
+            return QuestionTypes::SINGLE_CHOICE;
+        }
+        if ($correct !== '') {
+            return QuestionTypes::SHORT_ANSWER;
+        }
+
+        return QuestionTypes::ESSAY;
     }
 
     /**
@@ -669,6 +736,7 @@ final class QuestionImportService
             ['PETUNJUK PENGISIAN'],
             ['Isi mulai baris 2 pada lembar "Template Bank Soal". Jangan ubah nama kolom baris 1.'],
             ['Kode mapel aktif ada di lembar "Daftar Mapel".'],
+            ['Kolom tipe soal boleh kosong; tipe ditebak otomatis dari opsi, kunci, atau penanda [PG], [Esai], dll.'],
             [],
             ['TIPE SOAL', 'YANG DIISI', 'CONTOH KUNCI'],
             ['PG (single_choice)', 'Opsional opsi_a sampai opsi_h, minimal dua opsi', 'B'],
@@ -685,9 +753,9 @@ final class QuestionImportService
         $guide->mergeCells('A1:C1');
         $guide->mergeCells('A2:C2');
         $guide->mergeCells('A3:C3');
-        $guide->mergeCells('A13:C13');
         $guide->mergeCells('A14:C14');
         $guide->mergeCells('A15:C15');
+        $guide->mergeCells('A16:C16');
         $guide->getStyle('A1')->getFont()->setBold(true);
         $guide->getStyle('A5:C5')->getFont()->setBold(true);
         $guide->getStyle('A5:C5')->getFill()
