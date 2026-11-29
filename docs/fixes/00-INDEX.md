@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (302 tests, 1645 assertions).
+Status: Selesai, seluruh suite pengujian lulus (302 tests, 1646 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -77,6 +77,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 64 | [64-batas-upload-dan-deteksi-tipe-soal.md](64-batas-upload-dan-deteksi-tipe-soal.md) | Batas unggah dinaikkan ke 64 MB via `.htaccess`/`user.ini`/`MAX_UPLOAD_MB`; ke-enam tipe soal dikenali otomatis dari penanda `[PG]`, opsi, dan kunci untuk Word maupun Excel, kolom tipe Excel jadi opsional | `UploadLimits.php`, `QuestionTypes.php`, `WordQuestionImportService.php`, `QuestionImportService.php`, `.htaccess`, `user.ini`, view import, tes import |
 | 65 | [65-deteksi-mapel-dan-tipe-soal-lebih-dalam.md](65-deteksi-mapel-dan-tipe-soal-lebih-dalam.md) | Mapel PJOK dari nama berkas tidak lagi kalah oleh kop dokumen SEJARAH; deteksi memakai nama berkas, properti docx, kop, dan judul, lalu memberi catatan konflik. Tipe soal ditebak lebih dalam dari kata kunci soal; kode mapel Excel jadi opsional | `SubjectMatcher.php`, `WordQuestionImportService.php`, `QuestionImportService.php`, view import, tes import |
 | 66 | [66-sembunyikan-penjelasan-import.md](66-sembunyikan-penjelasan-import.md) | Judul dan paragraf penjelas panjang pada halaman import dihapus; form, pilihan mapel/kelas, area unggah, dan tautan template tetap ada | view import, `QuestionWebRoutesTest.php` |
+| 67 | [67-sembunyikan-format-cepat.md](67-sembunyikan-format-cepat.md) | Panduan "Format cepat" di sidebar halaman import dihapus karena sudah tersedia di template; kartu unduhan template tetap ada | view import, `QuestionWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -208,10 +209,12 @@ memiliki satu file catatan tersendiri di folder ini.
   ditebak dari kata kunci, dan kolom kode mapel Excel boleh kosong.
 - `tests/Integration/QuestionWebRoutesTest.php`: halaman import tetap merender
   form dan tidak lagi menampilkan judul/paragraf penjelas yang dihapus.
+- `tests/Integration/QuestionWebRoutesTest.php`: halaman import tidak lagi
+  menampilkan panduan "Format cepat", tetapi kartu unduhan template tetap ada.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (302 tests, 1645 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (302 tests, 1646 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

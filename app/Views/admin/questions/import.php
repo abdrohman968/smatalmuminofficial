@@ -153,17 +153,6 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
 
     <aside class="import-side">
         <section class="settings-card">
-            <h2>Format cepat</h2>
-            <ul class="import-checklist">
-                <li><strong>Excel:</strong> satu baris untuk satu soal. Isi sesuai nama kolom, kode mapel aktif ada di template.</li>
-                <li><strong>Word:</strong> tulis "1. soal", lalu opsi "A. ...", "B. ...".</li>
-                <li><strong>PG:</strong> kunci "B". PG kompleks: kunci "A, C".</li>
-                <li><strong>Benar/Salah:</strong> tulis opsi "A. Benar", "B. Salah"; kunci "BENAR" atau "SALAH". Contoh "Subuh empat rakaat" kuncinya "SALAH".</li>
-                <li><strong>Esai:</strong> tulis soal tanpa opsi dan tanpa kunci.</li>
-            </ul>
-        </section>
-
-        <section class="settings-card">
             <h2>Template</h2>
             <p class="import-lead">Contoh soal, kunci jawaban, dan daftar kode mapel aktif.</p>
             <div class="import-template-actions">

@@ -147,7 +147,7 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertGreaterThan($titlePos, $backPos);
     }
 
-    public function testImportPageShowsBothTemplatesAndShortGuide(): void
+    public function testImportPageShowsBothTemplatesWithoutQuickFormat(): void
     {
         ob_start();
         $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions/import']);
@@ -159,9 +159,10 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertStringContainsString('Belum ada soal tersimpan sebelum pratinjau disetujui.', $output);
         $this->assertStringContainsString('Excel .xlsx', $output);
         $this->assertStringContainsString('Word .docx', $output);
-        $this->assertStringContainsString('Format cepat', $output);
-        $this->assertStringContainsString('PG kompleks: kunci "A, C"', $output);
-        $this->assertStringContainsString('Contoh "Subuh empat rakaat" kuncinya "SALAH"', $output);
+        $this->assertStringContainsString('Contoh soal, kunci jawaban, dan daftar kode mapel aktif.', $output);
+        $this->assertStringNotContainsString('Format cepat', $output);
+        $this->assertStringNotContainsString('PG kompleks: kunci "A, C"', $output);
+        $this->assertStringNotContainsString('Contoh "Subuh empat rakaat" kuncinya "SALAH"', $output);
         $this->assertStringNotContainsString('Validasi &amp; Buka Preview', $output);
     }
 
