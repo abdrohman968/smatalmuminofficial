@@ -445,6 +445,103 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertSame('essay', $preview['valid_rows'][3]['question_type']);
     }
 
+    public function testQuestionAreaMarkerExcludesNumberedInstructions(): void
+    {
+        $path = $this->createParagraphDocx('area_soal.docx', [
+            'TEMPLATE PENULISAN SOAL CBT',
+            'Format Word otomatis — tanpa penanda jenis/tipe soal',
+            '1. Identitas dokumen',
+            'Mata Pelajaran: Pendidikan Agama Islam (PAI)',
+            '2. Aturan penulisan umum',
+            '• Nomor ditulis di awal baris: 1., 2., 3., dan seterusnya.',
+            '3. Cara sistem mengenali bentuk soal',
+            'AREA PENULISAN SOAL',
+            'Nomor 1',
+            'Apa fungsi utama Pancasila sebagai dasar negara?',
+            'A. Pedoman penyelenggaraan negara',
+            'B. Lambang organisasi',
+            'Kunci: A',
+            'Nomor 2',
+            'Jelaskan hubungan antara iman dan amal saleh dalam kehidupan seorang muslim!',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PSAS PAI KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame('PAI', $preview['subject']['code']);
+        $this->assertSame(2, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame(1, $preview['valid_rows'][0]['question_number']);
+        $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
+        $this->assertSame('A', $preview['valid_rows'][0]['correct_answer']);
+        $this->assertStringNotContainsString('Identitas dokumen', (string)$preview['valid_rows'][0]['question_text']);
+        $this->assertSame(2, $preview['valid_rows'][1]['question_number']);
+        $this->assertSame('essay', $preview['valid_rows'][1]['question_type']);
+    }
+
+    public function testNomorStandaloneDetectsSixTypesWithoutMarkers(): void
+    {
+        $path = $this->createParagraphDocx('nomor_tanpa_tipe.docx', [
+            'Mata Pelajaran: PAI',
+            'AREA PENULISAN SOAL',
+            'Nomor 1',
+            'Apa fungsi utama Pancasila sebagai dasar negara?',
+            'A. Pedoman penyelenggaraan negara',
+            'B. Lambang organisasi',
+            'C. Dasar kegiatan ekonomi',
+            'D. Identitas daerah',
+            'Kunci: A',
+            'Nomor 2',
+            'Pilih dua pernyataan yang benar tentang air.',
+            'A. Air membeku pada 0 derajat Celsius',
+            'B. Air mendidih pada 50 derajat Celsius',
+            'C. Air adalah senyawa H2O',
+            'D. Air tidak dapat melarutkan garam',
+            'Kunci: A, C',
+            'Nomor 3',
+            'Air mendidih pada suhu 100 derajat Celsius pada tekanan 1 atm.',
+            'A. Benar',
+            'B. Salah',
+            'Kunci: SALAH',
+            'Nomor 4',
+            'Pasangkan istilah dengan artinya.',
+            'A. Ibadah = Penyembahan',
+            'B. Zakat = Harta yang wajib dikeluarkan',
+            'Nomor 5',
+            'Satuan SI untuk suhu adalah ...',
+            'Jawaban: Kelvin',
+            'Nomor 6',
+            'Jelaskan hubungan antara iman dan amal saleh dalam kehidupan seorang muslim!',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PSAS PAI KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(6, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame([
+            'single_choice',
+            'multiple_choice',
+            'true_false',
+            'matching',
+            'short_answer',
+            'essay',
+        ], array_column($preview['valid_rows'], 'question_type'));
+        $this->assertSame('A', $preview['valid_rows'][0]['correct_answer']);
+        $this->assertSame('A, C', $preview['valid_rows'][1]['correct_answer']);
+        $this->assertSame('SALAH', $preview['valid_rows'][2]['correct_answer']);
+        $this->assertSame('Kelvin', $preview['valid_rows'][4]['correct_answer']);
+        $this->assertSame('', $preview['valid_rows'][5]['correct_answer']);
+    }
+
     public function testUploadLimitFollowsConfiguredMegabytes(): void
     {
         $previous = $_ENV['MAX_UPLOAD_MB'] ?? null;

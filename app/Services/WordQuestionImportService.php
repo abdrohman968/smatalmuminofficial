@@ -103,11 +103,14 @@ final class WordQuestionImportService
             $notices[] = $subjectNote;
         }
 
-        $questions = $this->groupQuestions($blocks);
+        // Petunjuk pada halaman pertama memakai penomoran 1., 2., 3. seperti
+        // soal. Bila dokumen memuat penanda area soal, hanya baca bagian itu.
+        $questionBlocks = $this->questionAreaBlocks($blocks);
+        $questions = $this->groupQuestions($questionBlocks);
         $fallback = false;
         if ($questions === []) {
             $fallbackWarnings = [];
-            $questions = $this->rawTextRows($blocks, $subject, $tempDir, $fallbackWarnings);
+            $questions = $this->rawTextRows($questionBlocks, $subject, $tempDir, $fallbackWarnings);
             if ($questions !== []) {
                 $fallback = true;
                 $notices = array_merge($notices, $fallbackWarnings);
@@ -125,7 +128,7 @@ final class WordQuestionImportService
             throw new HttpException(422, 'Maksimal ' . self::MAX_QUESTIONS . ' soal per file Word.');
         }
 
-        $keys = $fallback ? [] : $this->parseKeySection($blocks);
+        $keys = $fallback ? [] : $this->parseKeySection($questionBlocks);
         $rows = [];
         $sequence = 0;
 
@@ -674,6 +677,32 @@ final class WordQuestionImportService
     }
 
     /**
+     * Batasi pembacaan soal pada area yang ditandai, misalnya "AREA PENULISAN
+     * SOAL" di halaman kedua template. Petunjuk di halaman pertama boleh memakai
+     * penomoran sendiri tanpa ikut terimport.
+     *
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, array<string, mixed>>
+     */
+    private function questionAreaBlocks(array $blocks): array
+    {
+        foreach ($blocks as $index => $block) {
+            $plain = trim((string)($block['plain'] ?? ''));
+            if ($plain === '') {
+                continue;
+            }
+            if (preg_match(
+                '/^\s*(?:area|bagian|daftar|kumpulan|tempat)\s+(?:penulisan\s+)?soal\b/iu',
+                $plain
+            ) === 1) {
+                return array_values(array_slice($blocks, $index + 1));
+            }
+        }
+
+        return $blocks;
+    }
+
+    /**
      * Kelompokkan blok menjadi soal berdasarkan nomor soal.
      *
      * @param array<int, array<string, mixed>> $blocks
@@ -767,6 +796,12 @@ final class WordQuestionImportService
             return ['number' => (int)$m[1], 'inner' => $inner];
         }
 
+        // "Nomor 1" sering ditulis pada baris sendiri; teks soal mengikuti di
+        // paragraf berikutnya.
+        if (preg_match('/^\s*(?:soal|nomor|no\.?)\s*[:.)-]?\s*(\d{1,3})\s*[:.)-]?\s*$/iu', $plain, $m) === 1) {
+            return ['number' => (int)$m[1], 'inner' => ''];
+        }
+
         $patterns = [
             '/^\s*(\d{1,3})\s*[.):-](?!\d)\s*(.+)$/u',
             '/^\s*\(\s*(\d{1,3})\s*\)\s*(.+)$/u',
@@ -849,6 +884,20 @@ final class WordQuestionImportService
         if ($text === '' || mb_strlen($text) > 70) {
             return false;
         }
+        $text = rtrim($text, " \t:：-");
+
+        // Judul petunjuk template boleh memakai huruf biasa dan penomoran.
+        if (preg_match(
+            '/^(?:identitas(?:\s+dokumen)?|aturan\s+penulisan(?:\s+umum)?'
+            . '|cara\s+sistem(?:\s+mengenali(?:\s+bentuk\s+soal)?)?'
+            . '|cara\s+penulisan|petunjuk(?:\s+(?:pengisian|penulisan|umum))?'
+            . '|area\s+penulisan(?:\s+soal)?|daftar\s+soal|bagian\s+soal'
+            . '|contoh\s+penulisan|format\s+(?:word|cepat)|kunci\s+jawaban|pembahasan)\s*[:.]?$/iu',
+            $text
+        ) === 1) {
+            return true;
+        }
+
         $upper = mb_strtoupper($text);
         if ($upper !== $text) {
             return false;
@@ -971,6 +1020,7 @@ final class WordQuestionImportService
         $parts = (array)($question['parts'] ?? []);
         $items = (array)($question['items'] ?? []);
         $images = array_values(array_unique((array)($question['images'] ?? [])));
+        $questionType = 'essay';
 
         $explicitType = (string)($question['explicit_type'] ?? '');
         if ($explicitType === '') {
@@ -1198,6 +1248,7 @@ final class WordQuestionImportService
                 if ($letters === []) {
                     $errors[] = 'Kunci jawaban tidak ditemukan. Tulis "Kunci: A" setelah soal atau bagian KUNCI JAWABAN.';
                     $correctDisplay = '';
+                    $questionType = 'single_choice';
                 } else {
                     $questionType = count($letters) > 1 ? 'multiple_choice' : 'single_choice';
                     $available = array_column($options, 'option_key');
