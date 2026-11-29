@@ -220,6 +220,26 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         return (int)$this->db->lastInsertId();
     }
 
+    /** Kelas dan siswa baru agar agregat leger tidak bercampur data uji lain. */
+    private function makeLegerFixture(string $label): array
+    {
+        $majorId = (int)$this->db->query('SELECT id FROM majors LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active) VALUES (?, ?, '2026/2027', 12, 1)")
+            ->execute([$majorId, 'Kelas CbtFeature ' . $label]);
+        $classId = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', ?, 'student', 1)")
+            ->execute(['cbtfeature_leger_' . uniqid(), 'Siswa ' . $label . ' CbtFeature']);
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([(int)$this->db->lastInsertId(), $classId, 'CBTLGR' . strtoupper(substr(uniqid(), -6))]);
+
+        return [
+            'class_id' => $classId,
+            'student_id' => (int)$this->db->lastInsertId(),
+            'subject_id' => (int)$this->db->query('SELECT id FROM subjects ORDER BY id ASC LIMIT 1')->fetchColumn(),
+        ];
+    }
+
     public function testAttemptLimitBlocksAfterFinishedSessions(): void
     {
         $this->actAsAdmin();
@@ -431,6 +451,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         // Ujian mapel KEDUA (bukan mapel wali kelas) di kelas itu
         $otherSubjectId = (int)$this->db->query('SELECT id FROM subjects ORDER BY id DESC LIMIT 1')->fetchColumn();
+        $otherSubjectName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$otherSubjectId}")->fetchColumn();
         $f = $this->makeExam('CbtFeature leger lintas mapel', [], $classId, $otherSubjectId);
         $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 88.0);
 
@@ -456,64 +477,119 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         require dirname(__DIR__, 2) . '/routes/web.php';
 
         $html = $this->get('/admin/reports/leger', ['class_id' => $classId]);
-        $this->assertStringContainsString('CbtFeature leger lintas mapel', $html);
+        $this->assertStringContainsString($otherSubjectName, $html);
         $this->assertStringContainsString('88,0', $html);
     }
 
-    public function testLegerRendersMatrix(): void
+    public function testLegerRendersSubjectSummary(): void
     {
         $this->actAsAdmin();
-        $f = $this->makeExam('CbtFeature leger ujian');
-        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 75.5);
+        $fixture = $this->makeLegerFixture('Render');
+        $f = $this->makeExam('CbtFeature leger ujian', [], $fixture['class_id'], $fixture['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 75.5);
 
-        $studentName = (string)$this->db->query("SELECT u.full_name FROM students st JOIN users u ON u.id = st.user_id WHERE st.id = {$f['student_id']}")->fetchColumn();
+        $studentName = (string)$this->db->query("SELECT u.full_name FROM students st JOIN users u ON u.id = st.user_id WHERE st.id = {$fixture['student_id']}")->fetchColumn();
+        $subjectName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$fixture['subject_id']}")->fetchColumn();
 
-        $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
+        $html = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id']]);
         $this->assertStringContainsString('Leger Nilai', $html);
         $this->assertStringContainsString($studentName, $html);
+        $this->assertStringContainsString($subjectName, $html);
+        $this->assertStringContainsString('RATA-RATA', $html);
+        $this->assertStringContainsString('NILAI RAPOR', $html);
         $this->assertStringContainsString('75,5', $html); // format desimal Indonesia
 
-        $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $f['class_id']]);
+        $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $fixture['class_id']]);
         $this->assertSame('PK', substr($excel, 0, 2)); // signature file XLSX (zip)
     }
 
     public function testLegerNormalizesScoreToSessionMaximum(): void
     {
         $this->actAsAdmin();
-        $f = $this->makeExam('CbtFeature leger skor beda maks');
-        $other = $this->makeExam('CbtFeature leger skor beda maks dua', [], (int)$f['class_id'], (int)$f['subject_id']);
-        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 80.0, 100.0);
-        $this->makeSubmittedSession($other['exam_id'], $f['student_id'], 35.0, 50.0);
+        $fixture = $this->makeLegerFixture('Normalisasi');
+        $f = $this->makeExam('CbtFeature leger skor beda maks', [], $fixture['class_id'], $fixture['subject_id']);
+        $other = $this->makeExam('CbtFeature leger skor beda maks dua', [], $fixture['class_id'], $fixture['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 80.0, 100.0);
+        $this->makeSubmittedSession($other['exam_id'], $fixture['student_id'], 35.0, 50.0);
+        $subjectName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$fixture['subject_id']}")->fetchColumn();
 
-        $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
-        $this->assertStringContainsString('80,0', $html);
-        $this->assertStringContainsString('70,0', $html);
-        $this->assertStringContainsString('Skor asli 35,0 dari maks 50,0', $html);
+        $html = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id']]);
+        $this->assertStringContainsString($subjectName, $html);
+        $this->assertStringContainsString('75,0', $html);
+        $this->assertStringContainsString('Rata-rata 2 ujian dinilai dari 2 ujian pada mapel ini', $html);
 
-        $sheet = $this->captureXlsx('/admin/reports/leger/excel', ['class_id' => $f['class_id']])->getActiveSheet();
+        $sheet = $this->captureXlsx('/admin/reports/leger/excel', ['class_id' => $fixture['class_id']])->getActiveSheet();
         $headers = $sheet->rangeToArray('A1:' . $sheet->getHighestColumn() . '1')[0];
         $column = null;
         foreach ($headers as $index => $label) {
-            if (str_contains((string)$label, 'CbtFeature leger skor beda maks dua')) {
+            if (str_contains((string)$label, $subjectName)) {
                 $column = $index + 1;
                 break;
             }
         }
         $this->assertNotNull($column);
         $coordinate = Coordinate::stringFromColumnIndex($column) . '2';
-        $this->assertSame(70.0, (float)$sheet->getCell($coordinate)->getValue());
+        $this->assertSame(75.0, (float)$sheet->getCell($coordinate)->getValue());
+    }
+
+    public function testLegerShowsSubjectColumnsAverageAndRapor(): void
+    {
+        $this->actAsAdmin();
+        $majorId = (int)$this->db->query('SELECT id FROM majors LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active) VALUES (?, 'Kelas CbtFeature Rapor', '2026/2027', 12, 1)")
+            ->execute([$majorId]);
+        $classId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', 'Siswa Rapor CbtFeature', 'student', 1)")
+            ->execute(['cbtfeature_rapor_' . uniqid()]);
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([(int)$this->db->lastInsertId(), $classId, 'CBTRAPOR' . time()]);
+        $studentId = (int)$this->db->lastInsertId();
+
+        $subjectA = (int)$this->db->query('SELECT id FROM subjects ORDER BY id ASC LIMIT 1')->fetchColumn();
+        $subjectB = (int)$this->db->query("SELECT id FROM subjects WHERE id <> {$subjectA} ORDER BY id ASC LIMIT 1")->fetchColumn();
+        $this->assertGreaterThan(0, $subjectB);
+        $subjectAName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$subjectA}")->fetchColumn();
+        $subjectBName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$subjectB}")->fetchColumn();
+
+        $first = $this->makeExam('CbtFeature rapor mapel A satu', [], $classId, $subjectA);
+        $second = $this->makeExam('CbtFeature rapor mapel A dua', [], $classId, $subjectA);
+        $third = $this->makeExam('CbtFeature rapor mapel B', [], $classId, $subjectB);
+        $this->makeSubmittedSession($first['exam_id'], $studentId, 80.0);
+        $this->makeSubmittedSession($second['exam_id'], $studentId, 60.0);
+        $this->makeSubmittedSession($third['exam_id'], $studentId, 90.0);
+
+        $html = $this->get('/admin/reports/leger', ['class_id' => $classId]);
+        $this->assertStringContainsString($subjectAName, $html);
+        $this->assertStringContainsString($subjectBName, $html);
+        $this->assertStringContainsString('70,0', $html);
+        $this->assertStringContainsString('90,0', $html);
+        $this->assertStringContainsString('76,7', $html);
+        $this->assertStringContainsString('80,0', $html);
+
+        $sheet = $this->captureXlsx('/admin/reports/leger/excel', ['class_id' => $classId])->getActiveSheet();
+        $headers = $sheet->rangeToArray('A1:' . $sheet->getHighestColumn() . '1')[0];
+        $column = null;
+        foreach ($headers as $index => $label) {
+            if ((string)$label === 'Nilai Rapor') {
+                $column = $index + 1;
+                break;
+            }
+        }
+        $this->assertNotNull($column);
+        $coordinate = Coordinate::stringFromColumnIndex($column) . '2';
+        $this->assertSame(80.0, (float)$sheet->getCell($coordinate)->getValue());
     }
 
     public function testLegerPicksBestAttemptByPercentage(): void
     {
         $this->actAsAdmin();
-        $f = $this->makeExam('CbtFeature leger percobaan terbaik');
-        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 80.0, 100.0);
-        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 75.0, 80.0);
+        $fixture = $this->makeLegerFixture('Percobaan');
+        $f = $this->makeExam('CbtFeature leger percobaan terbaik', [], $fixture['class_id'], $fixture['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 80.0, 100.0);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 75.0, 80.0);
 
-        $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
+        $html = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id']]);
         $this->assertStringContainsString('93,8', $html);
-        $this->assertStringContainsString('Skor asli 75,0 dari maks 80,0', $html);
     }
 
     public function testLegerRejectsUnknownClass(): void

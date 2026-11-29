@@ -278,24 +278,24 @@ final class ReportController
         ]);
     }
 
-    /** Leger nilai: matriks siswa x ujian untuk satu kelas. */
+    /** Leger nilai: rekap nilai mapel, rata-rata ujian, dan nilai rapor satu kelas. */
     public function leger(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');
         $classId = (int)($request->query('class_id', 0));
 
         $classes = $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
-        $matrix = null;
+        $summary = null;
         if ($classId > 0) {
             $this->assertLegerClass($classId);
-            $matrix = $this->legerMatrix($classId, $user);
+            $summary = $this->legerSummary($this->legerMatrix($classId, $user));
         }
 
         Response::view('admin/reports/leger', [
             'user' => $user,
             'classes' => $classes,
             'classId' => $classId,
-            'matrix' => $matrix,
+            'summary' => $summary,
             'csrf' => Csrf::token(),
         ]);
     }
@@ -325,7 +325,7 @@ final class ReportController
         }
 
         $examStmt = $this->db->prepare(
-            "SELECT e.id, e.title, sub.code AS subject_code
+            "SELECT e.id, e.title, sub.id AS subject_id, sub.code AS subject_code, sub.name AS subject_name
              FROM exam_classes ec
              JOIN exams e ON e.id = ec.exam_id
              JOIN subjects sub ON sub.id = e.subject_id
@@ -398,6 +398,82 @@ final class ReportController
         return $candidate['session_id'] > $current['session_id'];
     }
 
+    /** Satu baris per siswa, satu kolom per mapel, plus rata-rata ujian dan nilai rapor. */
+    private function legerSummary(array $matrix): array
+    {
+        $subjects = [];
+        $subjectIndex = [];
+        $examSubject = [];
+        foreach ($matrix['exams'] as $exam) {
+            $subjectId = (int)($exam['subject_id'] ?? 0);
+            $code = trim((string)($exam['subject_code'] ?? ''));
+            $name = trim((string)($exam['subject_name'] ?? ''));
+            $key = $subjectId > 0 ? 'id:' . $subjectId : 'name:' . $code . ':' . $name;
+            $label = trim($code . ' - ' . ($name !== '' ? $name : $code), ' -');
+
+            if (!isset($subjectIndex[$key])) {
+                $subjectIndex[$key] = count($subjects);
+                $subjects[] = [
+                    'key' => $key,
+                    'label' => $label !== '' ? $label : 'Mapel',
+                    'total' => 0,
+                ];
+            }
+
+            $index = $subjectIndex[$key];
+            $subjects[$index]['total']++;
+            $examSubject[(int)$exam['id']] = $key;
+        }
+
+        $rows = [];
+        foreach ($matrix['students'] as $i => $student) {
+            $studentId = (int)$student['id'];
+            $buckets = [];
+            $examSum = 0.0;
+            $examCount = 0;
+
+            foreach ($matrix['exams'] as $exam) {
+                $entry = $matrix['scores'][$studentId][(int)$exam['id']] ?? null;
+                if ($entry === null) {
+                    continue;
+                }
+
+                $examSum += $entry['percent'];
+                $examCount++;
+                $key = $examSubject[(int)$exam['id']];
+                $buckets[$key][] = $entry['percent'];
+            }
+
+            $subjectValues = [];
+            $raporSum = 0.0;
+            $raporCount = 0;
+            foreach ($subjects as $subject) {
+                $values = $buckets[$subject['key']] ?? [];
+                $final = $values !== [] ? round(array_sum($values) / count($values), 1) : null;
+                $subjectValues[$subject['key']] = [
+                    'final' => $final,
+                    'scored' => count($values),
+                    'total' => $subject['total'],
+                ];
+                if ($final !== null) {
+                    $raporSum += $final;
+                    $raporCount++;
+                }
+            }
+
+            $rows[] = [
+                'no' => $i + 1,
+                'student_number' => (string)$student['student_number'],
+                'full_name' => (string)$student['full_name'],
+                'subjects' => $subjectValues,
+                'average' => $examCount > 0 ? round($examSum / $examCount, 1) : null,
+                'rapor' => $raporCount > 0 ? round($raporSum / $raporCount, 1) : null,
+            ];
+        }
+
+        return ['subjects' => $subjects, 'rows' => $rows];
+    }
+
     public function exportLegerExcel(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');
@@ -408,36 +484,26 @@ final class ReportController
 
         $className = $this->assertLegerClass($classId);
 
-        $matrix = $this->legerMatrix($classId, $user);
-        $exams = $matrix['exams'];
-        $students = $matrix['students'];
-        $scoreMap = $matrix['scores'];
+        $summary = $this->legerSummary($this->legerMatrix($classId, $user));
+        $subjects = $summary['subjects'];
 
         $header = ['No', 'NIS', 'Nama Siswa'];
-        foreach ($exams as $e) {
-            $label = trim((string)($e['subject_code'] ?? '') . ' - ' . (string)($e['title'] ?? ''), ' -');
-            $header[] = $label;
+        foreach ($subjects as $subject) {
+            $header[] = $subject['label'];
         }
-        $header[] = 'Jumlah';
         $header[] = 'Rata-rata';
+        $header[] = 'Nilai Rapor';
 
         $data = [$header];
-        foreach ($students as $i => $s) {
-            $row = [$i + 1, (string)$s['student_number'], $s['full_name']];
-            $sum = 0.0;
-            $count = 0;
-            foreach ($exams as $e) {
-                $entry = $scoreMap[(int)$s['id']][(int)$e['id']] ?? null;
-                $score = $entry['percent'] ?? null;
-                $row[] = $score !== null ? $score : '-';
-                if ($score !== null) {
-                    $sum += $score;
-                    $count++;
-                }
+        foreach ($summary['rows'] as $row) {
+            $exportRow = [$row['no'], $row['student_number'], $row['full_name']];
+            foreach ($subjects as $subject) {
+                $cell = $row['subjects'][$subject['key']];
+                $exportRow[] = $cell['final'] !== null ? $cell['final'] : '-';
             }
-            $row[] = $count > 0 ? round($sum, 1) : '-';
-            $row[] = $count > 0 ? round($sum / $count, 1) : '-';
-            $data[] = $row;
+            $exportRow[] = $row['average'] !== null ? $row['average'] : '-';
+            $exportRow[] = $row['rapor'] !== null ? $row['rapor'] : '-';
+            $data[] = $exportRow;
         }
 
         $filename = 'leger-' . preg_replace('/[^A-Za-z0-9]+/', '-', strtolower($className)) . '-' . date('Ymd-His') . '.xlsx';

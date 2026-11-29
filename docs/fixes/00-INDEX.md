@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (273 tests, 1455 assertions).
+Status: Selesai, seluruh suite pengujian lulus (274 tests, 1467 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -63,6 +63,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 50 | [50-leger-tiga-tampilan.md](50-leger-tiga-tampilan.md) | Opsi tiga tampilan Leger Nilai. Dibatalkan oleh Fix 52, catatan disimpan sebagai riwayat audit | `ReportController.php`, `leger.php`, `app.css`, tes |
 | 51 | [51-leger-tab-ringan-tanpa-dropdown-kelas.md](51-leger-tab-ringan-tanpa-dropdown-kelas.md) | Dropdown kelas diganti tab kelas dan gaya tab garis bawah. Dibatalkan oleh Fix 52, catatan disimpan sebagai riwayat audit | `leger.php`, `app.css`, tes |
 | 52 | [52-kembalikan-leger-tanpa-tab.md](52-kembalikan-leger-tanpa-tab.md) | Leger Nilai dikembalikan ke tampilan Fix 49: satu matriks dengan dropdown `Pilih Kelas`, tanpa tab. Perbaikan tes token deterministik tetap dipertahankan | `ReportController.php`, `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `00-INDEX.md` |
+| 53 | [53-leger-rekap-mapel-dan-nilai-rapor.md](53-leger-rekap-mapel-dan-nilai-rapor.md) | Leger Nilai menjadi satu tabel ringkas per kelas: satu kolom per mapel, `Rata-rata` nilai ujian, dan `Nilai Rapor` sebagai rata-rata nilai akhir mapel. Ekspor mengikuti tabel dan fixture tes diisolasi | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -151,10 +152,13 @@ memiliki satu file catatan tersendiri di folder ini.
   tanpa gagal.
 - `tests/Integration/ExamWebRoutesTest.php`: pemeriksaan token aktif memakai
   pencarian judul supaya tidak bergantung pada halaman daftar ujian.
+- `tests/Integration/CbtFeaturesWebRoutesTest.php`: fixture Leger memakai kelas
+  dan siswa baru agar agregat per mapel tidak bercampur sesi uji lain. Tes baru
+  memeriksa kolom mapel, `Rata-rata`, dan `Nilai Rapor`.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (273 tests, 1455 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (274 tests, 1467 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18),

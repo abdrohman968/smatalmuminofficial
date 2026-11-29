@@ -4,9 +4,12 @@ ob_start();
  * @var array $user
  * @var array $classes
  * @var int $classId
- * @var array|null $matrix
+ * @var array|null $summary
  */
-$matrix = $matrix ?? null;
+$summary = $summary ?? null;
+$esc = static fn ($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+$fmt = static fn ($value): string => $value !== null ? number_format((float)$value, 1, ',', '.') : '-';
+$hasData = $summary !== null && $summary['subjects'] !== [] && $summary['rows'] !== [];
 ?>
 <div class="page-head">
     <div class="page-title">
@@ -16,10 +19,10 @@ $matrix = $matrix ?? null;
             </span>
             Leger Nilai
         </h1>
-        <p>Matriks nilai seluruh siswa satu kelas untuk semua ujian. Nilai tiap ujian disetarakan ke skala 100 berdasarkan nilai maksimum sesi.</p>
+        <p>Rekap nilai tiap mapel untuk satu kelas. Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
     </div>
     <div class="page-actions">
-        <?php if ($matrix !== null && $matrix['exams'] !== []): ?>
+        <?php if ($hasData): ?>
             <a href="/admin/reports/leger/excel?class_id=<?= $classId ?>" class="btn btn-secondary">
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
                 Excel
@@ -33,31 +36,21 @@ $matrix = $matrix ?? null;
         <select name="class_id" class="filter-select" aria-label="Pilih kelas">
             <option value="">Pilih Kelas</option>
             <?php foreach ($classes as $c): ?>
-                <option value="<?= (int)$c['id'] ?>" <?= $classId === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$c['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                <option value="<?= (int)$c['id'] ?>" <?= $classId === (int)$c['id'] ? 'selected' : '' ?>><?= $esc($c['name']) ?></option>
             <?php endforeach; ?>
         </select>
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>
 
-<?php if ($classId <= 0 || $matrix === null): ?>
+<?php if (!$hasData): ?>
     <div class="card" style="padding:0;">
         <div class="empty-state" style="border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);margin:16px;background:#fbfcfc;">
             <span class="empty-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
             </span>
-            <h3>Pilih Kelas</h3>
-            <p>Pilih kelas untuk menampilkan leger nilainya.</p>
-        </div>
-    </div>
-<?php elseif ($matrix['exams'] === [] || $matrix['students'] === []): ?>
-    <div class="card" style="padding:0;">
-        <div class="empty-state" style="border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);margin:16px;background:#fbfcfc;">
-            <span class="empty-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
-            </span>
-            <h3>Leger Belum Tersedia</h3>
-            <p>Belum ada ujian aktif atau siswa pada kelas ini.</p>
+            <h3><?= $summary === null ? 'Pilih Kelas' : 'Leger Belum Tersedia' ?></h3>
+            <p><?= $summary === null ? 'Pilih kelas untuk menampilkan leger nilainya.' : 'Belum ada ujian aktif atau siswa pada kelas ini.' ?></p>
         </div>
     </div>
 <?php else: ?>
@@ -69,49 +62,34 @@ $matrix = $matrix ?? null;
                         <th style="width:56px;">NO</th>
                         <th style="width:110px;">NIS</th>
                         <th style="width:200px;">NAMA SISWA</th>
-                        <?php foreach ($matrix['exams'] as $e): ?>
-                            <?php
-                            $examLabel = trim((string)($e['subject_code'] ?? '') . ' - ' . (string)($e['title'] ?? ''), ' -');
-                            $examTip = $examLabel === '' ? 'Nilai skala 100' : $examLabel . ' (nilai skala 100)';
-                            ?>
-                            <th style="min-width:110px;" data-tip="<?= htmlspecialchars($examTip, ENT_QUOTES, 'UTF-8') ?>">
-                                <div style="max-width:130px;white-space:normal;line-height:1.3;"><?= htmlspecialchars($examLabel, ENT_QUOTES, 'UTF-8') ?></div>
+                        <?php foreach ($summary['subjects'] as $subject): ?>
+                            <th style="min-width:130px;" data-tip="Rata-rata ujian pada mapel ini, skala 100">
+                                <div style="max-width:150px;white-space:normal;line-height:1.3;"><?= $esc($subject['label']) ?></div>
                             </th>
                         <?php endforeach; ?>
-                        <th style="width:90px;">JUMLAH</th>
                         <th style="width:110px;">RATA-RATA</th>
+                        <th style="width:130px;">NILAI RAPOR</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($matrix['students'] as $i => $s): ?>
-                        <?php
-                        $sum = 0.0;
-                        $count = 0;
-                        foreach ($matrix['exams'] as $e) {
-                            $entry = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null;
-                            if ($entry !== null) {
-                                $sum += $entry['percent'];
-                                $count++;
-                            }
-                        }
-                        ?>
+                    <?php foreach ($summary['rows'] as $row): ?>
                         <tr>
-                            <td><span class="row-index"><?= $i + 1 ?></span></td>
-                            <td class="cell-muted"><?= htmlspecialchars((string)$s['student_number'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><span class="cell-title"><?= htmlspecialchars((string)$s['full_name'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <?php foreach ($matrix['exams'] as $e): ?>
+                            <td><span class="row-index"><?= (int)$row['no'] ?></span></td>
+                            <td class="cell-muted"><?= $esc($row['student_number']) ?></td>
+                            <td><span class="cell-title"><?= $esc($row['full_name']) ?></span></td>
+                            <?php foreach ($summary['subjects'] as $subject): ?>
                                 <?php
-                                $entry = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null;
-                                $scoreTip = $entry !== null
-                                    ? 'Skor asli ' . number_format($entry['score'], 1, ',', '.') . ' dari maks ' . number_format($entry['max'], 1, ',', '.')
-                                    : '';
+                                $cell = $row['subjects'][$subject['key']];
+                                $cellTip = $cell['scored'] > 0
+                                    ? 'Rata-rata ' . $cell['scored'] . ' ujian dinilai dari ' . $cell['total'] . ' ujian pada mapel ini'
+                                    : 'Belum ada ujian selesai pada mapel ini';
                                 ?>
-                                <td class="cell-muted" style="text-align:center;" <?= $scoreTip !== '' ? 'data-tip="' . htmlspecialchars($scoreTip, ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
-                                    <?= $entry !== null ? number_format($entry['percent'], 1, ',', '.') : '-' ?>
+                                <td class="cell-muted" style="text-align:center;" data-tip="<?= $esc($cellTip) ?>">
+                                    <?= $fmt($cell['final']) ?>
                                 </td>
                             <?php endforeach; ?>
-                            <td style="text-align:center;"><strong><?= $count > 0 ? number_format($sum, 1, ',', '.') : '-' ?></strong></td>
-                            <td style="text-align:center;"><?= $count > 0 ? number_format($sum / $count, 1, ',', '.') : '-' ?></td>
+                            <td style="text-align:center;"><strong><?= $fmt($row['average']) ?></strong></td>
+                            <td style="text-align:center;"><strong><?= $fmt($row['rapor']) ?></strong></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
