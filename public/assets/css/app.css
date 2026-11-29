@@ -5360,16 +5360,27 @@ label.upload-zone { cursor: pointer; }
 /* ==========================================================================
    Leger Nilai: filter dan kartu statistik ringkas, fokus ke tabel
    ========================================================================== */
-.filter-card--leger { padding: 10px 14px; margin-bottom: 10px; }
+.filter-card--leger { padding: 10px 14px; margin-bottom: 10px; --leger-control-h: 34px; }
 .filter-card--leger .filter-grid { gap: 8px; }
 .filter-card--leger .filter-select {
-    min-height: 34px;
+    height: var(--leger-control-h);
+    min-height: var(--leger-control-h);
     padding: 4px 32px 4px 11px;
     font-size: 13px;
+    border-radius: var(--radius-md);
+    background-color: #f7f9fa;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
     background-position: right 10px center;
     background-size: 16px 16px;
 }
-.filter-card--leger .search-box { min-height: 34px; padding: 0 11px; gap: 8px; }
+.filter-card--leger .search-box {
+    height: var(--leger-control-h);
+    min-height: var(--leger-control-h);
+    padding: 0 11px;
+    gap: 8px;
+    border-radius: var(--radius-md);
+}
 .filter-card--leger .search-box input { font-size: 13px; }
 .filter-card--leger .search-box svg { width: 15px; height: 15px; }
 
@@ -5393,9 +5404,9 @@ label.upload-zone { cursor: pointer; }
 
 @media (max-width: 720px) {
     /* 16px tetap dipakai di ponsel agar fokus input tidak memperbesar layar. */
+    .filter-card--leger { --leger-control-h: 44px; }
     .filter-card--leger .filter-select,
-    .filter-card--leger .search-box input { min-height: 44px; font-size: 16px; }
-    .filter-card--leger .search-box { min-height: 44px; }
+    .filter-card--leger .search-box input { font-size: 16px; }
     .stats-grid--leger { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
     .stats-grid--leger .stat-card { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; }
     .stats-grid--leger .stat-icon { width: 26px; height: 26px; }
