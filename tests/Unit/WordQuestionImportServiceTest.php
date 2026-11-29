@@ -230,6 +230,102 @@ final class WordQuestionImportServiceTest extends TestCase
         }
     }
 
+    public function testOptionLettersFollowTheDocumentInsteadOfBeingRenumbered(): void
+    {
+        $path = $this->createParagraphDocx('opsi_tidak_berurutan.docx', [
+            'Mata Pelajaran: PAI',
+            'Nomor 1',
+            'Soal dengan opsi yang tidak berurutan.',
+            'A. Opsi A asli',
+            'C. Opsi C asli',
+            'D. Opsi D asli',
+            'Kunci: C',
+            'Nomor 2',
+            'Soal dengan urutan opsi tertukar.',
+            'A. Opsi A asli',
+            'C. Opsi C asli',
+            'B. Opsi B asli',
+            'D. Opsi D asli',
+            'Kunci: B',
+            'Nomor 3',
+            'Soal dengan opsi A ganda.',
+            'A. Opsi A pertama',
+            'A. Opsi A kedua',
+            'B. Opsi B asli',
+            'Kunci: A',
+        ]);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'SOAL PSAS PAI KELAS 10.docx',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+
+            $this->assertSame(3, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+
+            $this->assertSame(
+                ['A', 'C', 'D'],
+                array_column($preview['valid_rows'][0]['options'], 'option_key')
+            );
+            $this->assertSame(
+                ['<p>Opsi A asli</p>', '<p>Opsi C asli</p>', '<p>Opsi D asli</p>'],
+                array_column($preview['valid_rows'][0]['options'], 'option_text')
+            );
+            $this->assertSame('C', $preview['valid_rows'][0]['correct_answer']);
+            $this->assertSame(1, (int)$preview['valid_rows'][0]['options'][1]['is_correct']);
+
+            $this->assertSame(
+                ['A', 'B', 'C', 'D'],
+                array_column($preview['valid_rows'][1]['options'], 'option_key')
+            );
+            $this->assertSame('<p>Opsi B asli</p>', $preview['valid_rows'][1]['options'][1]['option_text']);
+            $this->assertSame('B', $preview['valid_rows'][1]['correct_answer']);
+
+            $this->assertSame(
+                ['A', 'B'],
+                array_column($preview['valid_rows'][2]['options'], 'option_key')
+            );
+            $this->assertSame('<p>Opsi A pertama</p>', $preview['valid_rows'][2]['options'][0]['option_text']);
+            $this->assertNotEmpty(array_filter(
+                (array)$preview['warnings'],
+                static fn(string $warning): bool => str_contains($warning, 'Opsi A ditemukan lebih dari satu')
+            ));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testAutoNumberedOptionLettersKeepFullOptionText(): void
+    {
+        $path = $this->createAutoNumberedOptionDocx();
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'SOAL PSAS PJOK KELAS 10.docx',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+
+            $this->assertSame(1, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            $this->assertSame(
+                ['A', 'B', 'C'],
+                array_column($preview['valid_rows'][0]['options'], 'option_key')
+            );
+            $this->assertSame(
+                ['<p>Opsi pertama</p>', '<p>Opsi kedua</p>', '<p>Opsi ketiga</p>'],
+                array_column($preview['valid_rows'][0]['options'], 'option_text')
+            );
+            $this->assertSame('C', $preview['valid_rows'][0]['correct_answer']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     /** Docx dengan nomor soal dari numbering Word, bukan teks "1." literal. */
     private function createNumberedDocx(): string
     {
@@ -268,6 +364,63 @@ final class WordQuestionImportServiceTest extends TestCase
             ['B. Menyebabkan cedera', false],
             ['Kunci: A', false],
             ['Jelaskan manfaat pendinginan!', true],
+        ];
+        $body = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>';
+        foreach ($paragraphs as [$text, $numbered]) {
+            $numPr = $numbered
+                ? '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+                : '';
+            $body .= '<w:p>' . $numPr . '<w:r><w:t xml:space="preserve">'
+                . htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</w:t></w:r></w:p>';
+        }
+        $body .= '</w:body></w:document>';
+        $zip->addFromString('word/document.xml', $body);
+        $zip->close();
+
+        return $path;
+    }
+
+    private function createAutoNumberedOptionDocx(): string
+    {
+        $path = $this->tempDir . DIRECTORY_SEPARATOR . 'opsi_numbering.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/numbering.xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>'
+            . '<w:numFmt w:val="upperLetter"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>'
+            . '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'
+        );
+
+        $paragraphs = [
+            ['Mata Pelajaran: PJOK', false],
+            ['Nomor 1', false],
+            ['Soal dengan opsi memakai numbering otomatis Word.', false],
+            ['Opsi pertama', true],
+            ['Opsi kedua', true],
+            ['Opsi ketiga', true],
+            ['Kunci: C', false],
         ];
         $body = '<?xml version="1.0" encoding="UTF-8"?>'
             . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>';

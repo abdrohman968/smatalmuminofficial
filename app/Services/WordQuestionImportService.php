@@ -1183,6 +1183,25 @@ final class WordQuestionImportService
             }
         }
 
+        // Huruf asli dari naskah dipertahankan. Opsi yang disalin tidak
+        // berurutan (misalnya A, C, D) tidak boleh diberi huruf ulang A, B, C.
+        $seenLetters = [];
+        $orderedOptions = [];
+        foreach ($chosenOptions as $opt) {
+            $letter = (string)($opt['letter'] ?? '');
+            if ($letter === '') {
+                continue;
+            }
+            if (isset($seenLetters[$letter])) {
+                $warnings[] = 'Opsi ' . $letter . ' ditemukan lebih dari satu; yang pertama dipakai.';
+                continue;
+            }
+            $seenLetters[$letter] = true;
+            $orderedOptions[$letter] = $opt;
+        }
+        ksort($orderedOptions, SORT_STRING);
+        $chosenOptions = array_values($orderedOptions);
+
         if ($matchingPairs !== [] && $this->looksLikeMatching($this->composeHtml(array_merge($parts, $bodyParts)))) {
             $questionType = 'matching';
             $options = [];
@@ -1197,9 +1216,9 @@ final class WordQuestionImportService
             $correctDisplay = count($options) . ' pasangan';
         } elseif ($chosenOptions !== []) {
             $options = [];
-            foreach ($chosenOptions as $index => $opt) {
+            foreach ($chosenOptions as $opt) {
                 $options[] = [
-                    'option_key' => chr(65 + $index),
+                    'option_key' => (string)$opt['letter'],
                     'option_text' => HtmlSanitizer::sanitize($this->composeHtml($opt['parts'])),
                     'match_text' => null,
                     'is_correct' => 0,
@@ -1213,18 +1232,18 @@ final class WordQuestionImportService
             }
 
             if ($key === '') {
-                $boldIndex = null;
-                foreach ($chosenOptions as $index => $opt) {
+                $boldLetter = null;
+                foreach ($chosenOptions as $opt) {
                     if (!empty($opt['bold'])) {
-                        if ($boldIndex !== null) {
-                            $boldIndex = null;
+                        if ($boldLetter !== null) {
+                            $boldLetter = null;
                             break;
                         }
-                        $boldIndex = $index;
+                        $boldLetter = (string)$opt['letter'];
                     }
                 }
-                if ($boldIndex !== null) {
-                    $key = chr(65 + $boldIndex);
+                if ($boldLetter !== null) {
+                    $key = $boldLetter;
                     $warnings[] = 'Kunci tidak eksplisit; ditebak dari opsi yang ditebalkan/digarisi bawah: ' . $key . '. Periksa kembali.';
                 }
             }
@@ -1414,18 +1433,22 @@ final class WordQuestionImportService
             '/^\s*[\[(]\s*([A-Ha-h])\s*[\])]\s*(.+)$/u',
         ];
         foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $text, $m) !== 1) {
-                continue;
+            // Huruf opsi bisa berasal dari numbering otomatis Word, bukan isi paragraf.
+            foreach ([true, false] as $fromInner) {
+                $source = $fromInner ? $inner : $text;
+                if (preg_match($pattern, $source, $m) !== 1) {
+                    continue;
+                }
+                $body = trim($m[2]);
+                if ($body === '' || $this->looksLikeSectionHeading($body)) {
+                    continue;
+                }
+                $prefixLength = mb_strlen($m[0]) - mb_strlen($body);
+                return [
+                    'letter' => strtoupper($m[1]),
+                    'inner' => $fromInner ? $this->stripTextPrefix($inner, $prefixLength) : $inner,
+                ];
             }
-            $body = trim($m[2]);
-            if ($body === '' || $this->looksLikeSectionHeading($body)) {
-                return null;
-            }
-            $prefixLength = mb_strlen($m[0]) - mb_strlen($body);
-            return [
-                'letter' => strtoupper($m[1]),
-                'inner' => $this->stripTextPrefix($inner, $prefixLength),
-            ];
         }
         return null;
     }

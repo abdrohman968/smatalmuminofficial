@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (307 tests, 1716 assertions).
+Status: Selesai, seluruh suite pengujian lulus (309 tests, 1733 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -81,6 +81,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 68 | [68-template-import-tahan-salah-format.md](68-template-import-tahan-salah-format.md) | Parser Excel mencari lembar/header data di semua sheet sehingga template yang disimpan dari lembar Petunjuk tetap terbaca; kedua template diperjelas, contoh Word memakai kunci inline | `QuestionImportService.php`, `WordQuestionImportService.php`, tes import |
 | 69 | [69-format-word-tanpa-penanda-tipe.md](69-format-word-tanpa-penanda-tipe.md) | Format Word alternatif tanpa penanda tipe didukung: penanda area soal memisahkan petunjuk, `Nomor 1` dikenali, enam tipe tetap terdeteksi otomatis | `WordQuestionImportService.php`, `Template_Soal_CBT.docx`, tes import |
 | 70 | [70-format-template-excel-word-diperbarui.md](70-format-template-excel-word-diperbarui.md) | Template Word bawaan memakai format tanpa penanda tipe (halaman 1 petunjuk, halaman 2 area soal, 6 contoh otomatis); petunjuk Excel menambahkan deteksi otomatis untuk kolom `tipe_soal` | `WordQuestionImportService.php`, `QuestionImportService.php`, tes import |
+| 71 | [71-opsi-jawaban-word-mengikuti-huruf-asli.md](71-opsi-jawaban-word-mengikuti-huruf-asli.md) | Opsi Word tidak lagi diberi huruf ulang atau kehilangan karakter awal: huruf asli dipertahankan, numbering otomatis Word terbaca utuh, huruf ganda memunculkan peringatan | `WordQuestionImportService.php`, tes import |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -221,10 +222,13 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/WordQuestionImportServiceTest.php`: penanda area soal mengabaikan
   judul petunjuk bernomor, `Nomor 1` baris sendiri dikenali, enam tipe terdeteksi
   tanpa penanda tipe, template unduhan tetap 6 butir valid tanpa penanda.
+- `tests/Unit/WordQuestionImportServiceTest.php`: huruf opsi asli tetap dipakai
+  walau opsi diskip atau diurutkan ulang, huruf ganda diperingatkan, dan opsi
+  dengan numbering otomatis Word tidak kehilangan teks awalnya.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (307 tests, 1716 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (309 tests, 1733 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
