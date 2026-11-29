@@ -53,7 +53,7 @@ final class ReportWebRoutesTest extends TestCase
         $this->db->prepare("INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 20.00)")->execute([$this->examId, $qId]);
 
         // Create session
-        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, score, max_score) VALUES (?, ?, 'submitted', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE), 20.00, 20.00)");
+        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, score, max_score) VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE), 20.00, 20.00)");
         $sStmt->execute([$this->examId, $studentId]);
         $this->sessionId = (int)$this->db->lastInsertId();
 
@@ -104,10 +104,10 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Analisis Butir Soal', $output);
     }
 
-    public function testRecapViewShowsSubmissionTimeInJakarta(): void
+    public function testRecapViewShowsStoredLocalTime(): void
     {
         $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
-            ->execute(['2026-11-29 00:30:00', $this->sessionId]);
+            ->execute(['2026-11-29 07:30:00', $this->sessionId]);
 
         ob_start();
         $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/recap"]);
@@ -118,7 +118,7 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('Kirim 29 Nov 2026 00:30', $output);
     }
 
-    public function testResultsViewShowsSubmissionTimeInJakarta(): void
+    public function testResultsViewShowsStoredLocalTime(): void
     {
         $studentStmt = $this->db->prepare(
             'SELECT st.id, st.nisn FROM exam_sessions es JOIN students st ON st.id = es.student_id WHERE es.id = ?'
@@ -130,7 +130,7 @@ final class ReportWebRoutesTest extends TestCase
         $searchNisn = 'REPORTTZ' . $this->sessionId;
 
         $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
-            ->execute(['2026-11-28 16:30:00', $this->sessionId]);
+            ->execute(['2026-11-28 23:30:00', $this->sessionId]);
         $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$searchNisn, $studentId]);
 
         try {
@@ -300,7 +300,7 @@ final class ReportWebRoutesTest extends TestCase
         $this->db->exec("DELETE FROM exams WHERE title LIKE 'Report Pag Test %'");
 
         $insExam = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, ?, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 60, 'published')");
-        $insSession = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, score, max_score) VALUES (?, ?, 'submitted', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE), 20.00, 20.00)");
+        $insSession = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, score, max_score) VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE), 20.00, 20.00)");
         for ($i = 1; $i <= 31; $i++) {
             $insExam->execute([$subId, $this->adminId, 'Report Pag Test ' . $i]);
             $insExam->closeCursor();

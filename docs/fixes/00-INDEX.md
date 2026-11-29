@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (268 tests, 1441 assertions).
+Status: Selesai, seluruh suite pengujian lulus (269 tests, 1441 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -56,20 +56,22 @@ memiliki satu file catatan tersendiri di folder ini.
 | 43 | [43-audit-jadwal-ujian-validasi-dan-pengamanan.md](43-audit-jadwal-ujian-validasi-dan-pengamanan.md) | Sisa 13 temuan audit Jadwal Ujian: validasi kelas/batas server, publish aman, token hanya tampil sekali, rate-limit tebakan, guard sesi aktif antar-TOR, rotasi transaksional, status kedaluwarsa, audit token awal | `ExamController.php`, `ExamRepository.php`, `ExamService.php`, `TokenService.php`, `StudentExamController.php`, `TokenAttemptLimiter.php`, views exams, tes |
 | 44 | [44-audit-monitoring-akurasi-dan-pengamanan.md](44-audit-monitoring-akurasi-dan-pengamanan.md) | Audit Monitoring: sesi terakhir per siswa, scope siswa belum mulai, filter mapel konsisten, poll ringan, batas waktu add-time/reset, presensi dan reset massal valid, checkbox massal sesuai status, indeks sesi baru | `MonitoringController.php`, `MonitoringService.php`, `monitoring/index.php`, migrasi `000071`, schema, tes |
 | 45 | [45-backup-harian-dan-panduan-restore.md](45-backup-harian-dan-panduan-restore.md) | Backup harian lengkap: dump database + arsip uploads/proctor + manifest SHA-256 + rotasi + restore berkas aman, penjadwalan cron/Task Scheduler, dan panduan restore | `BackupBundleService.php`, `bin/backup-daily`, `bin/console`, `scripts/`, `docs/BACKUP-RESTORE.md`, tes |
-| 46 | [46-audit-hasil-ujian-zona-waktu.md](46-audit-hasil-ujian-zona-waktu.md) | Audit Hasil Ujian: waktu selesai dan tanggal cetak disimpan UTC tetapi ditampilkan sebagai WIB tanpa konversi, sehingga mundur 7 jam di tabel, Excel, PDF, rekap, dan PDF per siswa | `DisplayTime.php`, `ReportController.php`, `ReportService.php`, `results.php`, `recap.php`, tes |
-| 47 | [47-hasil-ujian-filter-mapel-dan-kerapian.md](47-hasil-ujian-filter-mapel-dan-kerapian.md) | Tindak lanjut Hasil Ujian: label zona waktu Asia/Jakarta, empty state seimbang, kolom NO dengan nomor berlanjut, dan filter jurusan diganti filter mapel | `results.php`, `ReportController.php`, `ReportService.php`, tes |
+| 46 | [46-audit-hasil-ujian-zona-waktu.md](46-audit-hasil-ujian-zona-waktu.md) | Audit Hasil Ujian: waktu selesai dan tanggal cetak disimpan UTC tetapi ditampilkan sebagai WIB tanpa konversi, sehingga mundur 7 jam di tabel, Excel, PDF, rekap, dan PDF per siswa. Pendekatan konversi disupersede Fix 48 | `DisplayTime.php`, `ReportController.php`, `ReportService.php`, `results.php`, `recap.php`, tes |
+| 47 | [47-hasil-ujian-filter-mapel-dan-kerapian.md](47-hasil-ujian-filter-mapel-dan-kerapian.md) | Tindak lanjut Hasil Ujian: label zona waktu Asia/Jakarta, empty state seimbang, kolom NO dengan nomor berlanjut, dan filter jurusan diganti filter mapel. Label konversi disupersede Fix 48 | `results.php`, `ReportController.php`, `ReportService.php`, tes |
+| 48 | [48-semua-waktu-lokal-wib.md](48-semua-waktu-lokal-wib.md) | Semua waktu aplikasi memakai Asia/Jakarta tanpa konversi runtime: sesi MySQL `+07:00`, `NOW()` menggantikan `UTC_TIMESTAMP()`, helper `LocalTime`, migrasi data sekali jalan `000072`, dan zona default PHP untuk web, CLI, serta tes | `Database.php`, `LocalTime.php`, `TokenService.php`, seluruh service/controller, `schema.sql`, migrasi `000010`/`000020`/`000072`, `bin/console`, `bin/backup-daily`, `phpunit.xml`, tes |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
 - `tests/Integration/ExamWebRoutesTest.php` — render tombol status dan tautan
   kelola token, POST publish, publish tanpa soal ditolak, `expires_at` token
-  tersimpan dalam UTC, serta create ujian oleh guru sesuai/pada luar mapel
-  yang diampu.
+  tersimpan sebagai waktu lokal, serta create ujian oleh guru sesuai/pada luar
+  mapel yang diampu.
 - `tests/Unit/QuestionRepositoryTest.php` — edit soal yang dipakai sesi tetap
   berhasil dan snapshot opsi lama tidak berubah.
 - `tests/Integration/MonitoringWebRoutesTest.php` — reset terpilih oleh guru
   sesuai scope, menu aktif detail monitoring, dan render event integritas aman.
-- `tests/Unit/TokenServiceTest.php` — konversi masa berlaku WIB → UTC.
+- `tests/Unit/TokenServiceTest.php` — masa berlaku WIB disimpan apa adanya dan
+  tanggal cacat tetap ditolak.
 - `tests/Integration/MasterDataWebRoutesTest.php` — sidebar tidak menampilkan
   menu Data Jurusan, tetapi route `/admin/majors` tetap render.
 - `tests/Unit/MediaServiceTest.php` — 2 kasus baru: `copyImage()` berhasil untuk JPG dan `copyImage()` null untuk file tidak ada.
@@ -132,17 +134,20 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/BackupBundleServiceTest.php`: bundle harian bisa diverifikasi,
   dump yang diubah atau arsip hilang ditolak, rotasi menyisakan bundle terakhir,
   proctor bisa disisihkan, dan ekstraksi menolak path zip tidak aman.
-- `tests/Unit/DisplayTimeTest.php`: waktu UTC dikonversi ke WIB, format tanggal
-  cetak eksplisit, dan nilai kosong menjadi `-`.
+- `tests/Unit/LocalTimeTest.php`: nilai database ditampilkan apa adanya tanpa
+  konversi, format tanggal cetak eksplisit, nilai kosong menjadi `-`, dan `now()`
+  mengikuti jam Asia/Jakarta.
 - `tests/Integration/ReportWebRoutesTest.php`: rekap dan daftar Hasil Ujian
-  menampilkan waktu selesai dalam Asia/Jakarta, bukan jam UTC mentah. Tes
+  menampilkan waktu selesai persis seperti nilai lokal yang tersimpan. Tes
   tambahan memeriksa label `Semua Mapel`, kolom NO, penomoran halaman 2, dan
   empty state yang memakai ikon serta judul.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (268 tests, 1441 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (269 tests, 1441 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
-`2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18) dan
-`2026_11_29_000071_add_monitoring_session_indexes.php` (lihat catatan 44).
+`2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18),
+`2026_11_29_000071_add_monitoring_session_indexes.php` (lihat catatan 44), dan
+`2026_11_29_000072_store_local_timezone.php` (lihat catatan 48). Ambil backup
+yang bisa dipulihkan sebelum menjalankan migrasi pada database produksi.

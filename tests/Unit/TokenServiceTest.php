@@ -46,17 +46,17 @@ final class TokenServiceTest extends TestCase
         Database::resetConnection();
     }
 
-    public function testConvertsJakartaWallClockExpiryToUtc(): void
+    public function testStoresJakartaWallClockExpiryAsLocalTime(): void
     {
-        $this->assertSame('2030-01-01 02:00:00', $this->service::toUtc('2030-01-01 09:00'));
-        $this->assertNull($this->service::toUtc('   '));
+        $this->assertSame('2030-01-01 09:00:00', $this->service::parseLocal('2030-01-01 09:00'));
+        $this->assertNull($this->service::parseLocal('   '));
     }
 
     public function testRejectsMalformedAndImpossibleWallClock(): void
     {
         foreach (['garbage', 'tomorrow', '2030-02-30 09:00'] as $raw) {
             try {
-                $this->service::toUtc($raw);
+                $this->service::parseLocal($raw);
                 $this->fail("Expected invalid date to be rejected: {$raw}");
             } catch (HttpException $e) {
                 $this->assertSame(422, $e->statusCode);

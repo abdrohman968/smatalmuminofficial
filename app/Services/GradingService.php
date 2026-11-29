@@ -313,7 +313,7 @@ final class GradingService
                 "UPDATE answers
                  SET awarded_points = ?,
                      graded_by = ?,
-                     graded_at = UTC_TIMESTAMP(),
+                     graded_at = NOW(),
                      feedback = ?
                  WHERE id = ?"
             );

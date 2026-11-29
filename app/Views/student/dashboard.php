@@ -92,7 +92,7 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
                 <span class="badge badge-info" style="flex:0 0 auto;"><?= htmlspecialchars((string)$exam['subject_code'], ENT_QUOTES, 'UTF-8') ?></span>
                 <div style="flex:1;min-width:0;">
                     <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars((string)$exam['title'], ENT_QUOTES, 'UTF-8') ?></div>
-                    <div class="cell-muted" style="font-size:12px;">Dibuka <?= (new \DateTimeImmutable((string)$exam['opens_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i') ?></div>
+                    <div class="cell-muted" style="font-size:12px;">Dibuka <?= \App\Core\LocalTime::format((string)$exam['opens_at']) ?></div>
                 </div>
                 <span class="badge badge-warning" style="flex:0 0 auto;">-<?= $countdown ?></span>
             </div>
@@ -141,8 +141,8 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
                         <?= htmlspecialchars((string)$exam['subject_name'], ENT_QUOTES, 'UTF-8') ?>
                     </div>
                     <div class="mt-2" style="font-size:12.5px;color:var(--ink-500);display:grid;gap:4px;">
-                        <span>Dibuka: <strong style="color:var(--ink-700);"><?= (new \DateTimeImmutable((string)$exam['opens_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i') ?></strong></span>
-                        <span>Ditutup: <strong style="color:var(--ink-700);"><?= (new \DateTimeImmutable((string)$exam['closes_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i') ?></strong></span>
+                        <span>Dibuka: <strong style="color:var(--ink-700);"><?= \App\Core\LocalTime::format((string)$exam['opens_at']) ?></strong></span>
+                        <span>Ditutup: <strong style="color:var(--ink-700);"><?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?></strong></span>
                     </div>
                 </div>
                 <div>

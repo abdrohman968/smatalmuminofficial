@@ -54,7 +54,7 @@ final class QuestionController
              JOIN exam_sessions s ON s.id = sq.session_id
              WHERE sq.image_path_snapshot = ?
                AND s.status = 'in_progress'
-               AND s.ends_at > UTC_TIMESTAMP()
+               AND s.ends_at > NOW()
              LIMIT 1"
         );
         $stmt->execute([$imagePath]);

@@ -70,7 +70,7 @@ final class AccountDocService
         $lines = [
             self::START_MARKER,
             '',
-            'Diperbarui otomatis: `' . gmdate('Y-m-d H:i') . ' UTC`',
+            'Diperbarui otomatis: `' . date('Y-m-d H:i') . ' Asia/Jakarta`',
             '',
             '| No | Username | Nama Lengkap | Peran | NISN / NIP | Status |',
             '|---:|---|---|---|---|---|',

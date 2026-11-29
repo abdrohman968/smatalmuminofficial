@@ -54,7 +54,7 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->db->prepare("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)")->execute([$this->examId, $classId]);
 
         // Create session
-        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))");
+        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))");
         $sStmt->execute([$this->examId, $studentId]);
         $this->sessionId = (int)$this->db->lastInsertId();
 
@@ -283,7 +283,7 @@ final class MonitoringWebRoutesTest extends TestCase
 
     public function testAddTimeRouteRejectsClosedExamWindow(): void
     {
-        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
 
         try {
@@ -376,7 +376,7 @@ final class MonitoringWebRoutesTest extends TestCase
         $studentId = (int)$this->db->query("SELECT student_id FROM exam_sessions WHERE id = {$this->sessionId}")->fetchColumn();
         $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         )->execute([$otherExamId, $studentId]);
 
         ob_start();

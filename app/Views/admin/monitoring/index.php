@@ -92,7 +92,7 @@ ob_start();
                     <?php foreach ($rows as $r): ?>
                         <?php
                         $lastActivity = $r['last_heartbeat_at'] ?: $r['started_at'];
-                        $lastTs = $lastActivity ? strtotime($lastActivity . ' UTC') : null;
+                        $lastTs = $lastActivity ? strtotime((string)$lastActivity) : null;
                         $isOnline = $r['session_status'] === 'in_progress' && $lastTs !== null && (time() - $lastTs) <= 60;
                         $sessionId = (int)($r['session_id'] ?? 0);
                         $hasSession = $sessionId > 0;

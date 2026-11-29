@@ -81,7 +81,7 @@ final class ExamRepository
                           FROM exam_classes ec WHERE ec.exam_id = e.id) AS class_ids,
                        (SELECT COUNT(*) FROM exam_tokens t
                          WHERE t.exam_id = e.id AND t.status = 'active'
-                         AND (t.expires_at IS NULL OR t.expires_at > UTC_TIMESTAMP())
+                         AND (t.expires_at IS NULL OR t.expires_at > NOW())
                             AND (t.usage_limit IS NULL OR t.usage_count < t.usage_limit)) AS usable_tokens_count
                 FROM exams e
                 JOIN subjects s ON s.id = e.subject_id
@@ -119,7 +119,7 @@ final class ExamRepository
                     (SELECT COUNT(*) FROM exam_sessions es WHERE es.exam_id = e.id AND es.status = 'in_progress') AS active_sessions_count,
                     (SELECT COUNT(*) FROM exam_tokens t
                       WHERE t.exam_id = e.id AND t.status = 'active'
-                      AND (t.expires_at IS NULL OR t.expires_at > UTC_TIMESTAMP())
+                      AND (t.expires_at IS NULL OR t.expires_at > NOW())
                             AND (t.usage_limit IS NULL OR t.usage_count < t.usage_limit)) AS usable_tokens_count
              FROM exams e
              JOIN subjects s ON s.id = e.subject_id

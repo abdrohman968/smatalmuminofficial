@@ -153,7 +153,7 @@ final class MonitoringController
         $sql = "SELECT s.id AS student_id, u.full_name, s.nisn, s.student_number, c.name AS class_name,
                        ls.id AS session_id, ls.exam_id, ls.status AS session_status,
                        ls.last_heartbeat_at, ls.started_at, ls.answered_count, ls.warning_count, e.title AS exam_title,
-                       TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), ls.ends_at) AS remaining_seconds,
+                       TIMESTAMPDIFF(SECOND, NOW(), ls.ends_at) AS remaining_seconds,
                        COALESCE(qp.total_questions, 0) AS exam_total_questions
                 {$baseFrom}
                 LEFT JOIN (
@@ -224,15 +224,15 @@ final class MonitoringController
              SET ls.status = 'in_progress',
                  ls.device_hash = NULL,
                  ls.ends_at = CASE
-                     WHEN ls.ends_at > UTC_TIMESTAMP() THEN ls.ends_at
-                     ELSE LEAST(DATE_ADD(UTC_TIMESTAMP(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
+                     WHEN ls.ends_at > NOW() THEN ls.ends_at
+                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
                  END,
-                 ls.last_heartbeat_at = UTC_TIMESTAMP(),
-                 ls.updated_at = UTC_TIMESTAMP()
+                 ls.last_heartbeat_at = NOW(),
+                 ls.updated_at = NOW()
              WHERE ls.id IN ({$placeholders})
                AND ls.status IN ('expired', 'cancelled')
                AND e.status = 'published'
-               AND e.closes_at > UTC_TIMESTAMP(){$scopeWhere}"
+               AND e.closes_at > NOW(){$scopeWhere}"
         );
         // Placeholder session_ids lebih dulu di SQL, diikuti scope guru.
         $stmt->execute(array_merge($ids, $scopeParams));
@@ -264,14 +264,14 @@ final class MonitoringController
              SET ls.status = 'in_progress',
                  ls.device_hash = NULL,
                  ls.ends_at = CASE
-                     WHEN ls.ends_at > UTC_TIMESTAMP() THEN ls.ends_at
-                     ELSE LEAST(DATE_ADD(UTC_TIMESTAMP(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
+                     WHEN ls.ends_at > NOW() THEN ls.ends_at
+                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
                  END,
-                 ls.last_heartbeat_at = UTC_TIMESTAMP(),
-                 ls.updated_at = UTC_TIMESTAMP()
+                 ls.last_heartbeat_at = NOW(),
+                 ls.updated_at = NOW()
              WHERE ls.status IN ('expired', 'cancelled')
                AND e.status = 'published'
-               AND e.closes_at > UTC_TIMESTAMP(){$scopeWhere}"
+               AND e.closes_at > NOW(){$scopeWhere}"
         );
         $stmt->execute($scopeParams);
         $affected = $stmt->rowCount();
@@ -294,7 +294,7 @@ final class MonitoringController
         Response::json([
             'ok' => true,
             'metrics' => $summary['metrics'],
-            'server_time' => gmdate('c'),
+            'server_time' => date('c'),
         ]);
     }
 

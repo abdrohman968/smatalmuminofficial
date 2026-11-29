@@ -2,7 +2,7 @@
 -- Migrasi aditif di atas baseline 2026_11_14_000010_baseline_platform.sql.
 
 SET NAMES utf8mb4;
-SET time_zone = '+00:00';
+SET time_zone = '+07:00';
 
 CREATE TABLE IF NOT EXISTS `school_profile` (
   `id` tinyint unsigned NOT NULL DEFAULT '1',

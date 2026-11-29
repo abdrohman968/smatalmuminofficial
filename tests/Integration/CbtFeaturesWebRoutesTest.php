@@ -203,7 +203,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
     {
         $stmt = $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, submitted_at, score, max_score)
-             VALUES (?, ?, 'submitted', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE), UTC_TIMESTAMP(), ?, ?)"
+             VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE), NOW(), ?, ?)"
         );
         $stmt->execute([$examId, $studentId, $score, 100.0]);
         return (int)$this->db->lastInsertId();
@@ -231,7 +231,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->actAsAdmin();
         $f = $this->makeExam('Test Exam Cbt cancelled retry');
         $stmt = $this->db->prepare(
-            "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'cancelled', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+            "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'cancelled', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         );
         $stmt->execute([$f['exam_id'], $f['student_id']]);
 

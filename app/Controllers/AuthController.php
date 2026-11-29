@@ -200,7 +200,7 @@ final class AuthController
 
         $this->audit->log('login', 'users', (int)$user['id'], ['role' => $user['role'] ?? '']);
 
-        $this->db->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = ?')->execute([$user['id']]);
+        $this->db->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
 
         $_SESSION['toast'] = GreetingService::login($user);
     }

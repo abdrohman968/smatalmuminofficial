@@ -49,7 +49,7 @@ final class MonitoringServiceTest extends TestCase
         $this->db->prepare("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)")->execute([$this->examId, $classId]);
 
         // Create in_progress session with heartbeat
-        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, last_heartbeat_at) VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE), UTC_TIMESTAMP())");
+        $sStmt = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, last_heartbeat_at) VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE), NOW())");
         $sStmt->execute([$this->examId, $this->studentId]);
         $this->sessionId = (int)$this->db->lastInsertId();
     }
@@ -138,7 +138,7 @@ final class MonitoringServiceTest extends TestCase
 
         $this->service->resetSession($this->sessionId, $this->adminId, 'Laptop siswa mati total, dipindah ke PC baru');
 
-        $session = $this->db->query("SELECT status, answered_count, device_hash, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), ends_at) AS remaining FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
+        $session = $this->db->query("SELECT status, answered_count, device_hash, TIMESTAMPDIFF(SECOND, NOW(), ends_at) AS remaining FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
         $this->assertNotFalse($session, 'Sesi tidak boleh dihapus.');
         $this->assertSame('in_progress', $session['status']);
         $this->assertSame(7, (int)$session['answered_count'], 'Jawaban terakhir harus dipertahankan.');
@@ -151,11 +151,11 @@ final class MonitoringServiceTest extends TestCase
     {
         // Sesi kadaluarsa dengan waktu yang sudah lewat: reset membuka ulang sesi
         // dengan durasi ujian penuh (dibatasi jendela waktu ujian)
-        $this->db->prepare("UPDATE exam_sessions SET status = 'expired', ends_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) WHERE id = ?")->execute([$this->sessionId]);
+        $this->db->prepare("UPDATE exam_sessions SET status = 'expired', ends_at = DATE_SUB(NOW(), INTERVAL 10 MINUTE) WHERE id = ?")->execute([$this->sessionId]);
 
         $this->service->resetSession($this->sessionId, $this->adminId, 'Perangkat siswa bermasalah, waktu asli sudah lewat');
 
-        $session = $this->db->query("SELECT status, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), ends_at) AS remaining FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
+        $session = $this->db->query("SELECT status, TIMESTAMPDIFF(SECOND, NOW(), ends_at) AS remaining FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('in_progress', $session['status']);
         $this->assertGreaterThan(3500, (int)$session['remaining']);
         $this->assertLessThanOrEqual(3600, (int)$session['remaining']);
@@ -183,7 +183,7 @@ final class MonitoringServiceTest extends TestCase
     {
         $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'submitted', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+             VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         )->execute([$this->examId, $this->studentId]);
 
         $summary = $this->service->getExamMonitoringSummary($this->examId);
@@ -203,16 +203,16 @@ final class MonitoringServiceTest extends TestCase
 
     public function testAddTimeCapsAtExamClose(): void
     {
-        $this->db->prepare("UPDATE exams SET closes_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
-        $this->db->prepare("UPDATE exam_sessions SET ends_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exam_sessions SET ends_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id = ?")
             ->execute([$this->sessionId]);
 
         $this->service->addTime($this->sessionId, 120, $this->adminId, 'Kompensasi');
 
         $row = $this->db->query(
-            "SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), s.ends_at) AS session_left,
-                    TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), e.closes_at) AS window_left
+            "SELECT TIMESTAMPDIFF(SECOND, NOW(), s.ends_at) AS session_left,
+                    TIMESTAMPDIFF(SECOND, NOW(), e.closes_at) AS window_left
              FROM exam_sessions s JOIN exams e ON e.id = s.exam_id WHERE s.id = {$this->sessionId}"
         )->fetch(PDO::FETCH_ASSOC);
         $this->assertLessThanOrEqual((int)$row['window_left'], (int)$row['session_left']);
@@ -220,7 +220,7 @@ final class MonitoringServiceTest extends TestCase
 
     public function testAddTimeRejectsClosedWindow(): void
     {
-        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
 
         $this->expectException(HttpException::class);
@@ -230,7 +230,7 @@ final class MonitoringServiceTest extends TestCase
 
     public function testResetRejectsClosedWindow(): void
     {
-        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
 
         $this->expectException(HttpException::class);
@@ -257,7 +257,7 @@ final class MonitoringServiceTest extends TestCase
     public function testIntegrityDetailsLimitsRecentEvents(): void
     {
         $insert = $this->db->prepare(
-            "INSERT INTO cheat_events (session_id, event_type, occurred_at, details) VALUES (?, 'window_blur', UTC_TIMESTAMP(), '{}')"
+            "INSERT INTO cheat_events (session_id, event_type, occurred_at, details) VALUES (?, 'window_blur', NOW(), '{}')"
         );
         for ($i = 0; $i < 205; $i++) {
             $insert->execute([$this->sessionId]);

@@ -26,7 +26,7 @@ final class CheatEventService
             "SELECT s.id, e.max_tab_warnings
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
-             WHERE s.id = ? AND s.student_id = ? AND s.status = 'in_progress' AND s.ends_at > UTC_TIMESTAMP()"
+             WHERE s.id = ? AND s.student_id = ? AND s.status = 'in_progress' AND s.ends_at > NOW()"
         );
         $owner->execute([$sessionId, $studentId]);
         $session = $owner->fetch();
@@ -52,7 +52,7 @@ final class CheatEventService
             'offline_seconds' => isset($details['offline_seconds']) ? min(86400, max(0, (int)$details['offline_seconds'])) : null,
         ];
 
-        $insert = $this->db->prepare('INSERT INTO cheat_events (session_id, event_type, occurred_at, details) VALUES (?, ?, UTC_TIMESTAMP(), ?)');
+        $insert = $this->db->prepare('INSERT INTO cheat_events (session_id, event_type, occurred_at, details) VALUES (?, ?, NOW(), ?)');
         $insert->execute([$sessionId, $eventType, json_encode($safeDetails, JSON_UNESCAPED_UNICODE)]);
 
         $count = $this->db->prepare("SELECT COUNT(*) FROM cheat_events WHERE session_id=? AND event_type IN ('visibility_hidden','fullscreen_exit','window_blur')");
@@ -62,7 +62,7 @@ final class CheatEventService
         $threshold = (int)$session['max_tab_warnings'];
 
         // Flagged for review if threshold met, but NO auto-disqualification (review by human proctor)
-        $update = $this->db->prepare('UPDATE exam_sessions SET warning_count=?, flagged_for_review=?, last_heartbeat_at=UTC_TIMESTAMP() WHERE id=?');
+        $update = $this->db->prepare('UPDATE exam_sessions SET warning_count=?, flagged_for_review=?, last_heartbeat_at=NOW() WHERE id=?');
         $update->execute([$warnings, $warnings >= max(1, $threshold) ? 1 : 0, $sessionId]);
 
         return $warnings;
@@ -70,7 +70,7 @@ final class CheatEventService
 
     public function recordHeartbeat(int $sessionId, int $studentId): void
     {
-        $stmt = $this->db->prepare("UPDATE exam_sessions SET last_heartbeat_at = UTC_TIMESTAMP() WHERE id = ? AND student_id = ? AND status = 'in_progress'");
+        $stmt = $this->db->prepare("UPDATE exam_sessions SET last_heartbeat_at = NOW() WHERE id = ? AND student_id = ? AND status = 'in_progress'");
         $stmt->execute([$sessionId, $studentId]);
     }
 }

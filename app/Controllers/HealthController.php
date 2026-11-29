@@ -44,7 +44,7 @@ final class HealthController
         // detail versi PHP, koneksi DB, dan writable storage tidak dibocorkan.
         $payload = [
             'status' => $allOk ? 'ok' : 'degraded',
-            'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'timestamp' => date('Y-m-d\TH:i:sP'),
         ];
 
         if (Auth::check()) {
@@ -58,7 +58,7 @@ final class HealthController
                 'turnstile' => $turnstileStatus,
                 'cron' => [
                     'status' => $cronStatus,
-                    'last_run' => $cronLastRun !== null ? gmdate('Y-m-d\TH:i:s\Z', $cronLastRun) : null,
+                    'last_run' => $cronLastRun !== null ? date('Y-m-d\TH:i:sP', $cronLastRun) : null,
                 ],
                 'php_version' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
             ];

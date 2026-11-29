@@ -143,7 +143,7 @@ ob_start();
                             <td>
                                 <div class="cell-title"><?= htmlspecialchars((string)$student['student_name'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <?php if ($student['submitted_at']): ?>
-                                    <div class="cell-sub">Kirim <?= htmlspecialchars(\App\Core\DisplayTime::jakarta((string)$student['submitted_at']), ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="cell-sub">Kirim <?= htmlspecialchars(\App\Core\LocalTime::format((string)$student['submitted_at']), ENT_QUOTES, 'UTF-8') ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="cell-muted"><?= htmlspecialchars((string)($student['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>

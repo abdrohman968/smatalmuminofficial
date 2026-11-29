@@ -58,15 +58,15 @@ final class Logger
 
         // Rotasi harian: app-YYYY-MM-DD.log, sehingga app.log raksasa tidak
         // terbentuk lagi dan penghapusan berkas lama jadi sederhana.
-        $logFile = $logDir . '/app-' . gmdate('Y-m-d') . '.log';
+        $logFile = $logDir . '/app-' . date('Y-m-d') . '.log';
 
         // Satu hari bisa tetap besar pada lonjakan trafik: geser ke berkas
         // berlabel jam agar tetap terbaca editor.
         if (is_file($logFile) && (int)@filesize($logFile) > self::MAX_FILE_SIZE) {
-            @rename($logFile, $logDir . '/app-' . gmdate('Y-m-d-His') . '.log');
+            @rename($logFile, $logDir . '/app-' . date('Y-m-d-His') . '.log');
         }
 
-        $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+        $timestamp = date('Y-m-d\TH:i:sP');
         $userId = Auth::id() ?? 0;
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 

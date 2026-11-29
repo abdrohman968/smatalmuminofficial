@@ -108,7 +108,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                                     <span class="badge badge-neutral">Nonaktif</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="cell-muted"><?= $u['last_login_at'] ? htmlspecialchars(date('d M Y H:i', strtotime((string)$u['last_login_at'] . ' UTC')), ENT_QUOTES, 'UTF-8') : '-' ?></td>
+                            <td class="cell-muted"><?= $u['last_login_at'] ? htmlspecialchars(date('d M Y H:i', strtotime((string)$u['last_login_at'])), ENT_QUOTES, 'UTF-8') : '-' ?></td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi pengguna" onclick="toggleRowMenu(event, this)">

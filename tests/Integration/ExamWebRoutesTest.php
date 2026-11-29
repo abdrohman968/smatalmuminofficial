@@ -210,7 +210,7 @@ final class ExamWebRoutesTest extends TestCase
 
         $sessionStmt = $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         );
         $sessionStmt->execute([$this->examId, $studentId]);
         $sessionId = (int)$this->db->lastInsertId();
@@ -288,9 +288,8 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString('Rotasi Token', $output);
     }
 
-    public function testIssuedTokenExpiryIsStoredInUtc(): void
+    public function testIssuedTokenExpiryIsStoredAsLocalTime(): void
     {
-        // datetime-local 09:00 WIB == 02:00 UTC.
         $this->dispatch($this->post("/admin/exams/{$this->examId}/tokens", [
             'expires_at' => '2030-01-01 09:00',
             'usage_limit' => '',
@@ -298,7 +297,7 @@ final class ExamWebRoutesTest extends TestCase
 
         $this->assertSame("/admin/exams/{$this->examId}/tokens", Response::$lastRedirect);
         $stored = $this->db->query("SELECT expires_at FROM exam_tokens WHERE exam_id = {$this->examId} ORDER BY id DESC LIMIT 1")->fetchColumn();
-        $this->assertSame('2030-01-01 02:00:00', $stored);
+        $this->assertSame('2030-01-01 09:00:00', $stored);
     }
 
     public function testTeacherCreatesExamOnlyForMappedSubject(): void
@@ -486,7 +485,7 @@ final class ExamWebRoutesTest extends TestCase
 
         $sessionStmt = $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         );
         $sessionStmt->execute([$this->examId, $studentId]);
         $sessionId = (int)$this->db->lastInsertId();

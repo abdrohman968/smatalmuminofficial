@@ -53,11 +53,11 @@ $query = static function (int $p) use ($f): string {
         </select>
     </div>
     <div class="field">
-        <label class="field-label" for="from">Dari tanggal (UTC)</label>
+        <label class="field-label" for="from">Dari tanggal (Asia/Jakarta)</label>
         <input type="date" id="from" name="from" class="form-control" value="<?= $e((string)($f['from'] ?? '')) ?>">
     </div>
     <div class="field">
-        <label class="field-label" for="to">Sampai tanggal (UTC)</label>
+        <label class="field-label" for="to">Sampai tanggal (Asia/Jakarta)</label>
         <input type="date" id="to" name="to" class="form-control" value="<?= $e((string)($f['to'] ?? '')) ?>">
     </div>
     <div class="field" style="display:flex;gap:8px;">
@@ -75,7 +75,7 @@ $query = static function (int $p) use ($f): string {
         <table class="table" style="width:100%;border-collapse:collapse;font-size:0.85rem;">
             <thead>
                 <tr style="text-align:left;border-bottom:2px solid var(--border, #ddd);">
-                    <th style="padding:8px 10px;">Waktu (UTC)</th>
+                    <th style="padding:8px 10px;">Waktu (Asia/Jakarta)</th>
                     <th style="padding:8px 10px;">Pengguna</th>
                     <th style="padding:8px 10px;">Aksi</th>
                     <th style="padding:8px 10px;">Objek</th>

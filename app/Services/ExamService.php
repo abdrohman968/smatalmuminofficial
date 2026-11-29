@@ -75,9 +75,9 @@ final class ExamService
                 throw new HttpException(409, 'Kesempatan ujian telah habis (' . $maxAttempts . ' percobaan). Minta guru untuk remedial.');
             }
 
-            $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-            $opens = new DateTimeImmutable($exam['opens_at'], new DateTimeZone('UTC'));
-            $closes = new DateTimeImmutable($exam['closes_at'], new DateTimeZone('UTC'));
+            $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+            $opens = new DateTimeImmutable($exam['opens_at'], new DateTimeZone('Asia/Jakarta'));
+            $closes = new DateTimeImmutable($exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
             if ($now < $opens) {
                 throw new HttpException(403, 'Ujian belum dibuka.');
             }
@@ -146,7 +146,7 @@ final class ExamService
                     e.max_tab_warnings, e.proctor_camera,
                     sub.name AS subject_name, sub.code AS subject_code,
                     UNIX_TIMESTAMP(s.ends_at) AS ends_at_epoch,
-                    UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS server_now_epoch
+                    UNIX_TIMESTAMP() AS server_now_epoch
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
              JOIN subjects sub ON sub.id = e.subject_id
@@ -226,7 +226,7 @@ final class ExamService
     {
         $this->db->beginTransaction();
         try {
-            $lock = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>UTC_TIMESTAMP() FOR UPDATE");
+            $lock = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>NOW() FOR UPDATE");
             $lock->execute([$sessionId, $studentId]);
             if (!$lock->fetchColumn()) {
                 throw new HttpException(409, 'Sesi ujian tidak aktif atau waktu telah habis.');
@@ -327,7 +327,7 @@ final class ExamService
                     answer_text = VALUES(answer_text),
                     answer_json = VALUES(answer_json),
                     is_doubtful = VALUES(is_doubtful),
-                    saved_at = UTC_TIMESTAMP()'
+                    saved_at = NOW()'
             );
             $save->execute([$sessionQuestionId, $optionId, $answerText, $answerJson, $doubtfulVal]);
 
@@ -355,7 +355,7 @@ final class ExamService
                 'session_question_id' => $sessionQuestionId,
                 'is_answered' => $isAnswered,
                 'is_doubtful' => (bool)$doubtfulVal,
-                'saved_at' => gmdate('c'),
+                'saved_at' => date('c'),
             ];
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -383,7 +383,7 @@ final class ExamService
     {
         $this->db->beginTransaction();
         try {
-            $lock = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>UTC_TIMESTAMP() FOR UPDATE");
+            $lock = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>NOW() FOR UPDATE");
             $lock->execute([$sessionId, $studentId]);
             if (!$lock->fetchColumn()) {
                 throw new HttpException(409, 'Sesi ujian tidak aktif atau waktu telah habis.');
@@ -400,7 +400,7 @@ final class ExamService
                  VALUES (?, 1)
                  ON DUPLICATE KEY UPDATE
                     is_doubtful = IF(is_doubtful = 1, 0, 1),
-                    saved_at = UTC_TIMESTAMP()'
+                    saved_at = NOW()'
             );
             $save->execute([$sessionQuestionId]);
 
@@ -440,8 +440,8 @@ final class ExamService
                 ];
             }
 
-            $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-            if (!$expired && $now < new DateTimeImmutable($session['ends_at'], new DateTimeZone('UTC'))) {
+            $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+            if (!$expired && $now < new DateTimeImmutable($session['ends_at'], new DateTimeZone('Asia/Jakarta'))) {
                 $status = 'submitted';
             } else {
                 $status = 'expired';
@@ -480,7 +480,7 @@ final class ExamService
     {
         $stmt = $this->db->prepare(
             'SELECT id, student_id FROM exam_sessions
-             WHERE status = \'in_progress\' AND ends_at <= UTC_TIMESTAMP()
+             WHERE status = \'in_progress\' AND ends_at <= NOW()
              ORDER BY ends_at ASC
              LIMIT ' . max(1, $limit)
         );
@@ -527,7 +527,7 @@ final class ExamService
 
     private function assertOwnedActiveSession(int $sessionId, int $studentId): void
     {
-        $stmt = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>UTC_TIMESTAMP()");
+        $stmt = $this->db->prepare("SELECT id FROM exam_sessions WHERE id=? AND student_id=? AND status='in_progress' AND ends_at>NOW()");
         $stmt->execute([$sessionId, $studentId]);
         if (!$stmt->fetchColumn()) {
             throw new HttpException(409, 'Sesi ujian tidak aktif atau waktu telah habis.');

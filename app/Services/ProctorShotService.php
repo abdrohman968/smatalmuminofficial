@@ -27,7 +27,7 @@ final class ProctorShotService
     public function save(int $sessionId, int $studentId, string $binary, string $extension): int
     {
         $owner = $this->db->prepare(
-            "SELECT id FROM exam_sessions WHERE id = ? AND student_id = ? AND status = 'in_progress' AND ends_at > UTC_TIMESTAMP()"
+            "SELECT id FROM exam_sessions WHERE id = ? AND student_id = ? AND status = 'in_progress' AND ends_at > NOW()"
         );
         $owner->execute([$sessionId, $studentId]);
         if (!$owner->fetchColumn()) {
@@ -44,7 +44,7 @@ final class ProctorShotService
             throw new RuntimeException('Gagal menyimpan snapshot.');
         }
 
-        $insert = $this->db->prepare('INSERT INTO proctor_shots (session_id, image_path, taken_at) VALUES (?, ?, UTC_TIMESTAMP())');
+        $insert = $this->db->prepare('INSERT INTO proctor_shots (session_id, image_path, taken_at) VALUES (?, ?, NOW())');
         $insert->execute([$sessionId, $sessionId . '/' . $name]);
 
         return (int)$this->db->lastInsertId();

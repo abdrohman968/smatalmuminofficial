@@ -11,6 +11,8 @@ use Throwable;
 
 final class Database
 {
+    private const LOCAL_DB_OFFSET = '+07:00';
+
     private static ?PDO $connection = null;
 
     public static function connection(): PDO
@@ -25,7 +27,7 @@ final class Database
                     PDO::ATTR_EMULATE_PREPARES => false,
                     PDO::ATTR_STRINGIFY_FETCHES => false,
                 ]);
-                self::$connection->exec("SET time_zone = '+00:00'");
+                self::applyLocalOffset(self::$connection);
             } catch (PDOException $e) {
                 Logger::error('Database connection failed', ['error' => $e->getMessage()]);
                 throw new RuntimeException('Koneksi database gagal. Periksa konfigurasi server.');
@@ -36,7 +38,15 @@ final class Database
 
     public static function setConnection(?PDO $connection): void
     {
+        if ($connection !== null) {
+            self::applyLocalOffset($connection);
+        }
         self::$connection = $connection;
+    }
+
+    private static function applyLocalOffset(PDO $db): void
+    {
+        $db->exec("SET time_zone = '" . self::LOCAL_DB_OFFSET . "'");
     }
 
     public static function resetConnection(): void

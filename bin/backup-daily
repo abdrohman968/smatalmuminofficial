@@ -15,6 +15,9 @@ if (is_file(BASE_PATH . '/.env')) {
     Dotenv::createImmutable(BASE_PATH)->safeLoad();
 }
 
+$appConfig = require BASE_PATH . '/config/app.php';
+date_default_timezone_set($appConfig['timezone'] ?? 'Asia/Jakarta');
+
 $backupDir = BASE_PATH . '/storage/backups';
 if (!is_dir($backupDir)) {
     @mkdir($backupDir, 0755, true);
@@ -33,7 +36,7 @@ $service = new BackupBundleService(Database::connection(), $backupDir, BASE_PATH
 $log = static function (string $message) use ($logDir): void {
     @file_put_contents(
         $logDir . '/backup.log',
-        '[' . gmdate('Y-m-d H:i:s') . ' UTC] ' . $message . PHP_EOL,
+        '[' . date('Y-m-d H:i:s') . ' Asia/Jakarta] ' . $message . PHP_EOL,
         FILE_APPEND | LOCK_EX
     );
 };

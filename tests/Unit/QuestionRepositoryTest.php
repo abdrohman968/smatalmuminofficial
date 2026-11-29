@@ -210,7 +210,7 @@ final class QuestionRepositoryTest extends TestCase
 
         $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))"
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 1 HOUR))"
         )->execute([$examId, $studentId]);
         $sessionId = (int)$this->db->lastInsertId();
 

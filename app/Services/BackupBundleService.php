@@ -50,7 +50,7 @@ final class BackupBundleService
 
         $bundle = [
             'stamp' => $stamp,
-            'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'created_at' => date('Y-m-d\TH:i:sP'),
             'database' => [
                 'file' => basename($sqlPath),
                 'sha256' => (string)hash_file('sha256', $sqlPath),

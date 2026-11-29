@@ -64,7 +64,7 @@ final class ScheduleService
     private function purgeProctorShots(): int
     {
         $retentionDays = max(1, (int)($_ENV['PROCTOR_RETENTION_DAYS'] ?? 30));
-        $cutoff = gmdate('Y-m-d H:i:s', time() - $retentionDays * 86400);
+        $cutoff = date('Y-m-d H:i:s', time() - $retentionDays * 86400);
 
         $stmt = $this->db->prepare(
             'SELECT id, image_path FROM proctor_shots WHERE taken_at < ? LIMIT 500'
@@ -120,7 +120,7 @@ final class ScheduleService
     private function purgeAuditLogs(): int
     {
         $retentionDays = max(1, (int)($_ENV['AUDIT_RETENTION_DAYS'] ?? 365));
-        $cutoff = gmdate('Y-m-d H:i:s', time() - $retentionDays * 86400);
+        $cutoff = date('Y-m-d H:i:s', time() - $retentionDays * 86400);
 
         $stmt = $this->db->prepare('DELETE FROM activity_logs WHERE created_at < ? LIMIT 500');
         $purged = 0;

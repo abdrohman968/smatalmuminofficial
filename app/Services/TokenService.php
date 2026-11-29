@@ -16,11 +16,10 @@ final class TokenService
     public function __construct(private PDO $db) {}
 
     /**
-     * datetime-local input is a wall-clock time in Asia/Jakarta, while stored
-     * timestamps are compared in UTC. Convert once at the boundary so every
-     * caller (token expiry, exam window) stays consistent.
+     * datetime-local input already is Asia/Jakarta wall-clock time. Simpan
+     * apa adanya supaya perbandingan di database memakai zona yang sama.
      */
-    public static function toUtc(mixed $value, string $errorMessage = 'Format masa berlaku token tidak valid.'): ?string
+    public static function parseLocal(mixed $value, string $errorMessage = 'Format masa berlaku token tidak valid.'): ?string
     {
         $raw = trim((string)$value);
         if ($raw === '') {
@@ -46,7 +45,7 @@ final class TokenService
             throw new HttpException(422, $errorMessage);
         }
 
-        return $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        return $dt->format('Y-m-d H:i:s');
     }
 
     /**
@@ -149,7 +148,7 @@ final class TokenService
             throw new HttpException(422, 'Token ujian salah atau tidak aktif.');
         }
 
-        if ($token['expires_at'] !== null && strtotime($token['expires_at'] . ' UTC') < time()) {
+        if ($token['expires_at'] !== null && strtotime((string)$token['expires_at']) < time()) {
             // Auto mark expired
             $this->db->prepare("UPDATE exam_tokens SET status = 'expired' WHERE id = ?")->execute([$token['id']]);
             throw new HttpException(422, 'Token ujian telah kedaluwarsa.');
@@ -173,7 +172,7 @@ final class TokenService
     {
         $stmt = $this->db->prepare(
             "UPDATE exam_tokens SET status = 'expired'
-             WHERE exam_id = ? AND status = 'active' AND expires_at IS NOT NULL AND expires_at < UTC_TIMESTAMP()"
+             WHERE exam_id = ? AND status = 'active' AND expires_at IS NOT NULL AND expires_at < NOW()"
         );
         $stmt->execute([$examId]);
 
@@ -185,7 +184,7 @@ final class TokenService
         $stmt = $this->db->prepare(
             "SELECT 1 FROM exam_tokens
              WHERE exam_id = ? AND status = 'active'
-               AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())
+               AND (expires_at IS NULL OR expires_at > NOW())
                AND (usage_limit IS NULL OR usage_count < usage_limit)
              LIMIT 1"
         );

@@ -18,6 +18,9 @@ if (is_file(BASE_PATH . '/.env')) {
     Dotenv::createImmutable(BASE_PATH)->safeLoad();
 }
 
+$appConfig = require BASE_PATH . '/config/app.php';
+date_default_timezone_set($appConfig['timezone'] ?? 'Asia/Jakarta');
+
 $command = $argv[1] ?? 'help';
 
 try {

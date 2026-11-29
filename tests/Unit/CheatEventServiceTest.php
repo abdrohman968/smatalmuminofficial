@@ -47,7 +47,7 @@ final class CheatEventServiceTest extends TestCase
 
         $sStmt = $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at)
-             VALUES (?, ?, 'in_progress', UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 60 MINUTE))"
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         );
         $sStmt->execute([$this->examId, $this->studentId]);
         $this->sessionId = (int)$this->db->lastInsertId();

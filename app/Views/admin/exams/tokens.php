@@ -8,15 +8,9 @@ ob_start();
  * @var string $csrf
  */
 
-// exam_tokens timestamps are UTC; show them in the school's Asia/Jakarta time.
-$formatUtc = static function (?string $value): string {
-    $raw = trim((string)$value);
-    if ($raw === '') {
-        return '-';
-    }
-    return (new \DateTimeImmutable($raw, new \DateTimeZone('UTC')))
-        ->setTimezone(new \DateTimeZone('Asia/Jakarta'))
-        ->format('d M Y H:i') . ' WIB';
+// Nilai exam_tokens sudah disimpan sebagai jam Asia/Jakarta.
+$formatLocal = static function (?string $value): string {
+    return \App\Core\LocalTime::format($value) . ' WIB';
 };
 ?>
 <div class="page-head">
@@ -88,10 +82,10 @@ $formatUtc = static function (?string $value): string {
                                     <code class="mono" style="font-size:11.5px;background:#f4f6f7;padding:3px 7px;border-radius:7px;color:var(--ink-700);" title="<?= htmlspecialchars((string)$token['token_hash'], ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars(mb_substr((string)$token['token_hash'], 0, 16), ENT_QUOTES, 'UTF-8') ?>…
                                     </code>
-                                    <div class="cell-sub">Oleh <?= htmlspecialchars((string)$token['creator_name'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars($formatUtc((string)$token['created_at']), ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="cell-sub">Oleh <?= htmlspecialchars((string)$token['creator_name'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars($formatLocal((string)$token['created_at']), ENT_QUOTES, 'UTF-8') ?></div>
                                 </td>
                                 <td class="cell-muted">
-                                    <?= $token['expires_at'] ? htmlspecialchars($formatUtc((string)$token['expires_at']), ENT_QUOTES, 'UTF-8') : 'Tidak terbatas' ?>
+                                    <?= $token['expires_at'] ? htmlspecialchars($formatLocal((string)$token['expires_at']), ENT_QUOTES, 'UTF-8') : 'Tidak terbatas' ?>
                                 </td>
                                 <td>
                                     <strong><?= (int)$token['usage_count'] ?></strong>

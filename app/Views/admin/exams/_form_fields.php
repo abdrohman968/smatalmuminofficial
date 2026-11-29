@@ -11,8 +11,8 @@ $exam = $exam ?? null;
 $locked = $locked ?? false;
 $prefix = (string)($fieldPrefix ?? 'exam');
 $isEdit = is_array($exam);
-$defaultOpens = $defaultOpens ?? ($isEdit ? (new \DateTimeImmutable((string)$exam['opens_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('Y-m-d\TH:i') : date('Y-m-d\TH:00'));
-$defaultCloses = $defaultCloses ?? ($isEdit ? (new \DateTimeImmutable((string)$exam['closes_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('Y-m-d\TH:i') : date('Y-m-d\TH:00', strtotime('+7 days')));
+$defaultOpens = $defaultOpens ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['opens_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00'));
+$defaultCloses = $defaultCloses ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['closes_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00', strtotime('+7 days')));
 $activeClassIds = $isEdit ? array_map('intval', (array)($exam['class_ids'] ?? [])) : [];
 $disabled = $locked ? 'disabled' : '';
 ?>

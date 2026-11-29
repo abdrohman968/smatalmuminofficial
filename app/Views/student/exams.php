@@ -58,8 +58,8 @@ ob_start();
                                 <div class="cell-sub upper"><?= htmlspecialchars((string)$exam['subject_name'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td class="cell-muted">
-                                <?= (new \DateTimeImmutable((string)$exam['opens_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i') ?><br>
-                                <span style="font-size:11.5px;">s.d. <?= (new \DateTimeImmutable((string)$exam['closes_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i') ?></span>
+                                <?= \App\Core\LocalTime::format((string)$exam['opens_at']) ?><br>
+                                <span style="font-size:11.5px;">s.d. <?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?></span>
                             </td>
                             <td class="cell-muted"><?= (int)$exam['duration_minutes'] ?> menit</td>
                             <td>

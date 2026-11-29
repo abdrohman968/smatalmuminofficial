@@ -28,7 +28,7 @@ final class DatabaseBackupService
         $tables = $this->db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 
         fwrite($handle, "-- Cadangan database " . $this->dbName() . "\n");
-        fwrite($handle, '-- ' . date('Y-m-d H:i') . " UTC\n\n");
+        fwrite($handle, '-- ' . date('Y-m-d H:i') . " Asia/Jakarta\n\n");
         fwrite($handle, "SET FOREIGN_KEY_CHECKS = 0;\n\n");
 
         foreach ($tables as $table) {

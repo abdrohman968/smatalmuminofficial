@@ -25,7 +25,7 @@ final class AuditService
 
             $stmt = $this->db->prepare("INSERT INTO activity_logs 
                 (user_id, action, entity_type, entity_id, ip_address, user_agent, details, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())");
+                VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
 
             $safeDetails = Logger::redact($details);
 

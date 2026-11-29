@@ -103,7 +103,7 @@ $scoreClass = $row['score'] === null ? 'badge-neutral' : (($row['score'] < 60 ? 
 ?>
 <span class="badge <?= $scoreClass ?>" style="font-size:12.5px;"><?= $row['score'] !== null ? htmlspecialchars(number_format((float)$row['score'], 1, ',', '.'), ENT_QUOTES, 'UTF-8') : '-' ?></span>
                             </td>
-                            <td class="cell-muted"><?= htmlspecialchars(\App\Core\DisplayTime::jakarta($row['submitted_at'] ? (string)$row['submitted_at'] : null), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="cell-muted"><?= htmlspecialchars(\App\Core\LocalTime::format($row['submitted_at'] ? (string)$row['submitted_at'] : null), ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <div class="row-actions">
                                     <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="icon-link neutral" data-tip="Lihat detail" aria-label="Lihat detail">

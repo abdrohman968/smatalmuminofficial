@@ -41,7 +41,7 @@ final class MonitoringService
                 SUM(CASE WHEN s.status = 'expired' THEN 1 ELSE 0 END) AS expired_count,
                 SUM(CASE WHEN s.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
                 SUM(CASE WHEN s.flagged_for_review = 1 THEN 1 ELSE 0 END) AS flagged_count,
-                SUM(CASE WHEN s.status = 'in_progress' AND s.last_heartbeat_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 60 SECOND) THEN 1 ELSE 0 END) AS online_count
+                SUM(CASE WHEN s.status = 'in_progress' AND s.last_heartbeat_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND) THEN 1 ELSE 0 END) AS online_count
              FROM exam_sessions s
              JOIN (
                  SELECT student_id, MAX(id) AS id
@@ -141,8 +141,8 @@ final class MonitoringService
                            s.answered_count, s.warning_count, s.flagged_for_review, s.ip_address, s.proctor_notes,
                            s.score, s.max_score,
                            UNIX_TIMESTAMP(s.ends_at) AS ends_epoch,
-                           UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS now_epoch,
-                           TIMESTAMPDIFF(SECOND, s.last_heartbeat_at, UTC_TIMESTAMP()) AS seconds_since_heartbeat,
+                           UNIX_TIMESTAMP() AS now_epoch,
+                           TIMESTAMPDIFF(SECOND, s.last_heartbeat_at, NOW()) AS seconds_since_heartbeat,
                            att.attendance_status
                     FROM exam_classes ec
                     JOIN classes c ON c.id = ec.class_id
@@ -178,7 +178,7 @@ final class MonitoringService
     {
         $stmt = $this->db->prepare(
             "SELECT s.*, u.full_name, st.student_number, c.name AS class_name, e.title AS exam_title, e.max_tab_warnings,
-                    TIMESTAMPDIFF(SECOND, s.last_heartbeat_at, UTC_TIMESTAMP()) AS seconds_since_heartbeat
+                    TIMESTAMPDIFF(SECOND, s.last_heartbeat_at, NOW()) AS seconds_since_heartbeat
              FROM exam_sessions s
              JOIN students st ON st.id = s.student_id
              JOIN users u ON u.id = st.user_id
@@ -217,7 +217,7 @@ final class MonitoringService
 
         $stmt = $this->db->prepare(
             "SELECT s.id, s.exam_id, s.student_id, s.ends_at, s.status, e.closes_at,
-                    (e.closes_at > UTC_TIMESTAMP()) AS window_open
+                    (e.closes_at > NOW()) AS window_open
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
              WHERE s.id = ?"
@@ -234,7 +234,7 @@ final class MonitoringService
 
         $upd = $this->db->prepare(
             "UPDATE exam_sessions
-             SET ends_at = LEAST(DATE_ADD(GREATEST(ends_at, UTC_TIMESTAMP()), INTERVAL ? MINUTE), ?)
+             SET ends_at = LEAST(DATE_ADD(GREATEST(ends_at, NOW()), INTERVAL ? MINUTE), ?)
              WHERE id = ?"
         );
         $upd->execute([$additionalMinutes, $session['closes_at'], $sessionId]);
@@ -261,7 +261,7 @@ final class MonitoringService
             throw new HttpException(409, 'Hanya sesi yang sedang berjalan yang dapat diterminasi.');
         }
 
-        $upd = $this->db->prepare("UPDATE exam_sessions SET status = 'cancelled', proctor_notes = CONCAT(COALESCE(proctor_notes, ''), '\n[Dibatalkan]: ', ?), updated_at = UTC_TIMESTAMP() WHERE id = ?");
+        $upd = $this->db->prepare("UPDATE exam_sessions SET status = 'cancelled', proctor_notes = CONCAT(COALESCE(proctor_notes, ''), '\n[Dibatalkan]: ', ?), updated_at = NOW() WHERE id = ?");
         $upd->execute([$reason, $sessionId]);
 
         $this->audit->log('monitoring.terminate_session', 'exam_sessions', $sessionId, [
@@ -279,7 +279,7 @@ final class MonitoringService
 
         $stmt = $this->db->prepare(
             "SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes, e.closes_at,
-                    (e.closes_at > UTC_TIMESTAMP()) AS window_open
+                    (e.closes_at > NOW()) AS window_open
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
              WHERE s.id = ?"
@@ -306,11 +306,11 @@ final class MonitoringService
              SET status = 'in_progress',
                  device_hash = NULL,
                  ends_at = CASE
-                     WHEN ends_at > UTC_TIMESTAMP() THEN ends_at
-                     ELSE LEAST(DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE), ?)
+                     WHEN ends_at > NOW() THEN ends_at
+                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)
                  END,
-                 last_heartbeat_at = UTC_TIMESTAMP(),
-                 updated_at = UTC_TIMESTAMP()
+                 last_heartbeat_at = NOW(),
+                 updated_at = NOW()
              WHERE id = ?"
         );
         $upd->execute([(int)$session['duration_minutes'], $session['closes_at'], $sessionId]);
@@ -344,10 +344,10 @@ final class MonitoringService
         $notes = $notes === null ? null : mb_substr($notes, 0, 255);
         $stmt = $this->db->prepare(
             "INSERT INTO attendance (exam_id, student_id, attendance_status, checked_in_at, notes)
-             VALUES (?, ?, ?, IF(? = 'present', UTC_TIMESTAMP(), NULL), ?)
+             VALUES (?, ?, ?, IF(? = 'present', NOW(), NULL), ?)
              ON DUPLICATE KEY UPDATE
                 attendance_status = VALUES(attendance_status),
-                checked_in_at = IF(VALUES(attendance_status) = 'present', UTC_TIMESTAMP(), checked_in_at),
+                checked_in_at = IF(VALUES(attendance_status) = 'present', NOW(), checked_in_at),
                 notes = VALUES(notes)"
         );
         $stmt->execute([$examId, $studentId, $status, $status, $notes]);

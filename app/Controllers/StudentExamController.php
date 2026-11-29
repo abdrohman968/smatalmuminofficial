@@ -178,7 +178,7 @@ final class StudentExamController
                     (SELECT COUNT(*) FROM exam_sessions fs WHERE fs.exam_id = e.id AND fs.student_id = st.id AND fs.status IN ('submitted','expired')) AS finished_count,
                     UNIX_TIMESTAMP(e.opens_at) AS opens_epoch,
                     UNIX_TIMESTAMP(e.closes_at) AS closes_epoch,
-                    UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS now_epoch
+                    UNIX_TIMESTAMP() AS now_epoch
              FROM students st
              JOIN exam_classes ec ON ec.class_id = st.class_id
              JOIN exams e ON e.id = ec.exam_id

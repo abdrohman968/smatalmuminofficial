@@ -20,7 +20,7 @@ $formatDateTime = static function (?string $value) use ($dayNames, $monthNames):
     if ($raw === '') {
         return '-';
     }
-    $ts = strtotime($raw . ' UTC');
+    $ts = strtotime($raw);
     if ($ts === false) {
         return '-';
     }

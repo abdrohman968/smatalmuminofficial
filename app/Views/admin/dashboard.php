@@ -120,11 +120,11 @@ $initials = static function (string $name): string {
     return $out !== '' ? $out : '?';
 };
 
-$relativeTime = static function (?string $utc): string {
-    if ($utc === null || $utc === '') {
+$relativeTime = static function (?string $local): string {
+    if ($local === null || $local === '') {
         return '-';
     }
-    $ts = strtotime($utc . ' UTC');
+    $ts = strtotime($local);
     if ($ts === false) {
         return '-';
     }

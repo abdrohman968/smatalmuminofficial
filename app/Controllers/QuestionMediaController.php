@@ -36,7 +36,7 @@ final class QuestionMediaController
                  JOIN exam_session_questions sq ON sq.session_id = s.id
                  WHERE st.user_id = ?
                    AND s.status = 'in_progress'
-                   AND s.ends_at > UTC_TIMESTAMP()
+                   AND s.ends_at > NOW()
                    AND sq.image_path_snapshot = ?
                  LIMIT 1"
             );

@@ -437,7 +437,7 @@ final class ExamController
         $expiresAtRaw = trim((string)$request->input('expires_at'));
         $usageLimit = $this->parseUsageLimit($request->input('usage_limit'));
 
-        $expiresAt = TokenService::toUtc($expiresAtRaw);
+        $expiresAt = TokenService::parseLocal($expiresAtRaw);
 
         $plain = $this->tokens->issue((int)$id, (int)$user['id'], $expiresAt, $usageLimit);
 
@@ -465,7 +465,7 @@ final class ExamController
         $expiresAtRaw = trim((string)$request->input('expires_at'));
         $usageLimit = $this->parseUsageLimit($request->input('usage_limit'));
 
-        $expiresAt = TokenService::toUtc($expiresAtRaw);
+        $expiresAt = TokenService::parseLocal($expiresAtRaw);
 
         $plain = $this->tokens->rotate((int)$id, (int)$user['id'], $expiresAt, $usageLimit);
 
@@ -530,8 +530,8 @@ final class ExamController
             if (!$this->tokens->hasUsableToken((int)$id)) {
                 throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena belum ada token aktif. Terbitkan token terlebih dahulu.');
             }
-            $closesAt = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('UTC'));
-            if ($closesAt <= new DateTimeImmutable('now', new DateTimeZone('UTC'))) {
+            $closesAt = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
+            if ($closesAt <= new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'))) {
                 throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena jendela waktu ujian sudah berakhir.');
             }
         }
@@ -675,17 +675,17 @@ final class ExamController
     }
 
     /**
-     * Parse datetime-local (WIB) into UTC. TokenService::toUtc already rejects
-     * malformed/impossible dates; reuse it so a bad request becomes 422, not 500.
+     * Parse datetime-local (Asia/Jakarta) menjadi waktu lokal yang siap disimpan.
+     * TokenService::parseLocal menolak tanggal cacat agar request buruk menjadi 422.
      */
     private function parseExamTime(string $raw, string $label): DateTimeImmutable
     {
-        $utc = TokenService::toUtc($raw, "Format {$label} tidak valid.");
-        if ($utc === null) {
+        $local = TokenService::parseLocal($raw, "Format {$label} tidak valid.");
+        if ($local === null) {
             throw new HttpException(422, "{$label} wajib diisi.");
         }
 
-        return new DateTimeImmutable($utc, new DateTimeZone('UTC'));
+        return new DateTimeImmutable($local, new DateTimeZone('Asia/Jakarta'));
     }
 }
 

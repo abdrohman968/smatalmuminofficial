@@ -121,7 +121,7 @@ $limit = (int)($exam['question_limit'] ?? 0);
                                         <?php $plainPreview = \App\Services\HtmlSanitizer::toPlainText((string)$question['question_text']); ?>
                                         <?= htmlspecialchars(mb_substr($plainPreview, 0, 180) . (mb_strlen($plainPreview) > 180 ? '…' : ''), ENT_QUOTES, 'UTF-8') ?>
                                     </div>
-                                    <div class="cell-sub">Oleh <?= htmlspecialchars((string)$question['creator_name'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= date('d M Y', strtotime((string)$question['created_at'] . ' UTC')) ?></div>
+                                    <div class="cell-sub">Oleh <?= htmlspecialchars((string)$question['creator_name'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= date('d M Y', strtotime((string)$question['created_at'])) ?></div>
                                 </td>
                                 <td>
                                     <span class="badge <?= \App\Support\QuestionTypes::badge((string)$question['question_type']) ?>"><?= htmlspecialchars(\App\Support\QuestionTypes::shortLabel((string)$question['question_type']), ENT_QUOTES, 'UTF-8') ?></span>

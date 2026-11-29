@@ -12,10 +12,10 @@
 --   - questions question types & rich text
 --   - ppdb_registrants & modul PPDB
 --
--- Jalankan pada database baru. Seluruh timestamp aplikasi disimpan dalam UTC.
+-- Jalankan pada database baru. Seluruh waktu aplikasi disimpan dalam Asia/Jakarta (WIB).
 
 SET NAMES utf8mb4;
-SET time_zone = '+00:00';
+SET time_zone = '+07:00';
 SET FOREIGN_KEY_CHECKS = 0;
 
 CREATE TABLE IF NOT EXISTS `activity_logs` (
@@ -392,5 +392,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   UNIQUE KEY `email` (`email`),
   KEY `idx_users_role_active` (`role`,`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO school_settings (setting_key, setting_value) VALUES ('stored_timezone', 'Asia/Jakarta')
+  ON DUPLICATE KEY UPDATE setting_value = 'Asia/Jakarta';
 
 SET FOREIGN_KEY_CHECKS = 1;

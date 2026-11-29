@@ -60,7 +60,7 @@ $pageIntro = $isResults
                                 <span class="cell-title"><?= htmlspecialchars((string)$e['title'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <span class="cell-sub"><?= htmlspecialchars((string)$e['subject_name'], ENT_QUOTES, 'UTF-8') ?></span>
                             </td>
-                            <td class="cell-muted"><?= htmlspecialchars((new \DateTimeImmutable((string)$e['opens_at'], new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format('d M Y H:i'), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="cell-muted"><?= htmlspecialchars(\App\Core\LocalTime::format((string)$e['opens_at']), ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <span class="badge <?= $status === 'published' ? 'badge-success' : ($status === 'draft' ? 'badge-warning' : 'badge-neutral') ?>">
                                     <?= htmlspecialchars(strtoupper($status), ENT_QUOTES, 'UTF-8') ?>

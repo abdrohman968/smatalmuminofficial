@@ -47,15 +47,13 @@ final class AdminController
     {
         $tz = new \DateTimeZone('Asia/Jakarta');
         $now = new \DateTimeImmutable('now', $tz);
-        $offset = $now->format('P');
 
-        $hourly = $this->db->prepare(
-            "SELECT DATE_FORMAT(CONVERT_TZ(started_at, '+00:00', ?), '%Y-%m-%d %H') AS bucket, COUNT(*) AS c
+        $hourly = $this->db->query(
+            "SELECT DATE_FORMAT(started_at, '%Y-%m-%d %H') AS bucket, COUNT(*) AS c
              FROM exam_sessions
-             WHERE started_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+             WHERE started_at >= NOW() - INTERVAL 24 HOUR
              GROUP BY bucket"
         );
-        $hourly->execute([$offset]);
         $hourMap = [];
         foreach ($hourly->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $hourMap[$row['bucket']] = (int)$row['c'];
@@ -70,8 +68,8 @@ final class AdminController
         }
         $series['1d'] = ['labels' => $labels, 'values' => $values, 'total' => array_sum($values)];
 
-        $series += $this->dailySeries(7, '7 DAY', $now, $offset);
-        $series += $this->dailySeries(30, '30 DAY', $now, $offset);
+        $series += $this->dailySeries(7, '7 DAY', $now);
+        $series += $this->dailySeries(30, '30 DAY', $now);
 
         return $series;
     }
@@ -79,15 +77,14 @@ final class AdminController
     /**
      * @return array{7d?: array{labels: array<int,string>, values: array<int,int>, total: int}, 30d?: array{labels: array<int,string>, values: array<int,int>, total: int}}
      */
-    private function dailySeries(int $days, string $interval, \DateTimeImmutable $now, string $offset): array
+    private function dailySeries(int $days, string $interval, \DateTimeImmutable $now): array
     {
-        $stmt = $this->db->prepare(
-            "SELECT DATE_FORMAT(CONVERT_TZ(started_at, '+00:00', ?), '%Y-%m-%d') AS bucket, COUNT(*) AS c
+        $stmt = $this->db->query(
+            "SELECT DATE_FORMAT(started_at, '%Y-%m-%d') AS bucket, COUNT(*) AS c
              FROM exam_sessions
-             WHERE started_at >= UTC_TIMESTAMP() - INTERVAL {$interval}
+             WHERE started_at >= NOW() - INTERVAL {$interval}
              GROUP BY bucket"
         );
-        $stmt->execute([$offset]);
 
         $map = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -144,22 +141,19 @@ final class AdminController
         $today = new \DateTimeImmutable('now', $tz);
         $todayDay = ($today->format('Y-m') === $first->format('Y-m')) ? (int)$today->format('j') : null;
 
-        $offset = $today->format('P');
-        $startUtc = (new \DateTimeImmutable($first->format('Y-m-d') . ' 00:00:00', $tz))
-            ->setTimezone(new \DateTimeZone('UTC'))
+        $startLocal = (new \DateTimeImmutable($first->format('Y-m-d') . ' 00:00:00', $tz))
             ->format('Y-m-d H:i:s');
-        $endUtc = (new \DateTimeImmutable($first->format('Y-m-d') . ' 00:00:00', $tz))
+        $endLocal = (new \DateTimeImmutable($first->format('Y-m-d') . ' 00:00:00', $tz))
             ->modify('+1 month')
-            ->setTimezone(new \DateTimeZone('UTC'))
             ->format('Y-m-d H:i:s');
 
         $stmt = $this->db->prepare(
-            "SELECT DAY(CONVERT_TZ(opens_at, '+00:00', ?)) AS d, COUNT(*) AS c
+            "SELECT DAY(opens_at) AS d, COUNT(*) AS c
              FROM exams
              WHERE opens_at >= ? AND opens_at < ? AND status = 'published'
              GROUP BY d"
         );
-        $stmt->execute([$offset, $startUtc, $endUtc]);
+        $stmt->execute([$startLocal, $endLocal]);
 
         $events = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {

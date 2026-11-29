@@ -76,7 +76,7 @@ final class MigrationRunner
                 }
             }
 
-            $stmt = $this->db->prepare("INSERT INTO schema_migrations (version, executed_at) VALUES (?, UTC_TIMESTAMP())");
+            $stmt = $this->db->prepare("INSERT INTO schema_migrations (version, executed_at) VALUES (?, NOW())");
             $stmt->execute([$version]);
 
             $executed[] = $version;
