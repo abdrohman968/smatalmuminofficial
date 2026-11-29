@@ -868,6 +868,8 @@ final class QuestionImportService
             ['Baris kuning adalah contoh. Hapus atau timpa dengan soal Anda sebelum menyimpan.'],
             ['Simpan dengan nama yang memuat kode/alias mapel, misalnya SOAL PSAS PJOK KELAS 10.xlsx.'],
             ['Lembar "Petunjuk" dan "Daftar Mapel" bukan tempat mengisi soal; pratinjau tetap membaca lembar "Template Bank Soal".'],
+            ['Kolom tipe_soal boleh dikosongkan; sistem menebak tipe dari opsi, kunci, dan kata kunci soal seperti pada format Word.'],
+            ['Contoh di lembar data memakai tipe eksplisit. Hapus isian kolom B bila ingin mengandalkan deteksi otomatis.'],
             [],
             ['TIPE SOAL', 'YANG DIISI', 'CONTOH KUNCI'],
             ['PG (single_choice)', 'Opsional opsi_a sampai opsi_h, minimal dua opsi', 'B'],
@@ -886,12 +888,12 @@ final class QuestionImportService
         $guide->mergeCells('A3:C3');
         $guide->mergeCells('A4:C4');
         $guide->mergeCells('A5:C5');
-        $guide->mergeCells('A15:C15');
-        $guide->mergeCells('A16:C16');
         $guide->mergeCells('A17:C17');
+        $guide->mergeCells('A18:C18');
+        $guide->mergeCells('A19:C19');
         $guide->getStyle('A1')->getFont()->setBold(true);
-        $guide->getStyle('A7:C7')->getFont()->setBold(true);
-        $guide->getStyle('A7:C7')->getFill()
+        $guide->getStyle('A9:C9')->getFont()->setBold(true);
+        $guide->getStyle('A9:C9')->getFill()
             ->setFillType(Fill::FILL_SOLID)
             ->getStartColor()->setARGB('FFE8F5EE');
         $guide->getColumnDimension('A')->setWidth(34);

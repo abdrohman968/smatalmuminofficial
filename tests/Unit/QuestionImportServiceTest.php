@@ -270,6 +270,8 @@ final class QuestionImportServiceTest extends TestCase
         $this->assertStringContainsString('Baris kuning adalah contoh', $guideText);
         $this->assertStringContainsString('SOAL PSAS PJOK KELAS 10.xlsx', $guideText);
         $this->assertStringContainsString('bukan tempat mengisi soal', $guideText);
+        $this->assertStringContainsString('Kolom tipe_soal boleh dikosongkan', $guideText);
+        $this->assertStringContainsString('Hapus isian kolom B', $guideText);
 
         $exampleRows = $sheet->toArray(null, true, false, true);
         $tfExamples = [];

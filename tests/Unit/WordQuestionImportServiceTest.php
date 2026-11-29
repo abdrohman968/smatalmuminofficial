@@ -156,12 +156,15 @@ final class WordQuestionImportServiceTest extends TestCase
             $this->assertTrue($zip->open($path) === true);
             $documentXml = $zip->getFromName('word/document.xml');
             $this->assertNotFalse($documentXml);
-            $this->assertStringContainsString('Format cepat', (string)$documentXml);
+            $this->assertStringContainsString('Format Word otomatis', (string)$documentXml);
             $this->assertStringContainsString('SOAL PSAS PJOK KELAS 10.docx', (string)$documentXml);
-            $this->assertStringContainsString('numbering otomatis Word', (string)$documentXml);
-            $this->assertStringContainsString('Benar/Salah:', (string)$documentXml);
-            $this->assertStringContainsString('Kunci: BENAR', (string)$documentXml);
+            $this->assertStringContainsString('Nomor 1 pada baris sendiri', (string)$documentXml);
+            $this->assertStringContainsString('AREA PENULISAN SOAL', (string)$documentXml);
+            $this->assertStringContainsString('w:type="page"', (string)$documentXml);
             $this->assertStringContainsString('Kunci: SALAH', (string)$documentXml);
+            $this->assertStringContainsString('Jawaban: Kelvin', (string)$documentXml);
+            $this->assertStringNotContainsString('[PG]', (string)$documentXml);
+            $this->assertStringNotContainsString('[Esai]', (string)$documentXml);
             $this->assertStringNotContainsString('>Kunci jawaban<', (string)$documentXml);
             $this->assertStringNotContainsString('Pembahasan', (string)$documentXml);
             $zip->close();
@@ -174,27 +177,29 @@ final class WordQuestionImportServiceTest extends TestCase
             ]);
 
             $this->assertSame('word', $preview['source']);
-            $this->assertSame(7, $preview['valid_count']);
+            $this->assertSame(6, $preview['valid_count']);
             $this->assertSame(0, $preview['invalid_count']);
-            $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
+            $this->assertSame([
+                'single_choice',
+                'multiple_choice',
+                'true_false',
+                'matching',
+                'short_answer',
+                'essay',
+            ], array_column($preview['valid_rows'], 'question_type'));
             $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
-            $this->assertSame('essay', $preview['valid_rows'][1]['question_type']);
-            $this->assertSame('', $preview['valid_rows'][0]['explanation']);
-            $this->assertSame('', $preview['valid_rows'][1]['explanation']);
-            $this->assertSame('true_false', $preview['valid_rows'][2]['question_type']);
+            $this->assertSame('A, C', $preview['valid_rows'][1]['correct_answer']);
             $this->assertSame('SALAH', $preview['valid_rows'][2]['correct_answer']);
-            $this->assertSame('', $preview['valid_rows'][2]['explanation']);
-            $this->assertSame('true_false', $preview['valid_rows'][3]['question_type']);
-            $this->assertSame('BENAR', $preview['valid_rows'][3]['correct_answer']);
-            $this->assertSame('', $preview['valid_rows'][3]['explanation']);
-            $this->assertSame('multiple_choice', $preview['valid_rows'][4]['question_type']);
-            $this->assertSame('A, C', $preview['valid_rows'][4]['correct_answer']);
-            $this->assertSame('short_answer', $preview['valid_rows'][5]['question_type']);
-            $this->assertSame('Kelvin', $preview['valid_rows'][5]['correct_answer']);
-            $this->assertSame('matching', $preview['valid_rows'][6]['question_type']);
-            $this->assertSame('2 pasangan', $preview['valid_rows'][6]['correct_answer']);
-            $this->assertStringNotContainsString('[Esai]', (string)$preview['valid_rows'][1]['question_text']);
-            $this->assertStringNotContainsString('[PG Kompleks]', (string)$preview['valid_rows'][4]['question_text']);
+            $this->assertSame('2 pasangan', $preview['valid_rows'][3]['correct_answer']);
+            $this->assertSame('Kelvin', $preview['valid_rows'][4]['correct_answer']);
+            $this->assertSame('', $preview['valid_rows'][5]['correct_answer']);
+            $this->assertSame(1, $preview['valid_rows'][0]['question_number']);
+            $this->assertSame(6, $preview['valid_rows'][5]['question_number']);
+            foreach ($preview['valid_rows'] as $row) {
+                $this->assertSame('', $row['explanation']);
+                $this->assertStringNotContainsString('Identitas dokumen', (string)$row['question_text']);
+                $this->assertStringNotContainsString('AREA PENULISAN SOAL', (string)$row['question_text']);
+            }
         } finally {
             @unlink($path);
         }
