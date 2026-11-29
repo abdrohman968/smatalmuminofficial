@@ -5362,7 +5362,9 @@ label.upload-zone { cursor: pointer; }
    ========================================================================== */
 /* Judul dan sub teks memakan sisa ruang, tombol unduh menempel di kanan pada
    baris judul tanpa turun baris baru, sama seperti halaman Hasil Ujian. */
-.page-head--leger { align-items: flex-start; }
+/* nowrap wajib: dengan flex-wrap global, blok judul dan tombol dianggap tidak
+   muat lalu tombol turun baris sebelum flex sempat menyusutkan judul. */
+.page-head--leger { align-items: flex-start; flex-wrap: nowrap; }
 .page-head--leger .page-title { flex: 1 1 auto; min-width: 0; }
 .page-head--leger .page-actions { flex-shrink: 0; margin-left: auto; }
 .filter-card--leger { padding: 10px 14px; margin-bottom: 10px; --leger-control-h: 34px; }

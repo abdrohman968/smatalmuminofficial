@@ -37,10 +37,11 @@
 | 5 | Tombol Leger saat belum pilih kelas | Tombol tidak dirender | Tombol tetap tampil dan tetap bisa diklik |
 | 6 | Ekspor Leger tanpa `class_id` | `HttpException` 422 | `$_SESSION['flash_error']` diisi `Pilih kelas terlebih dahulu.` lalu redirect ke `/admin/reports/leger`, sehingga halaman menampilkan toast |
 | 7 | Tes header hasil ujian | Mengklaim label `(ASIA/JAKARTA)` ada | Mengklaim `WAKTU SELESAI` ada dan `(ASIA/JAKARTA)` tidak ada |
-| 8 | Baris judul Leger | `page-title` dan tombol bisa turun ke baris baru karena `flex-wrap: wrap` | Modifier `page-head--leger` membuat `page-title` menyusut (`flex: 1 1 auto; min-width: 0`), tombol tidak menyusut (`flex-shrink: 0`) dan didorong ke kanan (`margin-left: auto`), jadi tetap satu baris |
+| 8 | Baris judul Leger | `page-title` dan tombol bisa turun ke baris baru karena `flex-wrap: wrap` | Modifier `page-head--leger` memakai `flex-wrap: nowrap`, `page-title` menyusut (`flex: 1 1 auto; min-width: 0`), tombol tidak menyusut (`flex-shrink: 0`) dan didorong ke kanan (`margin-left: auto`), jadi tetap satu baris |
 | 9 | Sub teks Leger | Satu paragraf panjang yang titik potongnya bergantung lebar layar | Dipaksa dua baris lewat `<br class="leger-subtitle-break">` di antara dua kalimat |
 | 10 | Posisi vertikal tombol | Rata bawah, sejajar blok sub teks | Rata atas, sejajar baris judul `Leger Nilai` seperti halaman Hasil Ujian |
-| 11 | Cache-buster CSS | `20261129c` | `20261129g` pada layout admin dan siswa |
+| 11 | Penyebab tombol tetap turun baris | `flex-wrap: wrap` global memindahkan tombol ke baris baru sebelum flex sempat menyusutkan blok judul | `flex-wrap: nowrap` pada `page-head--leger`, diverifikasi lewat tangkapan layar 1024px, 1280px, dan 1366px |
+| 12 | Cache-buster CSS | `20261129c` | `20261129h` pada layout admin dan siswa |
 
 ## Aturan
 
@@ -56,11 +57,13 @@
 - Perilaku 422 untuk ekspor Leger tanpa `class_id` pada Fix 49 disupersede oleh
   aturan redirect ini. Kelas tidak dikenal atau nonaktif tetap 404.
 - Judul, sub teks, dan tombol unduh Leger berada pada satu baris yang sama.
-  Sub teks dipaksa dua baris, sedangkan tombol dirata atas (`align-items:
-  flex-start`) sehingga sejajar dengan baris judul, sama seperti halaman Hasil
-  Ujian. Pengecualian hanya di ponsel 720px ke bawah, di mana `.page-head`
-  memang ditumpuk vertikal oleh aturan global dan tombol kembali selebar
-  kontainer.
+  `page-head--leger` memakai `flex-wrap: nowrap` supaya tombol tidak pernah
+  dipindah ke baris baru sebelum blok judul menyusut, lalu tombol dirata atas
+  (`align-items: flex-start`) sehingga sejajar dengan baris judul, sama seperti
+  halaman Hasil Ujian. Sub teks tetap dipecah dua kalimat dan boleh membungkus
+  lagi bila layar lebih sempit. Pengecualian hanya di ponsel 720px ke bawah, di
+  mana `.page-head` memang ditumpuk vertikal oleh aturan global dan tombol
+  kembali selebar kontainer.
 - Tidak ada route, migrasi, atau skema database yang berubah.
 
 ## Delivery Gate
@@ -70,15 +73,16 @@
 | Kolom waktu selesai Hasil Ujian hanya `WAKTU SELESAI` | PASS |
 | Ekspor Excel dan PDF Hasil Ujian tanpa teks zona waktu | PASS |
 | Tombol Ekspor Excel, Cetak PDF, dan Pratinjau selalu tampil dan aktif | PASS |
-| Tombol tidak turun ke baris baru di bawah judul | PASS, `page-head--leger` menjaga satu baris |
+| Tombol tidak turun ke baris baru di bawah judul | PASS, `flex-wrap: nowrap` pada `page-head--leger` |
 | Ekspor tanpa kelas menampilkan pesan, bukan 422 | PASS, redirect ke `/admin/reports/leger` dengan toast |
 | Sub teks Leger dua baris | PASS, `<br class="leger-subtitle-break">` |
 | Tombol sejajar dengan baris judul `Leger Nilai` | PASS, rata atas `align-items: flex-start` |
+| Verifikasi visual lebar 1024px, 1280px, 1366px | PASS, tombol tetap di baris judul |
 | Zona waktu dan format waktu tidak berubah | PASS |
 | Tidak ada route lama yang dihapus | PASS |
 | Tidak ada dump, `.env`, log, upload, atau proctor yang masuk repo | PASS |
 | `php -l` file PHP yang diubah, termasuk kedua layout | PASS |
-| Cache-buster CSS ikut diperbarui | PASS, `20261129g` |
+| Cache-buster CSS ikut diperbarui | PASS, `20261129h` |
 | Tes terarah Hasil Ujian | PASS, `OK (12 tests, 43 assertions)` |
 | Tes terarah Leger Nilai | PASS, `OK (10 tests, 75 assertions)` |
 | Seluruh suite PHPUnit | PASS, `OK (277 tests, 1507 assertions)` |
