@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (273 tests, 1455 assertions).
+Status: Selesai, seluruh suite pengujian lulus (276 tests, 1473 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -60,6 +60,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 47 | [47-hasil-ujian-filter-mapel-dan-kerapian.md](47-hasil-ujian-filter-mapel-dan-kerapian.md) | Tindak lanjut Hasil Ujian: label zona waktu Asia/Jakarta, empty state seimbang, kolom NO dengan nomor berlanjut, dan filter jurusan diganti filter mapel. Label konversi disupersede Fix 48 | `results.php`, `ReportController.php`, `ReportService.php`, tes |
 | 48 | [48-semua-waktu-lokal-wib.md](48-semua-waktu-lokal-wib.md) | Semua waktu aplikasi memakai Asia/Jakarta tanpa konversi runtime: sesi MySQL `+07:00`, `NOW()` menggantikan `UTC_TIMESTAMP()`, helper `LocalTime`, migrasi data sekali jalan `000072`, dan zona default PHP untuk web, CLI, serta tes | `Database.php`, `LocalTime.php`, `TokenService.php`, seluruh service/controller, `schema.sql`, migrasi `000010`/`000020`/`000072`, `bin/console`, `bin/backup-daily`, `phpunit.xml`, tes |
 | 49 | [49-audit-leger-nilai.md](49-audit-leger-nilai.md) | Audit Leger Nilai: skor disetarakan ke 100 memakai `max_score` sesi, percobaan terbaik dipilih berdasarkan persentase, `class_id` divalidasi, judul sheet XLSX aman, dan header kolom memakai kode serta judul ujian | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
+| 50 | [50-leger-tiga-tampilan.md](50-leger-tiga-tampilan.md) | Leger Nilai mendapat tab Per Kelas, Per Siswa, dan Semua Mapel. Ringkasan kelas, nilai per siswa, nilai akhir rapor per mapel, ekspor sesuai tab, validasi siswa, dan tes daftar ujian yang deterministik | `ReportController.php`, `leger.php`, `app.css`, layout admin dan siswa, `CbtFeaturesWebRoutesTest.php`, `ExamWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -145,11 +146,14 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Integration/CbtFeaturesWebRoutesTest.php`: Leger Nilai menyetarakan
   skor terhadap `max_score` sesi, memilih percobaan terbaik berdasarkan
   persentase, menolak kelas tidak ditemukan, dan mengekspor nama kelas panjang
-  tanpa gagal.
+  tanpa gagal. Tes baru mencakup tab Per Siswa, agregasi Semua Mapel, dan
+  penolakan siswa di luar kelas.
+- `tests/Integration/ExamWebRoutesTest.php`: pemeriksaan token aktif memakai
+  pencarian judul supaya tidak bergantung pada halaman daftar ujian.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (273 tests, 1455 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (276 tests, 1473 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18),

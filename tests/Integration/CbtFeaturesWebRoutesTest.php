@@ -470,6 +470,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
         $this->assertStringContainsString('Leger Nilai', $html);
+        $this->assertStringContainsString('Ringkasan Kelas', $html);
         $this->assertStringContainsString($studentName, $html);
         $this->assertStringContainsString('75,5', $html); // format desimal Indonesia
 
@@ -533,6 +534,69 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $classId]);
         $this->assertSame('PK', substr($excel, 0, 2));
+    }
+
+    public function testLegerStudentModeShowsStudentExams(): void
+    {
+        $this->actAsAdmin();
+        $f = $this->makeExam('CbtFeature leger siswa ujian');
+        $other = $this->makeExam('CbtFeature leger siswa ujian dua', [], (int)$f['class_id'], (int)$f['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 80.0, 100.0);
+        $this->makeSubmittedSession($other['exam_id'], $f['student_id'], 35.0, 50.0);
+        $studentName = (string)$this->db->query("SELECT u.full_name FROM users u JOIN students st ON st.user_id = u.id WHERE st.id = {$f['student_id']}")->fetchColumn();
+
+        $query = ['mode' => 'student', 'class_id' => $f['class_id'], 'student_id' => $f['student_id']];
+        $html = $this->get('/admin/reports/leger', $query);
+        $this->assertStringContainsString($studentName, $html);
+        $this->assertStringContainsString('CbtFeature leger siswa ujian dua', $html);
+        $this->assertStringContainsString('SKOR ASLI', $html);
+        $this->assertStringContainsString('70,0', $html);
+        $this->assertStringContainsString('mode=student', $html);
+
+        $book = $this->captureXlsx('/admin/reports/leger/excel', $query);
+        $this->assertStringStartsWith('Nilai Siswa -', $book->getActiveSheet()->getTitle());
+    }
+
+    public function testLegerSubjectsModeAggregatesBySubject(): void
+    {
+        $this->actAsAdmin();
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $subjectName = (string)$this->db->query("SELECT name FROM subjects WHERE id = {$subjectId}")->fetchColumn();
+        $majorId = (int)$this->db->query('SELECT id FROM majors LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active) VALUES (?, 'Kelas CbtFeature Rapor', '2026/2027', 12, 1)")
+            ->execute([$majorId]);
+        $classId = (int)$this->db->lastInsertId();
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', 'Siswa Rapor CbtFeature', 'student', 1)")
+            ->execute(['cbtfeature_rapor_' . uniqid()]);
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([(int)$this->db->lastInsertId(), $classId, 'CBTRAPOR' . time()]);
+        $studentId = (int)$this->db->lastInsertId();
+
+        $first = $this->makeExam('CbtFeature leger rapor satu', [], $classId, $subjectId);
+        $second = $this->makeExam('CbtFeature leger rapor dua', [], $classId, $subjectId);
+        $this->makeSubmittedSession($first['exam_id'], $studentId, 80.0, 100.0);
+        $this->makeSubmittedSession($second['exam_id'], $studentId, 60.0, 100.0);
+
+        $query = ['mode' => 'subjects', 'class_id' => $classId, 'student_id' => $studentId];
+        $html = $this->get('/admin/reports/leger', $query);
+        $this->assertStringContainsString('NILAI AKHIR', $html);
+        $this->assertStringContainsString($subjectName, $html);
+        $this->assertStringContainsString('70,0', $html);
+        $this->assertStringContainsString('2 dari 2', $html);
+
+        $book = $this->captureXlsx('/admin/reports/leger/excel', $query);
+        $this->assertStringStartsWith('Rapor -', $book->getActiveSheet()->getTitle());
+    }
+
+    public function testLegerRejectsUnknownStudent(): void
+    {
+        $this->actAsAdmin();
+        $f = $this->makeExam('CbtFeature leger siswa invalid');
+        $query = ['mode' => 'student', 'class_id' => $f['class_id'], 'student_id' => 999999];
+
+        $this->expectGetException('/admin/reports/leger', 404, $query);
+        $this->expectGetException('/admin/reports/leger/excel', 404, $query);
+        $this->expectGetException('/admin/reports/leger/excel', 422, ['mode' => 'student', 'class_id' => $f['class_id']]);
     }
 
     public function testBackupDownloadDumpsDatabase(): void

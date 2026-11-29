@@ -504,7 +504,10 @@ final class ExamWebRoutesTest extends TestCase
         $plain = strtoupper(substr(uniqid(), -8));
         (new TokenService($this->db))->issue($this->examId, (int)($_SESSION['user']['id'] ?? 0), null, null, $plain);
 
-        $index = $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams']));
+        $index = $this->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+            ['search' => 'Integration Web Exam Test']
+        ));
         $questions = $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/questions"]));
 
         $this->assertMatchesRegularExpression('/^[A-F0-9]{8}$/', $plain);

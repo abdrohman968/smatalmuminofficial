@@ -5355,3 +5355,9 @@ label.upload-zone { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .class-switch-item { transition: none; }
 }
+
+/* ---- Leger Nilai: pilihan tampilan ---- */
+.leger-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.leger-tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink-600); font-size: .875rem; font-weight: 600; text-decoration: none; transition: border-color .15s, background-color .15s; }
+.leger-tab:hover { border-color: #BFE3D2; background: #F7FAF8; color: var(--ink-900); }
+.leger-tab.active { background: var(--brand-700); border-color: var(--brand-700); color: #fff; }
