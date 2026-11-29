@@ -50,7 +50,7 @@ $subjectId = (int)($subject['id'] ?? 0);
         </a>
         <a href="/admin/questions/create?subject_id=<?= $subjectId ?>" class="btn btn-primary">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            Tambah Soal
+            Buat Soal Baru
         </a>
     </div>
 </div>
@@ -73,6 +73,21 @@ $subjectId = (int)($subject['id'] ?? 0);
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
     </a>
 </div>
+
+<form method="get" action="/admin/questions" class="class-picker" data-auto-filter>
+    <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
+    <label for="classPicker">Pilih Kelas</label>
+    <select id="classPicker" name="class_id" class="filter-select" aria-label="Pilih Kelas">
+        <option value="all">Semua Kelas</option>
+        <?php foreach ($classGroups as $group): ?>
+            <?php
+            $groupId = (int)($group['class_id'] ?? 0);
+            $groupLabel = trim((string)($group['class_name'] ?? '')) ?: 'Umum (Tanpa Kelas)';
+            ?>
+            <option value="<?= $groupId ?>"><?= htmlspecialchars($groupLabel, ENT_QUOTES, 'UTF-8') ?></option>
+        <?php endforeach; ?>
+    </select>
+</form>
 
 <?php if ($classGroups === []): ?>
     <div class="table-card">

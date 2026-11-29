@@ -113,6 +113,7 @@ final class QuestionWebRoutesTest extends TestCase
 
         $this->assertStringContainsString('Bank Soal', $output);
         $this->assertStringContainsString('Tambah Soal Baru', $output);
+        $this->assertStringContainsString('Lihat/Edit Soal', $output);
     }
 
     public function testRendersQuestionCreateRoute(): void
@@ -183,6 +184,27 @@ final class QuestionWebRoutesTest extends TestCase
         );
     }
 
+    public function testSubjectPageShowsCreateButtonAndClassPicker(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+
+        ob_start();
+        $request = new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions'],
+            ['subject_id' => (string)$subjectId]
+        );
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Buat Soal Baru', $output);
+        $this->assertStringContainsString('class="class-picker"', $output);
+        $this->assertStringContainsString('<label for="classPicker">Pilih Kelas</label>', $output);
+        $this->assertStringContainsString('name="class_id" class="filter-select"', $output);
+        $this->assertStringContainsString('<option value="all">Semua Kelas</option>', $output);
+        $this->assertStringContainsString('Pilih sub folder kelas untuk melihat daftar soalnya.', $output);
+    }
+
     public function testImportPagePreselectsSubjectFromQuery(): void
     {
         $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
@@ -247,6 +269,76 @@ final class QuestionWebRoutesTest extends TestCase
             $output,
             'Batal dari pratinjau harus kembali dengan mapel yang sama.'
         );
+        $this->assertStringContainsString('class="page-head page-head--import-preview"', $output);
+        $this->assertStringContainsString('class="import-review"', $output);
+        $this->assertStringContainsString('class="import-metric import-metric--valid"', $output);
+        $this->assertStringContainsString('style="width: 100%;"', $output);
+        $this->assertStringContainsString('class="import-section-head"', $output);
+        $this->assertStringContainsString('class="import-option is-correct"', $output);
+        $this->assertStringContainsString('class="import-confirm"', $output);
+        $this->assertStringContainsString('Total Baris Terbaca', $output);
+        $this->assertStringContainsString('Baris Bermasalah', $output);
+    }
+
+    public function testImportPreviewWarningUsesReviewNotice(): void
+    {
+        $path = $this->createNoSubjectDocx();
+        $previousFiles = $_FILES;
+        $_FILES['excel'] = [
+            'name' => 'SOAL PJOK KELAS 10.docx',
+            'type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ];
+
+        try {
+            ob_start();
+            $this->dispatch($this->post('/admin/questions/import/preview'));
+            $output = ob_get_clean();
+        } finally {
+            $_FILES = $previousFiles;
+            @unlink($path);
+        }
+
+        $this->assertStringContainsString('class="import-note import-note--warning"', $output);
+        $this->assertStringContainsString('id="importWarningTitle"', $output);
+        $this->assertStringContainsString('Perlu Diperiksa', $output);
+        $this->assertMatchesRegularExpression('/\d+ Catatan/', $output);
+        $this->assertStringContainsString('class="import-note__list"', $output);
+        $this->assertStringContainsString('Mapel PJOK dikenali otomatis dari nama berkas', $output);
+        $this->assertStringContainsString('Periksa pratinjau sebelum menyimpan.', $output);
+        $this->assertStringNotContainsString('style="border-left:4px solid', $output);
+    }
+
+    public function testImportPreviewStylesStayScopedToReviewComponents(): void
+    {
+        $css = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/css/app.css');
+
+        foreach ([
+            '.import-review {',
+            '.import-review__meter {',
+            '.import-metric--valid {',
+            '.import-note--warning {',
+            '.import-section-head {',
+            '.import-col-subject--wide {',
+            '.import-option.is-correct {',
+            '.import-confirm {',
+            '.import-option__text { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }',
+            '.page-head--import-preview .page-actions .btn { display: inline-flex; align-items: center; min-height: 44px; }',
+            '.import-review__meter span { transition: none; }',
+        ] as $selector) {
+            $this->assertStringContainsString($selector, $css);
+        }
+    }
+
+    public function testClassPickerStylesAreScoped(): void
+    {
+        $css = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/css/app.css');
+
+        $this->assertStringContainsString('.class-picker {', $css);
+        $this->assertStringContainsString('.class-picker .filter-select {', $css);
+        $this->assertStringContainsString('.class-picker .filter-select { min-height: 44px; min-width: 0; flex: 1 1 auto; }', $css);
     }
 
     public function testDuplicateKeepsClassAndTopic(): void

@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
-Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (309 tests, 1733 assertions).
+Tanggal: 16-30 November 2026
+Status: Selesai, seluruh suite pengujian lulus (313 tests, 1776 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -82,8 +82,10 @@ memiliki satu file catatan tersendiri di folder ini.
 | 69 | [69-format-word-tanpa-penanda-tipe.md](69-format-word-tanpa-penanda-tipe.md) | Format Word alternatif tanpa penanda tipe didukung: penanda area soal memisahkan petunjuk, `Nomor 1` dikenali, enam tipe tetap terdeteksi otomatis | `WordQuestionImportService.php`, `Template_Soal_CBT.docx`, tes import |
 | 70 | [70-format-template-excel-word-diperbarui.md](70-format-template-excel-word-diperbarui.md) | Template Word bawaan memakai format tanpa penanda tipe (halaman 1 petunjuk, halaman 2 area soal, 6 contoh otomatis); petunjuk Excel menambahkan deteksi otomatis untuk kolom `tipe_soal` | `WordQuestionImportService.php`, `QuestionImportService.php`, tes import |
 | 71 | [71-opsi-jawaban-word-mengikuti-huruf-asli.md](71-opsi-jawaban-word-mengikuti-huruf-asli.md) | Opsi Word tidak lagi diberi huruf ulang atau kehilangan karakter awal: huruf asli dipertahankan, numbering otomatis Word terbaca utuh, huruf ganda memunculkan peringatan | `WordQuestionImportService.php`, tes import |
+| 72 | [72-tampilan-pratinjau-import.md](72-tampilan-pratinjau-import.md) | Pratinjau import disusun ulang sebagai ringkasan keputusan: metrik tiga kolom, meter validasi, panel catatan, header tabel, opsi berkunci, dan kartu konfirmasi; semua inline style dihapus, area sentuh ponsel 44 px, cache-buster CSS `20261130a` | `import_preview.php`, `app.css`, layout, tes pratinjau |
+| 73 | [73-tampilan-bank-soal-pilih-kelas.md](73-tampilan-bank-soal-pilih-kelas.md) | Halaman mapel Bank Soal kembali memakai tombol `Buat Soal Baru` dan dropdown `Pilih Kelas`; tabel subfolder dan menu `Lihat/Edit Soal` tetap ada, cache-buster CSS `20261130b` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
 
-## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
+## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
 - `tests/Integration/ExamWebRoutesTest.php` — render tombol status dan tautan
   kelola token, POST publish, publish tanpa soal ditolak, `expires_at` token
@@ -225,10 +227,19 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/WordQuestionImportServiceTest.php`: huruf opsi asli tetap dipakai
   walau opsi diskip atau diurutkan ulang, huruf ganda diperingatkan, dan opsi
   dengan numbering otomatis Word tidak kehilangan teks awalnya.
+- `tests/Integration/QuestionWebRoutesTest.php`: struktur ringkasan pratinjau,
+  meter validasi, panel peringatan dengan teks mapel, dan CSS komponen scoped.
+- `tests/Unit/AdminTransitionAnimationTest.php`: cache-buster CSS `20261130b`
+  wajib dipakai layout admin dan siswa.
+- `tests/Integration/QuestionWebRoutesTest.php`: halaman mapel Bank Soal memuat
+  tombol `Buat Soal Baru`, dropdown `Pilih Kelas`, opsi `Semua Kelas`, dan
+  halaman utama tetap memuat `Lihat/Edit Soal`.
+- `tests/Integration/QuestionWebRoutesTest.php`: gaya `.class-picker` scoped dan
+  tinggi 44 px di ponsel.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (309 tests, 1733 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (313 tests, 1776 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
