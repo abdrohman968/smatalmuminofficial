@@ -103,10 +103,7 @@ $maintenance = (string)($settings['maintenance_mode'] ?? '0') === '1';
                     <span>
                         <strong style="display:block;color:var(--ink-800);">Cadangkan Database</strong>
                     </span>
-                    <form method="post" action="/admin/settings/backup">
-                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <button type="submit" class="btn btn-secondary">Download .SQL</button>
-                    </form>
+                    <button type="submit" form="settings-backup-form" class="btn btn-secondary">Download .SQL</button>
                 </div>
             </section>
 
@@ -125,6 +122,10 @@ $maintenance = (string)($settings['maintenance_mode'] ?? '0') === '1';
     <div class="flex justify-end items-center gap-2" style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 18px;margin-top:20px;">
         <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
     </div>
+</form>
+
+<form id="settings-backup-form" method="post" action="/admin/settings/backup" style="display:none;">
+    <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
 </form>
 
 <script>

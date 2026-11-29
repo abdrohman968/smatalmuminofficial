@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (277 tests, 1507 assertions).
+Status: Selesai, seluruh suite pengujian lulus (279 tests, 1524 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -69,6 +69,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 56 | [56-perkecil-filter-dan-stat-leger.md](56-perkecil-filter-dan-stat-leger.md) | Dropdown kelas dan kartu statistik Leger diperkecil lewat modifier `filter-card--leger` dan `stats-grid--leger`, agar fokus tetap pada tabel | `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php` |
 | 57 | [57-seimbangkan-tinggi-filter-leger.md](57-seimbangkan-tinggi-filter-leger.md) | Tinggi search-box dan dropdown kelas Leger disamakan lewat satu variabel `--leger-control-h`, termasuk sudut, latar, dan panah dropdown | `app.css`, layout |
 | 58 | [58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md](58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md) | Label `(ASIA/JAKARTA)` dihapus dari kolom waktu selesai Hasil Ujian (tabel, Excel, PDF); tombol unduh Leger selalu tampil dan aktif di kanan, sejajar baris judul pada baris yang sama seperti Hasil Ujian (`flex-wrap: nowrap`), sub teks dua baris, ekspor tanpa kelas redirect dengan pesan; cache-buster `20261129h` | `results.php`, `ReportController.php`, `leger.php`, `app.css`, layout, `ReportWebRoutesTest.php`, `CbtFeaturesWebRoutesTest.php` |
+| 59 | [59-fix-tombol-simpan-pengaturan.md](59-fix-tombol-simpan-pengaturan.md) | Tombol `Simpan Perubahan` tidak merespons karena form cadangan bersarang di form pengaturan; tombol cadangan dipindah ke form eksternal lewat atribut `form`, unggah logo dan favicon kembali tersimpan | `settings.php`, `SettingsWebRoutesTest.php`, `00-INDEX.md` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -173,10 +174,14 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Integration/ReportWebRoutesTest.php`: fixture `Report Route Exam Test`
   dibersihkan di `tearDown()` supaya run berikutnya tidak menumpuk pada tabel
   hasil.
+- `tests/Integration/SettingsWebRoutesTest.php`: unggah logo dan favicon
+  menghasilkan dua berkas `/media/branding/` yang berbeda, tombol `Simpan
+  Perubahan` benar-benar memiliki form induk, tombol unduh `.SQL` memakai form
+  eksternal, dan tidak ada form bersarang di halaman pengaturan.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (277 tests, 1507 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (279 tests, 1524 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 10 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
