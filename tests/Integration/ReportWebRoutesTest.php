@@ -149,7 +149,7 @@ final class ReportWebRoutesTest extends TestCase
         $searchNisn = 'REPORTTZ' . $this->sessionId;
 
         $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
-            ->execute(['2026-11-28 23:30:00', $this->sessionId]);
+            ->execute(['2026-12-31 23:30:00', $this->sessionId]);
         $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$searchNisn, $studentId]);
 
         try {
@@ -161,8 +161,8 @@ final class ReportWebRoutesTest extends TestCase
             $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$originalNisn, $studentId]);
         }
 
-        $this->assertStringContainsString('28 Nov 2026 23:30', $output);
-        $this->assertStringNotContainsString('28 Nov 2026 16:30', $output);
+        $this->assertStringContainsString('31 Dec 2026 23:30', $output);
+        $this->assertStringNotContainsString('31 Dec 2026 16:30', $output);
     }
 
     public function testResultsPageUsesSubjectFilterAndClearEmptyState(): void

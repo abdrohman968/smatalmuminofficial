@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (277 tests, 1506 assertions).
+Status: Selesai, seluruh suite pengujian lulus (277 tests, 1507 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -68,7 +68,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 55 | [55-leger-gaya-ringkas-kpi-status-pdf.md](55-leger-gaya-ringkas-kpi-status-pdf.md) | Leger Nilai mengikuti gaya `visual/view_leger_nilai.png` tanpa tab: kartu statistik, header mapel berkelompok, pencarian, status kelengkapan, pagination, PDF, dan pratinjau | `ReportController.php`, `leger.php`, `routes/web.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `ReportWebRoutesTest.php` |
 | 56 | [56-perkecil-filter-dan-stat-leger.md](56-perkecil-filter-dan-stat-leger.md) | Dropdown kelas dan kartu statistik Leger diperkecil lewat modifier `filter-card--leger` dan `stats-grid--leger`, agar fokus tetap pada tabel | `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php` |
 | 57 | [57-seimbangkan-tinggi-filter-leger.md](57-seimbangkan-tinggi-filter-leger.md) | Tinggi search-box dan dropdown kelas Leger disamakan lewat satu variabel `--leger-control-h`, termasuk sudut, latar, dan panah dropdown | `app.css`, layout |
-| 58 | [58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md](58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md) | Label `(ASIA/JAKARTA)` dihapus dari kolom waktu selesai Hasil Ujian (tabel, Excel, PDF); tombol unduh Leger selalu tampil dan aktif di kanan judul pada baris yang sama, ekspor tanpa kelas redirect dengan pesan; cache-buster `20261129e` | `results.php`, `ReportController.php`, `leger.php`, `app.css`, layout, `ReportWebRoutesTest.php`, `CbtFeaturesWebRoutesTest.php` |
+| 58 | [58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md](58-hapus-label-zona-hasil-ujian-dan-pindah-tombol-leger.md) | Label `(ASIA/JAKARTA)` dihapus dari kolom waktu selesai Hasil Ujian (tabel, Excel, PDF); tombol unduh Leger selalu tampil dan aktif di kanan judul pada baris yang sama, sub teks dua baris dan tombol rata bawah sejajar sub teks, ekspor tanpa kelas redirect dengan pesan; cache-buster `20261129f` | `results.php`, `ReportController.php`, `leger.php`, `app.css`, layout, `ReportWebRoutesTest.php`, `CbtFeaturesWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -164,15 +164,19 @@ memiliki satu file catatan tersendiri di folder ini.
   statistik, status kelengkapan, pencarian, tombol pratinjau, route PDF, dan
   pagination 25 siswa.
 - `tests/Integration/CbtFeaturesWebRoutesTest.php`: tombol Ekspor Excel, Cetak
-  PDF, dan Pratinjau Leger tetap tampil dan aktif di baris judul tanpa kelas;
-  ekspor tanpa kelas redirect ke halaman Leger dengan pesan pilih kelas.
+  PDF, dan Pratinjau Leger tetap tampil dan aktif di baris judul tanpa kelas,
+  sub teks memakai pemisah dua baris, dan ekspor tanpa kelas redirect ke halaman
+  Leger dengan pesan pilih kelas.
+- `tests/Integration/ReportWebRoutesTest.php`: waktu selesai yang diuji memakai
+  tanggal `31 Dec 2026` supaya baris tetap di halaman pertama saat sesi uji lain
+  menumpuk pada siswa seeder.
 - `tests/Integration/ReportWebRoutesTest.php`: fixture `Report Route Exam Test`
   dibersihkan di `tearDown()` supaya run berikutnya tidak menumpuk pada tabel
   hasil.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (277 tests, 1506 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (277 tests, 1507 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 10 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

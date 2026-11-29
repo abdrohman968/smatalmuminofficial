@@ -41,7 +41,7 @@ if ($filters['search'] !== '') {
             </span>
             Leger Nilai
         </h1>
-        <p>Rekap nilai dan kelengkapan peserta didik per kelas. Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
+        <p>Rekap nilai dan kelengkapan peserta didik per kelas.<br class="leger-subtitle-break">Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/reports/leger/excel?<?= $esc($actionQueryString) ?>" class="btn btn-soft-success">

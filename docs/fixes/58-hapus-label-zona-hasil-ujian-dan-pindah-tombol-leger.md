@@ -38,7 +38,9 @@
 | 6 | Ekspor Leger tanpa `class_id` | `HttpException` 422 | `$_SESSION['flash_error']` diisi `Pilih kelas terlebih dahulu.` lalu redirect ke `/admin/reports/leger`, sehingga halaman menampilkan toast |
 | 7 | Tes header hasil ujian | Mengklaim label `(ASIA/JAKARTA)` ada | Mengklaim `WAKTU SELESAI` ada dan `(ASIA/JAKARTA)` tidak ada |
 | 8 | Baris judul Leger | `page-title` dan tombol bisa turun ke baris baru karena `flex-wrap: wrap` | Modifier `page-head--leger` membuat `page-title` menyusut (`flex: 1 1 auto; min-width: 0`), tombol tidak menyusut (`flex-shrink: 0`) dan didorong ke kanan (`margin-left: auto`), jadi tetap satu baris |
-| 9 | Cache-buster CSS | `20261129c` | `20261129e` pada layout admin dan siswa |
+| 9 | Sub teks Leger | Satu paragraf panjang yang titik potongnya bergantung lebar layar | Dipaksa dua baris lewat `<br class="leger-subtitle-break">` di antara dua kalimat |
+| 10 | Posisi vertikal tombol | Rata atas dengan judul | `align-items: flex-end` membuat tombol rata bawah dan sejajar dengan blok sub teks dua baris |
+| 11 | Cache-buster CSS | `20261129c` | `20261129f` pada layout admin dan siswa |
 
 ## Aturan
 
@@ -54,8 +56,11 @@
 - Perilaku 422 untuk ekspor Leger tanpa `class_id` pada Fix 49 disupersede oleh
   aturan redirect ini. Kelas tidak dikenal atau nonaktif tetap 404.
 - Judul, sub teks, dan tombol unduh Leger berada pada satu baris yang sama.
-  Pengecualian hanya di ponsel 720px ke bawah, di mana `.page-head` memang
-  ditumpuk vertikal oleh aturan global.
+  Sub teks dipaksa dua baris agar tingginya sejajar dengan tinggi tombol, lalu
+  tombol dirata-bawah (`align-items: flex-end`) sehingga sejajar dengan blok
+  sub teks. Pengecualian hanya di ponsel 720px ke bawah, di mana `.page-head`
+  memang ditumpuk vertikal oleh aturan global dan tombol kembali selebar
+  kontainer.
 - Tidak ada route, migrasi, atau skema database yang berubah.
 
 ## Delivery Gate
@@ -67,14 +72,16 @@
 | Tombol Ekspor Excel, Cetak PDF, dan Pratinjau selalu tampil dan aktif | PASS |
 | Tombol tidak turun ke baris baru di bawah judul | PASS, `page-head--leger` menjaga satu baris |
 | Ekspor tanpa kelas menampilkan pesan, bukan 422 | PASS, redirect ke `/admin/reports/leger` dengan toast |
+| Sub teks Leger dua baris | PASS, `<br class="leger-subtitle-break">` |
+| Tombol sejajar dengan blok sub teks | PASS, rata bawah `align-items: flex-end` |
 | Zona waktu dan format waktu tidak berubah | PASS |
 | Tidak ada route lama yang dihapus | PASS |
 | Tidak ada dump, `.env`, log, upload, atau proctor yang masuk repo | PASS |
 | `php -l` file PHP yang diubah, termasuk kedua layout | PASS |
-| Cache-buster CSS ikut diperbarui | PASS, `20261129e` |
+| Cache-buster CSS ikut diperbarui | PASS, `20261129f` |
 | Tes terarah Hasil Ujian | PASS, `OK (12 tests, 43 assertions)` |
-| Tes terarah Leger Nilai | PASS, `OK (10 tests, 74 assertions)` |
-| Seluruh suite PHPUnit | PASS, `OK (277 tests, 1506 assertions)` |
+| Tes terarah Leger Nilai | PASS, `OK (10 tests, 75 assertions)` |
+| Seluruh suite PHPUnit | PASS, `OK (277 tests, 1507 assertions)` |
 | `php bin/console migrate:status` | PASS, `UP-TO-DATE`, 10 migrasi terapan |
 
 ## Verifikasi
@@ -87,7 +94,11 @@
 - Tes terarah: `php vendor/bin/phpunit --filter "CbtFeaturesWebRoutesTest|ReportWebRoutesTest"`
   → `OK (30 tests, 140 assertions)`.
 - Tes baru `testLegerShowsActiveExportButtonsBeforeClassChosen` memastikan ketiga
-  tombol tampil dan aktif tanpa kelas, lalu ekspor tanpa kelas redirect ke
-  halaman Leger dengan pesan `Pilih kelas terlebih dahulu.`
-- Seluruh suite: `php vendor/bin/phpunit` → `OK (277 tests, 1506 assertions)`, exit code 0.
+  tombol tampil dan aktif tanpa kelas, sub teks memakai pemisah dua baris, lalu
+  ekspor tanpa kelas redirect ke halaman Leger dengan pesan
+  `Pilih kelas terlebih dahulu.`
+- Tes `testResultsViewShowsStoredLocalTime` memakai tanggal `31 Dec 2026 23:30`
+  agar barisnya tetap di halaman pertama meski sesi uji lain menumpuk pada siswa
+  seeder. Nilai yang tersimpan tetap ditampilkan apa adanya.
+- Seluruh suite: `php vendor/bin/phpunit` → `OK (277 tests, 1507 assertions)`, exit code 0.
 - `php bin/console migrate:status` → `UP-TO-DATE`.

@@ -550,6 +550,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         $html = $this->get('/admin/reports/leger');
         $this->assertStringContainsString('page-head--leger', $html);
+        $this->assertStringContainsString('leger-subtitle-break', $html);
         $this->assertStringContainsString('Ekspor Excel', $html);
         $this->assertStringContainsString('Cetak PDF', $html);
         $this->assertStringContainsString('Pratinjau', $html);
