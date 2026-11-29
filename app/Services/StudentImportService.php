@@ -531,7 +531,7 @@ final class StudentImportService
         $sheet->setCellValue('A2', '20261001');
         $sheet->setCellValue('B2', '0081234567');
         $sheet->setCellValue('C2', 'Muhammad Zaidan');
-        $sheet->setCellValue('D2', 'XII-MIPA-1');
+        $sheet->setCellValue('D2', 'XII-UMUM-1');
         $sheet->setCellValue('E2', 'L');
         $sheet->setCellValue('F2', 'zaidan');
         $sheet->setCellValue('G2', 'Zaidan#2026');
@@ -539,7 +539,7 @@ final class StudentImportService
         $sheet->setCellValue('A3', '20261002');
         $sheet->setCellValue('B3', '0081234568');
         $sheet->setCellValue('C3', 'Aisyah Humaira');
-        $sheet->setCellValue('D3', 'XII-MIPA-1');
+        $sheet->setCellValue('D3', 'XII-UMUM-1');
         $sheet->setCellValue('E3', 'P');
         $sheet->setCellValue('F3', 'aisyah');
         $sheet->setCellValue('G3', 'Aisyah#2026');

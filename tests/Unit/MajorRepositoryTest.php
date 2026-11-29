@@ -68,6 +68,62 @@ final class MajorRepositoryTest extends TestCase
         $this->db->prepare('DELETE FROM majors WHERE id = ?')->execute([$id]);
     }
 
+    public function testDefaultMajorMigrationRenamesMipaToUmum(): void
+    {
+        $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_29_000074_rename_default_major_to_umum.php';
+
+        $this->db->beginTransaction();
+        try {
+            $this->db->exec("DELETE FROM majors WHERE code IN ('UMUM', 'MIPA')");
+            $this->db->exec("INSERT INTO majors (code, name, is_active) VALUES ('MIPA', 'Matematika dan Ilmu Pengetahuan Alam', 1)");
+
+            $migration($this->db);
+
+            $umum = $this->repo->findByCode('UMUM');
+            $this->assertNotNull($umum);
+            $this->assertSame('Umum', $umum['name']);
+            $this->assertSame(1, (int)$umum['is_active']);
+            $this->assertNull($this->repo->findByCode('MIPA'));
+
+            $migration($this->db);
+            $this->assertSame(
+                1,
+                (int)$this->db->query("SELECT COUNT(*) FROM majors WHERE code = 'UMUM'")->fetchColumn()
+            );
+        } finally {
+            $this->db->rollBack();
+        }
+    }
+
+    public function testDefaultMajorMigrationMergesExistingReferences(): void
+    {
+        $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_29_000074_rename_default_major_to_umum.php';
+
+        $this->db->beginTransaction();
+        try {
+            $this->db->exec("DELETE FROM majors WHERE code IN ('UMUM', 'MIPA')");
+            $this->db->exec("INSERT INTO majors (code, name, is_active) VALUES ('UMUM', 'Lama', 1)");
+            $this->db->exec("INSERT INTO majors (code, name, is_active) VALUES ('MIPA', 'Matematika dan Ilmu Pengetahuan Alam', 1)");
+            $umumId = (int)$this->db->query("SELECT id FROM majors WHERE code = 'UMUM'")->fetchColumn();
+            $mipaId = (int)$this->db->query("SELECT id FROM majors WHERE code = 'MIPA'")->fetchColumn();
+
+            $code = 'MERGE-' . bin2hex(random_bytes(3));
+            $this->db->prepare('INSERT INTO subjects (code, name, major_id, is_active) VALUES (?, ?, ?, 1)')
+                ->execute([$code, 'Mapel Uji Gabung', $mipaId]);
+            $subjectId = (int)$this->db->lastInsertId();
+
+            $migration($this->db);
+
+            $stmt = $this->db->prepare('SELECT major_id FROM subjects WHERE id = ?');
+            $stmt->execute([$subjectId]);
+            $this->assertSame($umumId, (int)$stmt->fetchColumn());
+            $this->assertNull($this->repo->findByCode('MIPA'));
+            $this->assertSame('Umum', (string)$this->repo->findByCode('UMUM')['name']);
+        } finally {
+            $this->db->rollBack();
+        }
+    }
+
     public function testPreventsDuplicateCode(): void
     {
         $code = 'DUP_' . bin2hex(random_bytes(3));

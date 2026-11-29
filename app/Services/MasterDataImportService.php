@@ -156,8 +156,7 @@ final class MasterDataImportService
     public function templateMajors(): string
     {
         return $this->template('Data Jurusan', ['Kode', 'Nama Jurusan', 'Status'], [
-            ['TKR', 'Teknik Kendaraan Ringan', 'Aktif'],
-            ['AKL', 'Akuntansi dan Keuangan Lembaga', 'Aktif'],
+            ['UMUM', 'Umum', 'Aktif'],
         ], [
             ['PETUNJUK IMPORT DATA JURUSAN'],
             ['1. Isi data mulai baris 2. Jangan mengubah nama kolom pada baris 1.'],
@@ -319,8 +318,8 @@ final class MasterDataImportService
         $activeYear = (string)Settings::get('academic_year_active', date('Y') . '/' . ((int)date('Y') + 1));
 
         return $this->template('Data Kelas', ['Nama Kelas', 'Jurusan', 'Tahun Ajaran', 'Status'], [
-            ['X TKJ 1', 'Teknik Komputer dan Jaringan', $activeYear, 'Aktif'],
-            ['XI AKL 2', 'Akuntansi dan Keuangan Lembaga', $activeYear, 'Aktif'],
+            ['X UMUM 1', 'Umum', $activeYear, 'Aktif'],
+            ['XI UMUM 2', 'Umum', $activeYear, 'Aktif'],
         ], [
             ['PETUNJUK IMPORT DATA KELAS'],
             ['1. Isi data mulai baris 2. Jangan mengubah nama kolom pada baris 1.'],

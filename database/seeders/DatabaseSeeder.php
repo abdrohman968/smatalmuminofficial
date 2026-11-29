@@ -92,9 +92,9 @@ final class DatabaseSeeder
 
         // 4. Data master awal: jurusan. Kelas tidak dibuat di produksi.
         $db->prepare("INSERT INTO majors (code, name, is_active)
-            VALUES ('MIPA', 'Matematika dan Ilmu Pengetahuan Alam', 1)
-            ON DUPLICATE KEY UPDATE code = code")->execute();
-        $majorId = (int)$db->query("SELECT id FROM majors WHERE code = 'MIPA'")->fetchColumn();
+            VALUES ('UMUM', 'Umum', 1)
+            ON DUPLICATE KEY UPDATE name = 'Umum', is_active = 1")->execute();
+        $majorId = (int)$db->query("SELECT id FROM majors WHERE code = 'UMUM'")->fetchColumn();
 
         // 5. Akun siswa demo (dilewati di produksi kecuali diaktifkan eksplisit).
         if ($withDemo && !self::userExists($db, 'siswa')) {
