@@ -136,7 +136,9 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertStringContainsString('Import Bank Soal', $output);
         $this->assertStringContainsString('class="back-link import-back-link"', $output);
         $this->assertStringContainsString('<div class="page-actions">', $output);
-        $this->assertStringContainsString('Unggah file soal', $output);
+        $this->assertStringContainsString('id="questionImportForm"', $output);
+        $this->assertStringNotContainsString('Enam jenis soal ditebak otomatis', $output);
+        $this->assertStringNotContainsString('Batas berkas', $output);
 
         $titlePos = strpos($output, '<h1>Import Bank Soal</h1>');
         $backPos = strpos($output, 'Kembali ke Bank Soal');
