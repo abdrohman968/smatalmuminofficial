@@ -64,6 +64,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 51 | [51-leger-tab-ringan-tanpa-dropdown-kelas.md](51-leger-tab-ringan-tanpa-dropdown-kelas.md) | Dropdown kelas diganti tab kelas dan gaya tab garis bawah. Dibatalkan oleh Fix 52, catatan disimpan sebagai riwayat audit | `leger.php`, `app.css`, tes |
 | 52 | [52-kembalikan-leger-tanpa-tab.md](52-kembalikan-leger-tanpa-tab.md) | Leger Nilai dikembalikan ke tampilan Fix 49: satu matriks dengan dropdown `Pilih Kelas`, tanpa tab. Perbaikan tes token deterministik tetap dipertahankan | `ReportController.php`, `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `00-INDEX.md` |
 | 53 | [53-leger-rekap-mapel-dan-nilai-rapor.md](53-leger-rekap-mapel-dan-nilai-rapor.md) | Leger Nilai menjadi satu tabel ringkas per kelas: satu kolom per mapel, `Rata-rata` nilai ujian, dan `Nilai Rapor` sebagai rata-rata nilai akhir mapel. Ekspor mengikuti tabel dan fixture tes diisolasi | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
+| 54 | [54-hapus-kelas-seeder-kosong.md](54-hapus-kelas-seeder-kosong.md) | Kelas seeder `XII-MIPA-1` yang kosong dihapus permanen. Seeder tidak membuat kelas itu lagi, dan migrasi `000073` menghapus kelas lama hanya bila benar-benar tidak dipakai | `DatabaseSeeder.php`, migrasi `000073`, `DEPLOY.md` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -159,9 +160,11 @@ memiliki satu file catatan tersendiri di folder ini.
 ## Hasil Verifikasi
 
 `php vendor/bin/phpunit` → `OK (274 tests, 1467 assertions)`, exit code 0.
+`php bin/console migrate:status` → `UP-TO-DATE` dengan 10 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18),
-`2026_11_29_000071_add_monitoring_session_indexes.php` (lihat catatan 44), dan
-`2026_11_29_000072_store_local_timezone.php` (lihat catatan 48). Ambil backup
+`2026_11_29_000071_add_monitoring_session_indexes.php` (lihat catatan 44),
+`2026_11_29_000072_store_local_timezone.php` (lihat catatan 48), dan
+`2026_11_29_000073_remove_empty_seeded_class.php` (lihat catatan 54). Ambil backup
 yang bisa dipulihkan sebelum menjalankan migrasi pada database produksi.

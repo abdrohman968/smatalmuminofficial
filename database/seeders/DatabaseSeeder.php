@@ -90,16 +90,11 @@ final class DatabaseSeeder
             }
         }
 
-        // 4. Data master awal: jurusan dan kelas (hanya bila belum ada).
+        // 4. Data master awal: jurusan. Kelas tidak dibuat di produksi.
         $db->prepare("INSERT INTO majors (code, name, is_active)
             VALUES ('MIPA', 'Matematika dan Ilmu Pengetahuan Alam', 1)
             ON DUPLICATE KEY UPDATE code = code")->execute();
         $majorId = (int)$db->query("SELECT id FROM majors WHERE code = 'MIPA'")->fetchColumn();
-
-        $db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active)
-            VALUES (?, 'XII-MIPA-1', '2026/2027', 12, 1)
-            ON DUPLICATE KEY UPDATE name = name")->execute([$majorId]);
-        $classId = (int)$db->query("SELECT id FROM classes WHERE name = 'XII-MIPA-1' AND academic_year = '2026/2027'")->fetchColumn();
 
         // 5. Akun siswa demo (dilewati di produksi kecuali diaktifkan eksplisit).
         if ($withDemo && !self::userExists($db, 'siswa')) {
@@ -114,11 +109,17 @@ final class DatabaseSeeder
 
         if ($withDemo) {
             $studentUserId = (int)$db->query("SELECT id FROM users WHERE username = 'siswa'")->fetchColumn();
-            if ($studentUserId > 0 && $classId > 0) {
-                $db->prepare("INSERT INTO students (user_id, class_id, student_number, nisn, gender)
-                    VALUES (?, ?, ?, ?, 'M')
-                    ON DUPLICATE KEY UPDATE student_number = student_number")
-                    ->execute([$studentUserId, $classId, '202612001', '0081234567']);
+            if ($studentUserId > 0) {
+                $db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active)
+                    VALUES (?, 'Kelas Demo', '2026/2027', 12, 1)
+                    ON DUPLICATE KEY UPDATE name = name")->execute([$majorId]);
+                $demoClassId = (int)$db->query("SELECT id FROM classes WHERE name = 'Kelas Demo' AND academic_year = '2026/2027'")->fetchColumn();
+                if ($demoClassId > 0) {
+                    $db->prepare("INSERT INTO students (user_id, class_id, student_number, nisn, gender)
+                        VALUES (?, ?, ?, ?, 'M')
+                        ON DUPLICATE KEY UPDATE student_number = student_number")
+                        ->execute([$studentUserId, $demoClassId, '202612001', '0081234567']);
+                }
             }
         }
 

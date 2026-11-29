@@ -97,10 +97,12 @@ Catatan `28` merangkum audit ulang Manajemen Soal (pembahasan/Saran AI,
 duplikat & ekspor topik, validasi mapel-kelas, TTL import), catatan `29`
 merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 
-- migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php` dan
-  `2026_11_29_000071_add_monitoring_session_indexes.php` ikut, lalu
+- migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php`,
+  `2026_11_29_000071_add_monitoring_session_indexes.php`,
+  `2026_11_29_000072_store_local_timezone.php`, dan
+  `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (263 tests, 1424 assertions)`);
+- `php vendor/bin/phpunit` lulus (`OK (274 tests, 1467 assertions)`);
 - cache-buster aset `app.css?v=20261127q` dan
   `app.js?v=20261127q` sudah terpasang di layout admin dan siswa mengikuti
   perubahan pada catatan `29`-`35`, `37`, `38`, `40`, dan `41`; catatan `36` dan
