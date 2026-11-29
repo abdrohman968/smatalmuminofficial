@@ -725,8 +725,11 @@ final class QuestionController
     {
         $user = Auth::requireRole('admin', 'teacher');
 
-        $prefillSubjectId = (int)($request->query('subject_id') ?? 0);
-        $prefillClassId = (int)($request->query('class_id') ?? 0);
+        $importError = $this->pullImportFailure();
+        $this->cleanupStaleImportRetry();
+
+        $prefillSubjectId = (int)($request->query('subject_id') ?? ($importError['subject_id'] ?? 0));
+        $prefillClassId = (int)($request->query('class_id') ?? ($importError['class_id'] ?? 0));
 
         Response::view('admin/questions/import', [
             'user' => $user,
@@ -734,6 +737,7 @@ final class QuestionController
             'classes' => $this->classOptionsForPrefill($prefillClassId),
             'prefill_subject_id' => $prefillSubjectId > 0 ? $prefillSubjectId : null,
             'prefill_class_id' => $prefillClassId > 0 ? $prefillClassId : null,
+            'import_error' => $importError,
             'csrf' => Csrf::token(),
         ]);
     }
@@ -741,21 +745,50 @@ final class QuestionController
     public function importPreview(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');
-        Csrf::verify($request->input('_csrf'));
 
         $defaultSubjectId = (int)$request->input('subject_id', 0);
         $defaultSubjectId = $defaultSubjectId > 0 ? $defaultSubjectId : null;
         $defaultClassId = (int)$request->input('class_id', 0);
         $defaultClassId = $defaultClassId > 0 ? $defaultClassId : null;
+        $retryToken = trim((string)$request->input('retry_token'));
 
-        $file = $_FILES['excel'] ?? [];
-        $extension = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if ($extension === 'docx') {
-            $result = $this->wordImports->preview($file, $defaultSubjectId, $defaultClassId);
-        } elseif ($extension === 'doc') {
-            throw new HttpException(422, 'Format Word lama (.doc) belum didukung. Simpan ulang dokumen sebagai .docx lalu unggah kembali.');
-        } else {
-            $result = $this->imports->preview($file, $defaultSubjectId, $defaultClassId);
+        $retryFile = null;
+        try {
+            Csrf::verify($request->input('_csrf'));
+
+            if ($retryToken !== '') {
+                $retryFile = $this->takeImportRetry($retryToken);
+                $extension = strtolower((string)pathinfo($retryFile['name'], PATHINFO_EXTENSION));
+                if ($extension !== 'docx') {
+                    throw new HttpException(422, 'Berkas tersimpan bukan .docx. Unggah ulang dokumen dengan format .docx.');
+                }
+                $result = $this->wordImports->previewStored(
+                    $retryFile['path'],
+                    $retryFile['name'],
+                    $defaultSubjectId,
+                    $defaultClassId
+                );
+                $this->clearImportRetry();
+            } else {
+                $file = $_FILES['excel'] ?? [];
+                $extension = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+                if ($extension === 'docx') {
+                    $result = $this->wordImports->preview($file, $defaultSubjectId, $defaultClassId);
+                } elseif ($extension === 'doc') {
+                    throw new HttpException(422, 'Format Word lama (.doc) belum didukung. Simpan ulang dokumen sebagai .docx lalu unggah kembali.');
+                } else {
+                    $result = $this->imports->preview($file, $defaultSubjectId, $defaultClassId);
+                }
+            }
+        } catch (HttpException $e) {
+            // Kegagalan import bukan halaman error: kembali ke formulir dengan
+            // alasan yang spesifik dan, bila mungkin, berkas yang masih bisa
+            // dibaca ulang tanpa mengunggah lagi.
+            if (!in_array($e->statusCode, [413, 419, 422], true)) {
+                throw $e;
+            }
+            $this->rememberImportFailure($request, $e, $defaultSubjectId, $defaultClassId, $retryFile);
+            Response::redirect($this->importUrl($defaultSubjectId, $defaultClassId));
         }
 
         Response::view('admin/questions/import_preview', [
@@ -806,6 +839,203 @@ final class QuestionController
         readfile($file);
         unlink($file);
         exit;
+    }
+
+    /** URL halaman import beserta pilihan mapel/kelas yang sedang dipakai. */
+    private function importUrl(?int $subjectId, ?int $classId): string
+    {
+        $query = [];
+        if ($subjectId !== null && $subjectId > 0) {
+            $query['subject_id'] = $subjectId;
+        }
+        if ($classId !== null && $classId > 0) {
+            $query['class_id'] = $classId;
+        }
+
+        return '/admin/questions/import' . ($query !== [] ? '?' . http_build_query($query) : '');
+    }
+
+    /**
+     * Simpan kegagalan import ke session supaya halaman import dapat
+     * menampilkan alasannya, bukan halaman error 422 generik.
+     */
+    private function rememberImportFailure(
+        Request $request,
+        HttpException $e,
+        ?int $subjectId,
+        ?int $classId,
+        ?array $retryFile = null
+    ): void {
+        $upload = $_FILES['excel'] ?? [];
+        $fileName = trim((string)($upload['name'] ?? ''));
+        $retry = null;
+
+        if (is_array($retryFile)) {
+            $token = trim((string)$request->input('retry_token'));
+            $_SESSION['question_import_retry'] = [
+                'token' => $token,
+                'path' => (string)$retryFile['path'],
+                'name' => (string)$retryFile['name'],
+                'created_at' => time(),
+            ];
+            $retry = ['token' => $token, 'name' => (string)$retryFile['name']];
+        } elseif (trim((string)$request->input('retry_token')) !== '') {
+            $retry = $this->importRetryForForm();
+        } elseif (($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+            && strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) === 'docx') {
+            $tmp = (string)($upload['tmp_name'] ?? '');
+            $usable = PHP_SAPI === 'cli' ? is_file($tmp) : is_uploaded_file($tmp);
+            if ($usable && is_file($tmp)) {
+                $retry = $this->storeImportRetry($tmp, $fileName);
+            }
+        }
+
+        $_SESSION['question_import_error'] = [
+            'message' => $e->getMessage(),
+            'status' => $e->statusCode,
+            'file_name' => $fileName !== '' ? $fileName : (string)($retry['name'] ?? ''),
+            'subject_id' => $subjectId,
+            'class_id' => $classId,
+            'retry' => $retry,
+            'hints' => $this->importErrorHints($e, $retry !== null),
+        ];
+        $_SESSION['flash_error'] = 'Import soal tidak dapat diproses. Lihat keterangan pada halaman import.';
+    }
+
+    /** Ambil dan hapus pesan kegagalan import setelah ditampilkan sekali. */
+    private function pullImportFailure(): array
+    {
+        $error = $_SESSION['question_import_error'] ?? null;
+        unset($_SESSION['question_import_error']);
+
+        if (!is_array($error)) {
+            return [];
+        }
+        $message = trim((string)($error['message'] ?? ''));
+        if ($message === '') {
+            return [];
+        }
+        $error['message'] = $message;
+        $error['hints'] = array_values(array_filter((array)($error['hints'] ?? []), 'is_string'));
+        $error['retry'] = $this->importRetryForForm();
+
+        return $error;
+    }
+
+    /** @return array<int, string> */
+    private function importErrorHints(HttpException $e, bool $canRetry): array
+    {
+        $message = $e->getMessage();
+        $hints = [];
+
+        if ($e->statusCode === 413) {
+            $hints[] = 'Kurangi ukuran berkas atau bagi naskah menjadi beberapa file.';
+        }
+        if (str_contains($message, 'terlalu besar') || str_contains($message, 'melebihi batas')) {
+            $hints[] = 'Perkecil berkas, atau minta pengelola menaikkan batas unggah PHP.';
+        }
+        if (str_contains($message, 'terputus')) {
+            $hints[] = 'Periksa koneksi internet lalu pilih kembali berkasnya.';
+        }
+        if (str_contains($message, '.doc')) {
+            $hints[] = 'Buka di Word, lalu Simpan Sebagai menjadi .docx sebelum diunggah.';
+        }
+        if (str_contains($message, 'Mata pelajaran')) {
+            $hints[] = 'Tulis "Mata Pelajaran: Kode/Nama" di awal dokumen, atau pilih mapel default sebelum mengunggah.';
+        }
+        if (str_contains($message, 'tidak dapat dibuka') || str_contains($message, 'Struktur file')) {
+            $hints[] = 'Pastikan berkas benar-benar .docx dan tidak rusak. Coba buka kembali di Word.';
+        }
+        if ($canRetry) {
+            $hints[] = 'Berkas masih tersimpan di server. Isi mapel pada formulir "Baca ulang" di bawah untuk mencoba tanpa mengunggah lagi.';
+        }
+        if ($hints === []) {
+            $hints[] = 'Perbaiki isi berkas sesuai keterangan lalu unggah kembali.';
+        }
+
+        return array_values(array_unique($hints));
+    }
+
+    /** Salin unggahan .docx yang masih bisa dibaca untuk pencobaan ulang. */
+    private function storeImportRetry(string $source, string $name): ?array
+    {
+        $token = bin2hex(random_bytes(12));
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'question_import_retry';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
+            return null;
+        }
+        $path = $dir . DIRECTORY_SEPARATOR . $token . '.docx';
+        if (!@copy($source, $path)) {
+            return null;
+        }
+
+        $_SESSION['question_import_retry'] = [
+            'token' => $token,
+            'path' => $path,
+            'name' => $name,
+            'created_at' => time(),
+        ];
+
+        return ['token' => $token, 'name' => $name];
+    }
+
+    /** @return array{token:string, name:string}|null */
+    private function importRetryForForm(): ?array
+    {
+        $entry = $_SESSION['question_import_retry'] ?? null;
+        if (!is_array($entry) || !is_file((string)($entry['path'] ?? ''))) {
+            return null;
+        }
+
+        return [
+            'token' => (string)($entry['token'] ?? ''),
+            'name' => (string)($entry['name'] ?? ''),
+        ];
+    }
+
+    /** @return array{path:string, name:string} */
+    private function takeImportRetry(string $token): array
+    {
+        $entry = $_SESSION['question_import_retry'] ?? null;
+        if (!is_array($entry)
+            || !hash_equals((string)($entry['token'] ?? ''), $token)
+            || !is_file((string)($entry['path'] ?? ''))) {
+            throw new HttpException(422, 'Berkas sementara tidak ditemukan. Pilih file lalu unggah kembali.');
+        }
+        if ((int)($entry['created_at'] ?? 0) + 6 * 3600 < time()) {
+            @unlink((string)$entry['path']);
+            unset($_SESSION['question_import_retry']);
+            throw new HttpException(422, 'Berkas sementara sudah kedaluwarsa. Pilih file lalu unggah kembali.');
+        }
+
+        return ['path' => (string)$entry['path'], 'name' => (string)$entry['name']];
+    }
+
+    private function cleanupStaleImportRetry(): void
+    {
+        $entry = $_SESSION['question_import_retry'] ?? null;
+        if (!is_array($entry)) {
+            return;
+        }
+        $path = (string)($entry['path'] ?? '');
+        if ((int)($entry['created_at'] ?? 0) + 6 * 3600 < time() || ($path !== '' && !is_file($path))) {
+            if ($path !== '' && is_file($path)) {
+                @unlink($path);
+            }
+            unset($_SESSION['question_import_retry']);
+        }
+    }
+
+    private function clearImportRetry(): void
+    {
+        $entry = $_SESSION['question_import_retry'] ?? null;
+        if (is_array($entry)) {
+            $path = (string)($entry['path'] ?? '');
+            if ($path !== '' && is_file($path)) {
+                @unlink($path);
+            }
+        }
+        unset($_SESSION['question_import_retry']);
     }
 
     /**

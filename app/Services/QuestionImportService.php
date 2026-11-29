@@ -19,13 +19,32 @@ final class QuestionImportService
 
     public function __construct(private PDO $db, private AuditService $audit) {}
 
+    /** Penjelasan spesifik untuk setiap kode error unggah PHP. */
+    private function uploadErrorMessage(int $error): string
+    {
+        $limit = (string)ini_get('upload_max_filesize');
+        $postLimit = (string)ini_get('post_max_size');
+
+        return match ($error) {
+            UPLOAD_ERR_INI_SIZE => 'File terlalu besar untuk server (batas upload_max_filesize '
+                . ($limit !== '' ? $limit : 'belum tersedia') . '). Kecilkan berkas atau minta pengelola menaikkan batas unggah.',
+            UPLOAD_ERR_FORM_SIZE => 'File melebihi batas formulir (batas post_max_size '
+                . ($postLimit !== '' ? $postLimit : 'belum tersedia') . '). Kecilkan berkas atau bagi menjadi beberapa bagian.',
+            UPLOAD_ERR_PARTIAL => 'Unggahan terputus. Periksa koneksi lalu pilih berkas dan unggah kembali.',
+            UPLOAD_ERR_NO_FILE => 'Belum ada berkas yang dipilih. Pilih file .xlsx, .xls, atau .csv terlebih dahulu.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE => 'Server belum siap menyimpan unggahan sementara. Coba lagi dan laporkan ke pengelola bila tetap gagal.',
+            UPLOAD_ERR_EXTENSION => 'Ekstensi PHP menghentikan unggahan. Coba format/ukuran lain atau laporkan ke pengelola.',
+            default => 'Berkas gagal dikirim ke server (kode error ' . $error . '). Pilih kembali berkas dan coba lagi.',
+        };
+    }
+
     /**
      * Stage 1: Parse and validate spreadsheet without committing to DB.
      */
     public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
     {
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            throw new HttpException(422, 'File Excel gagal diunggah.');
+            throw new HttpException(422, $this->uploadErrorMessage((int)($file['error'] ?? UPLOAD_ERR_NO_FILE)));
         }
 
         if (($file['size'] ?? 0) > 5 * 1024 * 1024) {

@@ -6,10 +6,12 @@ ob_start();
  * @var array<int, array<string, mixed>> $classes
  * @var int|null $prefill_subject_id
  * @var int|null $prefill_class_id
+ * @var array<string, mixed>|null $import_error
  * @var string $csrf
  */
 $prefillSubjectId = (int)($prefill_subject_id ?? 0);
 $prefillClassId = (int)($prefill_class_id ?? 0);
+$importError = is_array($import_error ?? null) ? $import_error : null;
 ?>
 <div class="page-head import-page-head">
     <div class="page-title">
@@ -29,6 +31,73 @@ $prefillClassId = (int)($prefill_class_id ?? 0);
     <span class="step-pill"><b>2</b> Pratinjau</span>
     <span class="step-pill"><b>3</b> Simpan</span>
 </div>
+
+<?php if ($importError !== null && trim((string)($importError['message'] ?? '')) !== ''): ?>
+    <?php
+    $errorMessage = trim((string)$importError['message']);
+    $errorFile = trim((string)($importError['file_name'] ?? ''));
+    $errorHints = array_values(array_filter((array)($importError['hints'] ?? []), 'is_string'));
+    $errorRetry = is_array($importError['retry'] ?? null) ? $importError['retry'] : null;
+    $retrySubjectId = (int)($importError['subject_id'] ?? 0);
+    $retryClassId = (int)($importError['class_id'] ?? 0);
+    ?>
+    <section class="settings-card" role="alert" style="border-left:4px solid var(--danger);padding:18px 20px;margin-bottom:20px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+                <h2 style="font-size:17px;margin:0;color:#b91c1c;">Import belum dapat diproses</h2>
+                <p style="margin:6px 0 0;font-size:13.5px;line-height:1.6;">
+                    <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?>
+                </p>
+                <?php if ($errorFile !== ''): ?>
+                    <p class="muted" style="margin:6px 0 0;font-size:12.5px;">
+                        Berkas: <strong><?= htmlspecialchars($errorFile, ENT_QUOTES, 'UTF-8') ?></strong>
+                    </p>
+                <?php endif; ?>
+            </div>
+            <span class="badge badge-danger">Belum tersimpan</span>
+        </div>
+
+        <?php if ($errorHints !== []): ?>
+            <ul style="margin:12px 0 0;padding-left:18px;font-size:12.5px;line-height:1.65;color:var(--ink-700);">
+                <?php foreach ($errorHints as $hint): ?>
+                    <li><?= htmlspecialchars((string)$hint, ENT_QUOTES, 'UTF-8') ?></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <?php if (is_array($errorRetry) && ($errorRetry['token'] ?? '') !== ''): ?>
+            <form method="post" action="/admin/questions/import/preview" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+                <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="retry_token" value="<?= htmlspecialchars((string)$errorRetry['token'], ENT_QUOTES, 'UTF-8') ?>">
+                <div class="field mb-0" style="min-width:220px;flex:1;">
+                    <label class="field-label" for="retrySubjectId">Baca ulang dengan mapel</label>
+                    <select id="retrySubjectId" name="subject_id" class="form-control">
+                        <option value="">-- Pilih mapel --</option>
+                        <?php
+                        $subjectOptionsSelected = $retrySubjectId;
+                        require dirname(__DIR__, 1) . '/subjects/_subject_options.php';
+                        ?>
+                    </select>
+                </div>
+                <div class="field mb-0" style="min-width:160px;">
+                    <label class="field-label" for="retryClassId">Kelas</label>
+                    <select id="retryClassId" name="class_id" class="form-control">
+                        <option value="">-- Umum --</option>
+                        <?php foreach (($classes ?? []) as $cls): ?>
+                            <option value="<?= (int)$cls['id'] ?>" <?= $retryClassId === (int)$cls['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string)$cls['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Baca ulang berkas ini</button>
+            </form>
+            <p class="muted" style="margin:8px 0 0;font-size:12px;">
+                Berkas masih tersimpan di server selama 6 jam. Tidak perlu mengunggah ulang untuk mencoba mapel lain.
+            </p>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
 
 <div class="import-layout">
     <section class="settings-card import-main">

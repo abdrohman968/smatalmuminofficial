@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Core\Database;
+use App\Core\HttpException;
 use App\Services\AuditService;
 use App\Services\MediaService;
 use App\Services\WordQuestionImportService;
@@ -183,6 +184,116 @@ final class WordQuestionImportServiceTest extends TestCase
         } finally {
             @unlink($path);
         }
+    }
+
+    public function testUnnumberedWordTextIsRecoveredAsEditableEssay(): void
+    {
+        $path = $this->createRawDocx();
+
+        $preview = $this->service->preview([
+            'name' => 'mentah.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertTrue($preview['fallback']);
+        $this->assertSame('PAI', $preview['subject']['code']);
+        $this->assertGreaterThanOrEqual(1, $preview['valid_count']);
+        $this->assertSame('essay', $preview['valid_rows'][0]['question_type']);
+        $this->assertStringContainsString('Catatan penting untuk diedit manual', (string)$preview['valid_rows'][0]['question_text']);
+        $this->assertNotEmpty(array_filter(
+            (array)$preview['warnings'],
+            static fn(string $warning): bool => str_contains($warning, 'Pola penomoran soal tidak dikenali')
+        ));
+    }
+
+    public function testFallbackRawTextCanBeCommittedForManualEditing(): void
+    {
+        $path = $this->createRawDocx();
+        $preview = $this->service->preview([
+            'name' => 'mentah.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $result = $this->service->commit($preview['batch_id'], $this->userId);
+
+        $this->assertSame($preview['valid_count'], $result['imported']);
+        $stmt = $this->db->prepare(
+            'SELECT question_type, question_text FROM questions WHERE id > ? ORDER BY id ASC'
+        );
+        $stmt->execute([$this->maxQuestionId]);
+        $questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertNotEmpty($questions);
+        $this->assertSame('essay', $questions[0]['question_type']);
+        $this->assertStringContainsString('Catatan penting untuk diedit manual', (string)$questions[0]['question_text']);
+    }
+
+    public function testPreviewStoredReusesSavedCopy(): void
+    {
+        $path = $this->createDocx();
+
+        $preview = $this->service->previewStored($path, 'contoh.docx');
+
+        $this->assertSame('word', $preview['source']);
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertFalse($preview['fallback']);
+    }
+
+    public function testUploadErrorMentionsPhpLimit(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('upload_max_filesize');
+
+        $this->service->preview([
+            'name' => 'besar.docx',
+            'tmp_name' => '',
+            'error' => UPLOAD_ERR_INI_SIZE,
+            'size' => 0,
+        ]);
+    }
+
+    private function createRawDocx(): string
+    {
+        $path = $this->tempDir . DIRECTORY_SEPARATOR . 'mentah.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:r><w:t>Mata Pelajaran: PAI</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Catatan penting untuk diedit manual oleh guru.</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Langkah berikutnya:</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Periksa naskah sebelum dipakai pada ujian.</w:t></w:r></w:p>'
+            . '</w:body></w:document>'
+        );
+        $zip->close();
+
+        return $path;
     }
 
     private function createDocx(bool $bidi = true): string

@@ -76,6 +76,16 @@ $renderRich = static fn(string $html): string => \App\Services\HtmlSanitizer::sa
     </div>
 </div>
 
+<?php if (!empty($result['fallback'])): ?>
+    <div class="settings-card" style="border-left:4px solid #0ea5e9;padding:16px 20px;margin-bottom:20px;">
+        <div class="panel-title" style="color:#0369a1;">Teks mentah berhasil dibaca</div>
+        <p class="muted" style="margin:6px 0 0;font-size:13px;">
+            Pola nomor soal tidak dikenali, tetapi isi dokumen masih dapat dibaca. Setiap bagian disajikan sebagai soal esai.
+            Periksa naskahnya, lalu gunakan menu <strong>Lihat/Edit Soal</strong> untuk merapikan atau mengubah tipe soal setelah disimpan.
+        </p>
+    </div>
+<?php endif; ?>
+
 <?php if ($warnings !== []): ?>
     <div class="settings-card" style="border-left:4px solid #f59e0b;padding:16px 20px;margin-bottom:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">

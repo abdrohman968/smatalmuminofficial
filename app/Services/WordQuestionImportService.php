@@ -41,6 +41,35 @@ final class WordQuestionImportService
     public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
     {
         $this->validateUpload($file);
+
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+    }
+
+    /**
+     * Baca ulang berkas yang masih tersimpan di server setelah import gagal.
+     * Dipakai agar admin/guru tidak perlu mengunggah ulang hanya karena
+     * lupa memilih mapel default.
+     *
+     * @return array<string, mixed>
+     */
+    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    {
+        $file = [
+            'name' => $name,
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => is_file($path) ? (int)filesize($path) : 0,
+        ];
+        $this->validateUpload($file, false);
+
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId): array
+    {
         $this->cleanupOldTempDirs();
 
         $batchId = bin2hex(random_bytes(16));
@@ -50,7 +79,8 @@ final class WordQuestionImportService
         $blocks = $reader->read((string)$file['tmp_name'], $tempDir);
 
         $subjects = $this->activeSubjects();
-        $subject = $this->resolveSubject($blocks, $subjects, $defaultSubjectId);
+        $autoSubject = false;
+        $subject = $this->resolveSubject($blocks, $subjects, $defaultSubjectId, $autoSubject);
         if ($subject === null) {
             $this->removeDir($tempDir);
             throw new HttpException(
@@ -59,12 +89,27 @@ final class WordQuestionImportService
             );
         }
 
+        $notices = [];
+        if ($autoSubject) {
+            $notices[] = 'Mapel tidak tertulis di dokumen dan mapel default belum dipilih. Mapel '
+                . $subject['code'] . ' dipakai sementara; ubah naskah/edit soal setelah disimpan bila perlu.';
+        }
+
         $questions = $this->groupQuestions($blocks);
+        $fallback = false;
+        if ($questions === []) {
+            $fallbackWarnings = [];
+            $questions = $this->rawTextRows($blocks, $subject, $tempDir, $fallbackWarnings);
+            if ($questions !== []) {
+                $fallback = true;
+                $notices = array_merge($notices, $fallbackWarnings);
+            }
+        }
         if ($questions === []) {
             $this->removeDir($tempDir);
             throw new HttpException(
                 422,
-                'Tidak ada soal bernomor yang terdeteksi. Gunakan format "1. pertanyaan" lalu opsi "A. ...", "B. ...".'
+                'Tidak ada teks yang dapat dibaca dari dokumen Word. Periksa isi berkas lalu unggah kembali.'
             );
         }
         if (count($questions) > self::MAX_QUESTIONS) {
@@ -72,13 +117,19 @@ final class WordQuestionImportService
             throw new HttpException(422, 'Maksimal ' . self::MAX_QUESTIONS . ' soal per file Word.');
         }
 
-        $keys = $this->parseKeySection($blocks);
+        $keys = $fallback ? [] : $this->parseKeySection($blocks);
         $rows = [];
         $sequence = 0;
 
         foreach ($questions as $question) {
             $sequence++;
-            $row = $this->buildRow($question, $keys, $subject, $sequence, $tempDir);
+            if ($fallback) {
+                $row = $question;
+                $row['row_index'] = $sequence;
+                $row['question_number'] = $sequence;
+            } else {
+                $row = $this->buildRow($question, $keys, $subject, $sequence, $tempDir);
+            }
             $row['class_id'] = $defaultClassId;
             $rows[] = $row;
         }
@@ -117,7 +168,8 @@ final class WordQuestionImportService
             'invalid_count' => count($invalidRows),
             'valid_rows' => $validRows,
             'invalid_rows' => $invalidRows,
-            'warnings' => $this->collectWarnings($rows),
+            'warnings' => array_merge($notices, $this->collectWarnings($rows)),
+            'fallback' => $fallback,
         ];
     }
 
@@ -228,20 +280,44 @@ final class WordQuestionImportService
         ];
     }
 
-    private function validateUpload(array $file): void    {
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            throw new HttpException(422, 'File Word gagal diunggah.');
+    private function validateUpload(array $file, bool $requireUploaded = true): void
+    {
+        $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error !== UPLOAD_ERR_OK) {
+            throw new HttpException(422, $this->uploadErrorMessage($error));
         }
         if (($file['size'] ?? 0) > self::MAX_FILE_SIZE) {
-            throw new HttpException(413, 'Ukuran file Word maksimal 10 MB.');
+            throw new HttpException(413, 'Ukuran file Word maksimal 10 MB. Bagi naskah menjadi beberapa berkas bila diperlukan.');
         }
         $ext = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
         if ($ext !== 'docx') {
-            throw new HttpException(422, 'Format file Word harus .docx.');
+            throw new HttpException(422, 'Format file Word harus .docx. Simpan ulang dokumen lama dengan tombol "Save As" atau "Simpan Sebagai" menjadi .docx.');
         }
-        if (PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
-            throw new HttpException(422, 'File tidak valid.');
+        if ($requireUploaded && PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
+            throw new HttpException(422, 'Berkas unggahan tidak valid. Pilih file kembali dari perangkat lalu coba lagi.');
         }
+        if (!is_file((string)($file['tmp_name'] ?? ''))) {
+            throw new HttpException(422, 'Berkas unggahan tidak ditemukan di server. Coba unggah kembali.');
+        }
+    }
+
+    /** Penjelasan spesifik untuk setiap kode error unggah PHP. */
+    private function uploadErrorMessage(int $error): string
+    {
+        $limit = (string)ini_get('upload_max_filesize');
+        $postLimit = (string)ini_get('post_max_size');
+
+        return match ($error) {
+            UPLOAD_ERR_INI_SIZE => 'File terlalu besar untuk server (batas upload_max_filesize '
+                . ($limit !== '' ? $limit : 'belum tersedia') . '). Kecilkan berkas atau minta pengelola menaikkan batas unggah.',
+            UPLOAD_ERR_FORM_SIZE => 'File melebihi batas formulir (batas post_max_size '
+                . ($postLimit !== '' ? $postLimit : 'belum tersedia') . '). Kecilkan berkas atau bagi menjadi beberapa bagian.',
+            UPLOAD_ERR_PARTIAL => 'Unggahan terputus. Periksa koneksi lalu pilih berkas dan unggah kembali.',
+            UPLOAD_ERR_NO_FILE => 'Belum ada berkas yang dipilih. Pilih file .docx terlebih dahulu.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE => 'Server belum siap menyimpan unggahan sementara. Coba lagi dan laporkan ke pengelola bila tetap gagal.',
+            UPLOAD_ERR_EXTENSION => 'Ekstensi PHP menghentikan unggahan. Coba format/ukuran lain atau laporkan ke pengelola.',
+            default => 'Berkas gagal dikirim ke server (kode error ' . $error . '). Pilih kembali file .docx dan coba lagi.',
+        };
     }
 
     /**
@@ -268,8 +344,9 @@ final class WordQuestionImportService
      * @param array<string, array<string, mixed>> $subjects
      * @return array{id:int, code:string, name:string}|null
      */
-    private function resolveSubject(array $blocks, array $subjects, ?int $defaultSubjectId): ?array
+    private function resolveSubject(array $blocks, array $subjects, ?int $defaultSubjectId, ?bool &$autoSelected = null): ?array
     {
+        $autoSelected = false;
         $preambleParts = [];
         foreach (array_slice($blocks, 0, 40) as $block) {
             $plain = trim((string)($block['plain'] ?? ''));
@@ -325,7 +402,132 @@ final class WordQuestionImportService
             }
         }
 
+        // Hanya satu mapel aktif: pakai mapel itu supaya naskah tetap terbaca.
+        if (count($subjects) === 1) {
+            $subject = reset($subjects);
+            $autoSelected = true;
+            return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+        }
+
         return null;
+    }
+
+    /**
+     * Baca naskah yang tidak memakai pola penomoran dikenali sebagai butir esai.
+     *
+     * Tujuannya menyelamatkan berkas yang masih bisa dibaca: admin/guru tetap
+     * mendapat pratinjau, lalu isinya dicek dan soal diedit manual.
+     *
+     * @param array<int, array<string, mixed>> $blocks
+     * @param array{id:int, code:string, name:string} $subject
+     * @return array<int, array<string, mixed>>
+     */
+    private function rawTextRows(array $blocks, array $subject, string $tempDir, array &$warnings): array
+    {
+        $keySection = $this->findKeySectionIndex($blocks);
+        $rows = [];
+        $chunk = [];
+        $images = [];
+        $plainLength = 0;
+
+        foreach ($blocks as $index => $block) {
+            if ($keySection !== null && $index >= $keySection) {
+                break;
+            }
+
+            $plain = trim((string)($block['plain'] ?? ''));
+            $html = trim((string)($block['html'] ?? $block['inner'] ?? ''));
+            $blockImages = (array)($block['images'] ?? []);
+            if ($plain === '' && $html === '' && $blockImages === []) {
+                continue;
+            }
+
+            $chunk[] = $html !== '' ? $html : HtmlSanitizer::fromPlainText($plain);
+            $images = array_merge($images, $blockImages);
+            $plainLength += mb_strlen($plain);
+
+            if ($plainLength < 350 && count($chunk) < 4) {
+                continue;
+            }
+
+            $rows[] = $this->makeRawRow($chunk, $images, $subject, $tempDir, count($rows) + 1);
+            $chunk = [];
+            $images = [];
+            $plainLength = 0;
+        }
+
+        if ($chunk !== []) {
+            $rows[] = $this->makeRawRow($chunk, $images, $subject, $tempDir, count($rows) + 1);
+        }
+
+        if (count($rows) > self::MAX_QUESTIONS) {
+            $warnings[] = 'Hanya ' . self::MAX_QUESTIONS . ' bagian pertama yang dibaca. Bagi naskah bila ingin menyimpan sisanya.';
+            $rows = array_slice($rows, 0, self::MAX_QUESTIONS);
+        }
+        if ($rows !== []) {
+            $warnings[] = 'Pola penomoran soal tidak dikenali. Teks dibaca mentah sebagai soal esai; periksa dan edit manual setelah disimpan.';
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param array<int, string> $chunk
+     * @param array<int, string> $images
+     * @param array{id:int, code:string, name:string} $subject
+     * @return array<string, mixed>
+     */
+    private function makeRawRow(array $chunk, array $images, array $subject, string $tempDir, int $sequence): array
+    {
+        $warnings = [];
+        $imageTemp = $this->usableImage($images, $tempDir, $warnings);
+
+        return [
+            'row_index' => $sequence,
+            'question_number' => $sequence,
+            'subject_id' => $subject['id'],
+            'subject_code' => $subject['code'],
+            'subject_name' => $subject['name'],
+            'question_type' => 'essay',
+            'question_text' => HtmlSanitizer::sanitize(implode('<br>', $chunk)),
+            'options' => [],
+            'correct_answer' => '',
+            'explanation' => '',
+            'topic' => null,
+            'image_temp' => $imageTemp,
+            'warnings' => $warnings,
+            'errors' => [],
+            'status' => 'valid',
+        ];
+    }
+
+    /**
+     * @param array<int, string> $images
+     * @return string|null Path absolut gambar yang siap dipindahkan saat commit.
+     */
+    private function usableImage(array $images, string $tempDir, array &$warnings): ?string
+    {
+        if ($images === []) {
+            return null;
+        }
+        if (count($images) > 1) {
+            $warnings[] = count($images) . ' gambar terdeteksi; hanya gambar pertama yang dilampirkan.';
+        }
+
+        $candidate = $tempDir . DIRECTORY_SEPARATOR . basename((string)$images[0]);
+        if (!is_file($candidate)) {
+            return null;
+        }
+        if (filesize($candidate) > 2 * 1024 * 1024) {
+            $warnings[] = 'Gambar soal lebih dari 2 MB sehingga tidak dilampirkan. Perkecil gambar lalu unggah manual.';
+            return null;
+        }
+        if (@getimagesize($candidate) === false) {
+            $warnings[] = 'Gambar soal tidak dapat dibaca (format tidak didukung) sehingga tidak dilampirkan.';
+            return null;
+        }
+
+        return $candidate;
     }
 
     /**
@@ -813,25 +1015,7 @@ final class WordQuestionImportService
             $errors[] = 'Pilihan ganda minimal memiliki 2 opsi.';
         }
 
-        if ($images !== []) {
-            if (count($images) > 1) {
-                $warnings[] = count($images) . ' gambar terdeteksi; hanya gambar pertama yang dilampirkan.';
-            }
-        }
-
-        $imageTemp = null;
-        if ($images !== []) {
-            $candidate = $tempDir . DIRECTORY_SEPARATOR . basename((string)$images[0]);
-            if (is_file($candidate)) {
-                if (filesize($candidate) > 2 * 1024 * 1024) {
-                    $warnings[] = 'Gambar soal lebih dari 2 MB sehingga tidak dilampirkan. Perkecil gambar lalu unggah manual.';
-                } elseif (@getimagesize($candidate) === false) {
-                    $warnings[] = 'Gambar soal tidak dapat dibaca (format tidak didukung) sehingga tidak dilampirkan.';
-                } else {
-                    $imageTemp = $candidate;
-                }
-            }
-        }
+        $imageTemp = $this->usableImage($images, $tempDir, $warnings);
 
         return [
             'row_index' => $sequence,

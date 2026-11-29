@@ -13,6 +13,7 @@ use App\Core\Database;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PDO;
+use ZipArchive;
 
 final class QuestionWebRoutesTest extends TestCase
 {
@@ -63,10 +64,24 @@ final class QuestionWebRoutesTest extends TestCase
             $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$questionId]);
         }
 
+        $retry = $_SESSION['question_import_retry'] ?? null;
+        if (is_array($retry) && is_file((string)($retry['path'] ?? ''))) {
+            @unlink((string)$retry['path']);
+        }
+
         Response::$exitOnSend = true;
         Response::$lastRedirect = null;
         Database::resetConnection();
-        unset($_SESSION['user'], $_SESSION['_csrf'], $_SESSION['question_form_draft'], $_SESSION['question_form_error']);
+        unset(
+            $_SESSION['user'],
+            $_SESSION['_csrf'],
+            $_SESSION['question_form_draft'],
+            $_SESSION['question_form_error'],
+            $_SESSION['question_import_error'],
+            $_SESSION['question_import_retry'],
+            $_SESSION['flash_error'],
+            $_SESSION['flash_success']
+        );
     }
 
     private function post(string $path, array $body = []): Request
@@ -548,6 +563,123 @@ final class QuestionWebRoutesTest extends TestCase
             }
             $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
         }
+    }
+
+    public function testFailedUploadReturnsToImportPageWithExplanation(): void
+    {
+        $previousFiles = $_FILES;
+        $_FILES['excel'] = [
+            'name' => 'soal_besar.docx',
+            'tmp_name' => '',
+            'error' => UPLOAD_ERR_INI_SIZE,
+            'size' => 0,
+        ];
+
+        try {
+            ob_start();
+            $this->dispatch($this->post('/admin/questions/import/preview'));
+            ob_end_clean();
+        } finally {
+            $_FILES = $previousFiles;
+        }
+
+        $this->assertSame(302, Response::$lastStatusCode);
+        $this->assertStringStartsWith('/admin/questions/import', (string)Response::$lastRedirect);
+
+        ob_start();
+        $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions/import']));
+        $html = ob_get_clean();
+
+        $this->assertStringContainsString('Import belum dapat diproses', $html);
+        $this->assertStringContainsString('upload_max_filesize', $html);
+        $this->assertStringNotContainsString('Kesalahan 422', $html);
+        $this->assertStringNotContainsString('Permintaan tidak dapat diproses', $html);
+    }
+
+    public function testFailedWordImportCanBeRetriedWithSubjectAndRawText(): void
+    {
+        $this->assertGreaterThan(1, (int)$this->db->query('SELECT COUNT(*) FROM subjects WHERE is_active = 1')->fetchColumn());
+
+        $path = $this->createNoSubjectDocx();
+        $previousFiles = $_FILES;
+        $_FILES['excel'] = [
+            'name' => 'tanpa_mapel.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ];
+
+        try {
+            ob_start();
+            $this->dispatch($this->post('/admin/questions/import/preview'));
+            ob_end_clean();
+        } finally {
+            $_FILES = $previousFiles;
+        }
+
+        $retry = $_SESSION['question_import_retry'] ?? null;
+        $this->assertIsArray($retry);
+        $this->assertFileExists((string)($retry['path'] ?? ''));
+
+        ob_start();
+        $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions/import']));
+        $html = ob_get_clean();
+
+        $this->assertStringContainsString('Mata pelajaran tidak terdeteksi', $html);
+        $this->assertStringContainsString('Baca ulang berkas ini', $html);
+        $this->assertStringContainsString('name="retry_token" value="' . $retry['token'] . '"', $html);
+
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        ob_start();
+        $this->dispatch($this->post('/admin/questions/import/preview', [
+            'retry_token' => (string)$retry['token'],
+            'subject_id' => (string)$subjectId,
+        ]));
+        $previewHtml = ob_get_clean();
+
+        $this->assertStringContainsString('Teks mentah berhasil dibaca', $previewHtml);
+        $this->assertStringContainsString('Naskah tanpa mapel untuk diuji.', $previewHtml);
+        $this->assertArrayNotHasKey('question_import_retry', $_SESSION);
+
+        @unlink($path);
+    }
+
+    private function createNoSubjectDocx(): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'q_no_subject_') . '.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:r><w:t>Naskah tanpa mapel untuk diuji.</w:t></w:r></w:p>'
+            . '</w:body></w:document>'
+        );
+        $zip->close();
+
+        return $path;
     }
 }
 

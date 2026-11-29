@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (289 tests, 1563 assertions).
+Status: Selesai, seluruh suite pengujian lulus (295 tests, 1594 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -73,6 +73,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 60 | [60-jurusan-default-umum.md](60-jurusan-default-umum.md) | Data jurusan bawaan diganti dari MIPA menjadi Umum. Migrasi `000074` mengganti kode lama atau menggabungkan referensi bila kedua kode ada, seeder dan template impor mengikuti `UMUM` | `DatabaseSeeder.php`, migrasi `000074`, `MasterDataImportService.php`, `StudentImportService.php`, `MajorRepositoryTest.php` |
 | 61 | [61-perpindahan-menu-admin-halus.md](61-perpindahan-menu-admin-halus.md) | Hentakan saat pindah menu panel admin dikurangi: fade konten 0,12 detik tanpa pergeseran, dukungan `prefers-reduced-motion`, cache-buster aset diperbarui | `app.css`, layout admin/siswa, `AdminTransitionAnimationTest.php` |
 | 62 | [62-unggah-gambar-langsung-tampil.md](62-unggah-gambar-langsung-tampil.md) | Pratinjau gambar tampil otomatis di luar tombol berkas, URL gambar memakai penanda waktu agar tidak tersimpan di cache, notifikasi sukses hanya bila seluruh berkas tersimpan, dan path foto konsisten | `app.js`, `app.css`, `SchoolProfile.php`, controller unggah, view terkait, `UploadVisibilityTest.php` |
+| 63 | [63-import-soal-gagal-tetap-di-halaman-import.md](63-import-soal-gagal-tetap-di-halaman-import.md) | Kegagalan import tidak lagi menuju halaman 422: alasan spesifik ditampilkan di halaman import, berkas Word yang masih terbaca disimpan sementara untuk dibaca ulang dengan mapel lain, dan teks tanpa pola nomor diselamatkan sebagai soal esai | `QuestionController.php`, `WordQuestionImportService.php`, `DocxReader.php`, `QuestionImportService.php`, view import, tes import |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -189,10 +190,15 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Integration/UploadVisibilityTest.php`: foto profil, logo, dan media
   muncul pada halaman setelah redirect dengan penanda waktu berkas, galeri tidak
   memakai `loading="lazy"`, serta pratinjau diletakkan di luar `.file-btn`.
+- `tests/Integration/QuestionWebRoutesTest.php` dan
+  `tests/Unit/WordQuestionImportServiceTest.php`: kegagalan unggah kembali ke
+  halaman import dengan alasan spesifik (tanpa halaman 422), berkas Word dapat
+  dibaca ulang dengan mapel lain, teks tanpa nomor diselamatkan sebagai esai,
+  dan hasil fallback dapat di-commit untuk diedit manual.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (289 tests, 1563 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (295 tests, 1594 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

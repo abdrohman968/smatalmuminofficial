@@ -48,7 +48,7 @@ final class DocxReader
 
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
-            throw new HttpException(422, 'File Word (.docx) tidak dapat dibuka.');
+            throw new HttpException(422, 'File Word (.docx) tidak dapat dibuka. Pastikan berkas asli berformat .docx (bukan .doc yang hanya diganti nama) dan tidak rusak.');
         }
         $this->zip = $zip;
 
