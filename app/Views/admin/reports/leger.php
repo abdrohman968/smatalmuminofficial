@@ -33,7 +33,7 @@ if ($filters['search'] !== '') {
     $baseQuery['search'] = $filters['search'];
 }
 ?>
-<div class="page-head">
+<div class="page-head page-head--leger">
     <div class="page-title">
         <h1>
             <span class="page-title-icon">
