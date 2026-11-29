@@ -88,6 +88,7 @@ Tes regresi baru mencakup:
   - 1 butir valid, 0 invalid;
   - template Word tetap 7 butir valid dengan urutan enam tipe;
   - batas unggah PHP masih `64M`, `UploadLimits` 64 MB.
-- Skrip `verify65.php` kembali `404` setelah dihapus.
+- Skrip diagnostik `verify65.php` dan `list-subjects-prod.php` kembali `404`
+  setelah dihapus.
 - Tidak ada `.env`, dump `.sql`, arsip, log, upload, proctor, atau
   `docs/ACCOUNTS.md` yang dikirim atau di-commit.
