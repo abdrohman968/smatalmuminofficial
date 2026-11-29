@@ -278,59 +278,26 @@ final class ReportController
         ]);
     }
 
-    /** Leger nilai: tiga tampilan untuk satu kelas, satu siswa, dan rapor mapel. */
+    /** Leger nilai: matriks siswa x ujian untuk satu kelas. */
     public function leger(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');
-        $mode = $this->legerMode($request);
         $classId = (int)($request->query('class_id', 0));
-        $studentId = (int)($request->query('student_id', 0));
 
         $classes = $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
-        $students = $classId > 0 ? $this->legerStudents($classId) : [];
-        $studentName = null;
         $matrix = null;
-        $summary = [];
-        $studentRows = [];
-        $subjectRows = [];
-
         if ($classId > 0) {
             $this->assertLegerClass($classId);
             $matrix = $this->legerMatrix($classId, $user);
-
-            if ($mode === 'class') {
-                $summary = $this->legerClassSummary($matrix);
-            } elseif ($studentId > 0) {
-                $studentName = $this->assertLegerStudent($classId, $studentId);
-                $studentRows = $this->legerStudentRows($matrix, $studentId);
-                $subjectRows = $this->legerSubjectRows($matrix, $studentId);
-            }
         }
 
         Response::view('admin/reports/leger', [
             'user' => $user,
             'classes' => $classes,
-            'students' => $students,
-            'mode' => $mode,
             'classId' => $classId,
-            'studentId' => $studentId,
-            'studentName' => $studentName,
             'matrix' => $matrix,
-            'summary' => $summary,
-            'studentRows' => $studentRows,
-            'subjectRows' => $subjectRows,
             'csrf' => Csrf::token(),
         ]);
-    }
-
-    private function legerMode(Request $request): string
-    {
-        $mode = (string)$request->query('mode', 'class');
-        if ($mode === 'rapor') {
-            return 'subjects';
-        }
-
-        return in_array($mode, ['student', 'class', 'subjects'], true) ? $mode : 'class';
     }
 
     private function assertLegerClass(int $classId): string
@@ -349,46 +316,6 @@ final class ReportController
         return (string)$name;
     }
 
-    private function assertLegerStudent(int $classId, int $studentId): string
-    {
-        if ($studentId <= 0) {
-            throw new HttpException(422, 'Pilih siswa terlebih dahulu.');
-        }
-
-        $stmt = $this->db->prepare(
-            'SELECT u.full_name
-             FROM students st
-             JOIN users u ON u.id = st.user_id
-             WHERE st.id = ? AND st.class_id = ? AND u.is_active = 1'
-        );
-        $stmt->execute([$studentId, $classId]);
-        $name = $stmt->fetchColumn();
-        if ($name === false) {
-            throw new HttpException(404, 'Siswa tidak ditemukan di kelas ini.');
-        }
-
-        return (string)$name;
-    }
-
-    private function legerStudents(int $classId): array
-    {
-        $stmt = $this->db->prepare(
-            'SELECT st.id, st.student_number, u.full_name
-             FROM students st
-             JOIN users u ON u.id = st.user_id
-             WHERE st.class_id = ? AND u.is_active = 1
-             ORDER BY st.student_number ASC, u.full_name ASC'
-        );
-        $stmt->execute([$classId]);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    private function legerExamLabel(array $exam): string
-    {
-        return trim((string)($exam['subject_code'] ?? '') . ' - ' . (string)($exam['title'] ?? ''), ' -');
-    }
-
     private function legerMatrix(int $classId, array $user): array
     {
         $isHomeroom = TeacherScope::isHomeroomOf($this->db, $classId, (int)$user['id'], (string)$user['role']);
@@ -398,7 +325,7 @@ final class ReportController
         }
 
         $examStmt = $this->db->prepare(
-            "SELECT e.id, e.title, sub.id AS subject_id, sub.code AS subject_code, sub.name AS subject_name
+            "SELECT e.id, e.title, sub.code AS subject_code
              FROM exam_classes ec
              JOIN exams e ON e.id = ec.exam_id
              JOIN subjects sub ON sub.id = e.subject_id
@@ -408,7 +335,16 @@ final class ReportController
         $examStmt->execute(array_merge([$classId], $scopeParams));
         $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $students = $this->legerStudents($classId);
+        $stuStmt = $this->db->prepare(
+            "SELECT st.id, st.student_number, u.full_name
+             FROM students st
+             JOIN users u ON u.id = st.user_id
+             WHERE st.class_id = ? AND u.is_active = 1
+             ORDER BY st.student_number ASC, u.full_name ASC"
+        );
+        $stuStmt->execute([$classId]);
+        $students = $stuStmt->fetchAll(PDO::FETCH_ASSOC);
+
         $scoreMap = [];
         if ($exams !== [] && $students !== []) {
             $examIds = array_map(static fn (array $e): int => (int)$e['id'], $exams);
@@ -417,7 +353,7 @@ final class ReportController
             $inExams = implode(',', $examIds);
             $inStudents = implode(',', $studentIds);
             $rows = $this->db->query(
-                "SELECT es.id AS session_id, es.student_id, es.exam_id, es.score, es.max_score, es.submitted_at
+                "SELECT es.id AS session_id, es.student_id, es.exam_id, es.score, es.max_score
                  FROM exam_sessions es
                  WHERE es.student_id IN ({$inStudents}) AND es.exam_id IN ({$inExams})
                    AND es.status IN ('submitted', 'expired')"
@@ -437,7 +373,6 @@ final class ReportController
                     'score' => $score,
                     'max' => $max,
                     'session_id' => (int)$row['session_id'],
-                    'submitted_at' => $row['submitted_at'],
                 ];
                 if (!isset($best[$key]) || $this->isBetterLegerScore($candidate, $best[$key])) {
                     $best[$key] = $candidate;
@@ -463,183 +398,36 @@ final class ReportController
         return $candidate['session_id'] > $current['session_id'];
     }
 
-    private function legerClassSummary(array $matrix): array
-    {
-        $summary = [];
-        foreach ($matrix['exams'] as $exam) {
-            $values = [];
-            foreach ($matrix['students'] as $student) {
-                $entry = $matrix['scores'][(int)$student['id']][(int)$exam['id']] ?? null;
-                if ($entry !== null) {
-                    $values[] = $entry['percent'];
-                }
-            }
-
-            $summary[] = [
-                'label' => $this->legerExamLabel($exam),
-                'average' => $values !== [] ? round(array_sum($values) / count($values), 1) : null,
-                'min' => $values !== [] ? round(min($values), 1) : null,
-                'max' => $values !== [] ? round(max($values), 1) : null,
-                'completed' => count($values),
-                'total' => count($matrix['students']),
-            ];
-        }
-
-        return $summary;
-    }
-
-    private function legerStudentRows(array $matrix, int $studentId): array
-    {
-        $rows = [];
-        foreach ($matrix['exams'] as $exam) {
-            $rows[] = [
-                'label' => $this->legerExamLabel($exam),
-                'subject_name' => (string)($exam['subject_name'] ?? ''),
-                'entry' => $matrix['scores'][$studentId][(int)$exam['id']] ?? null,
-            ];
-        }
-
-        return $rows;
-    }
-
-    private function legerSubjectRows(array $matrix, int $studentId): array
-    {
-        $groups = [];
-        foreach ($matrix['exams'] as $exam) {
-            $subjectId = (int)($exam['subject_id'] ?? 0);
-            $code = (string)($exam['subject_code'] ?? '');
-            $name = (string)($exam['subject_name'] ?? '');
-            $key = $subjectId > 0 ? $subjectId : $code . ':' . $name;
-
-            if (!isset($groups[$key])) {
-                $groups[$key] = [
-                    'code' => $code,
-                    'name' => $name,
-                    'sum' => 0.0,
-                    'scored' => 0,
-                    'total' => 0,
-                ];
-            }
-
-            $groups[$key]['total']++;
-            $entry = $matrix['scores'][$studentId][(int)$exam['id']] ?? null;
-            if ($entry !== null) {
-                $groups[$key]['sum'] += $entry['percent'];
-                $groups[$key]['scored']++;
-            }
-        }
-
-        $rows = [];
-        foreach ($groups as $group) {
-            $rows[] = [
-                'code' => $group['code'],
-                'name' => $group['name'] !== '' ? $group['name'] : $group['code'],
-                'final' => $group['scored'] > 0 ? round($group['sum'] / $group['scored'], 1) : null,
-                'scored' => $group['scored'],
-                'total' => $group['total'],
-            ];
-        }
-
-        usort($rows, static fn (array $a, array $b): int => strcasecmp($a['code'], $b['code']) ?: strcasecmp($a['name'], $b['name']));
-
-        return $rows;
-    }
-
-    private function legerFilename(string $prefix, string $name): string
-    {
-        return $prefix . '-' . preg_replace('/[^A-Za-z0-9]+/', '-', strtolower($name)) . '-' . date('Ymd-His') . '.xlsx';
-    }
-
     public function exportLegerExcel(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');
-        $mode = $this->legerMode($request);
         $classId = (int)($request->query('class_id', 0));
         if ($classId <= 0) {
             throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
         }
 
         $className = $this->assertLegerClass($classId);
+
         $matrix = $this->legerMatrix($classId, $user);
+        $exams = $matrix['exams'];
+        $students = $matrix['students'];
+        $scoreMap = $matrix['scores'];
 
-        if ($mode === 'class') {
-            $data = $this->legerClassExportRows($matrix);
-            $summary = $this->legerClassSummary($matrix);
-            if ($summary !== []) {
-                $data[] = [];
-                $data[] = ['Ringkasan Kelas'];
-                $data[] = ['Ujian', 'Rata-rata', 'Terendah', 'Tertinggi', 'Selesai', 'Total Siswa'];
-                foreach ($summary as $row) {
-                    $data[] = [
-                        $row['label'],
-                        $row['average'] ?? '-',
-                        $row['min'] ?? '-',
-                        $row['max'] ?? '-',
-                        $row['completed'],
-                        $row['total'],
-                    ];
-                }
-            }
-
-            $this->sendXlsx($this->legerFilename('leger', $className), 'Leger Nilai - ' . $className, $data, [1]);
-            return;
-        }
-
-        $studentId = (int)($request->query('student_id', 0));
-        $studentName = $this->assertLegerStudent($classId, $studentId);
-
-        if ($mode === 'student') {
-            $header = ['No', 'Mapel', 'Ujian', 'Skor Asli', 'Maks', 'Nilai', 'Waktu Selesai (Asia/Jakarta)'];
-            $data = [$header];
-            foreach ($this->legerStudentRows($matrix, $studentId) as $i => $row) {
-                $entry = $row['entry'];
-                $data[] = [
-                    $i + 1,
-                    $row['subject_name'],
-                    $row['label'],
-                    $entry !== null ? $entry['score'] : '-',
-                    $entry !== null ? $entry['max'] : '-',
-                    $entry !== null ? $entry['percent'] : '-',
-                    $entry !== null ? LocalTime::format($entry['submitted_at']) : '-',
-                ];
-            }
-
-            $this->sendXlsx($this->legerFilename('nilai-siswa', $studentName), 'Nilai Siswa - ' . $studentName, $data, [1]);
-            return;
-        }
-
-        $header = ['No', 'Kode Mapel', 'Mata Pelajaran', 'Nilai Akhir', 'Ujian Dinilai', 'Total Ujian'];
-        $data = [$header];
-        foreach ($this->legerSubjectRows($matrix, $studentId) as $i => $row) {
-            $data[] = [
-                $i + 1,
-                $row['code'],
-                $row['name'],
-                $row['final'] ?? '-',
-                $row['scored'],
-                $row['total'],
-            ];
-        }
-
-        $this->sendXlsx($this->legerFilename('rapor', $studentName), 'Rapor - ' . $studentName, $data, [1]);
-    }
-
-    private function legerClassExportRows(array $matrix): array
-    {
         $header = ['No', 'NIS', 'Nama Siswa'];
-        foreach ($matrix['exams'] as $exam) {
-            $header[] = $this->legerExamLabel($exam);
+        foreach ($exams as $e) {
+            $label = trim((string)($e['subject_code'] ?? '') . ' - ' . (string)($e['title'] ?? ''), ' -');
+            $header[] = $label;
         }
         $header[] = 'Jumlah';
         $header[] = 'Rata-rata';
 
         $data = [$header];
-        foreach ($matrix['students'] as $i => $student) {
-            $row = [$i + 1, (string)$student['student_number'], $student['full_name']];
+        foreach ($students as $i => $s) {
+            $row = [$i + 1, (string)$s['student_number'], $s['full_name']];
             $sum = 0.0;
             $count = 0;
-            foreach ($matrix['exams'] as $exam) {
-                $entry = $matrix['scores'][(int)$student['id']][(int)$exam['id']] ?? null;
+            foreach ($exams as $e) {
+                $entry = $scoreMap[(int)$s['id']][(int)$e['id']] ?? null;
                 $score = $entry['percent'] ?? null;
                 $row[] = $score !== null ? $score : '-';
                 if ($score !== null) {
@@ -652,7 +440,8 @@ final class ReportController
             $data[] = $row;
         }
 
-        return $data;
+        $filename = 'leger-' . preg_replace('/[^A-Za-z0-9]+/', '-', strtolower($className)) . '-' . date('Ymd-His') . '.xlsx';
+        $this->sendXlsx($filename, 'Leger Nilai - ' . $className, $data, [1]);
     }
 
     /** PDF per siswa: satu halaman hasil untuk tiap peserta. */

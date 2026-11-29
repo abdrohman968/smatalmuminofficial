@@ -5355,26 +5355,3 @@ label.upload-zone { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .class-switch-item { transition: none; }
 }
-
-/* ---- Leger Nilai: tab garis bawah ---- */
-.leger-tabs,
-.leger-class-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
-.leger-tabs { gap: 24px; margin: 14px 0 0; }
-.leger-class-tabs { gap: 20px; margin: 0 0 14px; }
-.leger-tab,
-.leger-class-tab { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: var(--ink-600); font-size: .875rem; font-weight: 600; text-decoration: none; transition: color .15s; }
-.leger-tab::after,
-.leger-class-tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; }
-.leger-tab:hover,
-.leger-class-tab:hover { color: var(--brand-700); }
-.leger-tab.active,
-.leger-class-tab.active { color: var(--brand-700); font-weight: 700; }
-.leger-tab.active::after,
-.leger-class-tab.active::after { background: var(--brand-700); }
-.leger-filter { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
-.leger-filter label { font-size: .8125rem; font-weight: 600; color: var(--ink-600); }
-.leger-filter .filter-select { min-width: 260px; max-width: 100%; }
-@media (max-width: 640px) {
-    .leger-filter { flex-direction: column; align-items: stretch; }
-    .leger-filter .filter-select { width: 100%; }
-}

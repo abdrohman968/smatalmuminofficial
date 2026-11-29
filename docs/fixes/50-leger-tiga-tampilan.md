@@ -1,7 +1,8 @@
 # Fix 50: Leger Nilai dengan tiga tampilan
 
 **Ruang lingkup:** submenu Hasil & Laporan / Leger Nilai.
-**Status:** Selesai. `php vendor/bin/phpunit` → `OK (276 tests, 1473 assertions)`.
+**Status:** Dibatalkan oleh Fix 52. Perubahan ini tidak dipakai lagi. Catatan
+dipertahankan hanya sebagai riwayat audit.
 
 ## Permintaan
 

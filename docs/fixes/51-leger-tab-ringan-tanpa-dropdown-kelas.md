@@ -1,7 +1,8 @@
 # Fix 51: Leger Nilai tanpa dropdown kelas dan tab garis bawah
 
 **Ruang lingkup:** tampilan halaman Leger Nilai dan stylesheet bersama.
-**Status:** Selesai. `php vendor/bin/phpunit` → `OK (276 tests, 1476 assertions)`.
+**Status:** Dibatalkan oleh Fix 52. Perubahan ini tidak dipakai lagi. Catatan
+dipertahankan hanya sebagai riwayat audit.
 
 ## Permintaan
 
