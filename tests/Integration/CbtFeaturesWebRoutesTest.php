@@ -14,6 +14,8 @@ use App\Core\RateLimiter;
 use App\Services\ExamService;
 use App\Services\TokenAttemptLimiter;
 use App\Services\TokenService;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PDO;
 
 /**
@@ -140,10 +142,19 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         return (string)ob_get_clean();
     }
 
-    private function expectGetException(string $path, int $code): HttpException
+    /** Dispatch route, tulis output biner ke file sementara, lalu muat sebagai spreadsheet. */
+    private function captureXlsx(string $path, array $query): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $bytes = $this->get($path, $query);
+        $file = tempnam(sys_get_temp_dir(), 'leger_');
+        file_put_contents($file, $bytes);
+        return IOFactory::load($file);
+    }
+
+    private function expectGetException(string $path, int $code, ?array $query = null): HttpException
     {
         try {
-            $this->get($path);
+            $this->get($path, $query);
             $this->fail("Expected HttpException {$code} for {$path}");
         } catch (HttpException $e) {
             $this->assertSame($code, $e->statusCode);
@@ -199,13 +210,13 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         return ['exam_id' => $examId, 'subject_id' => $subjectId, 'class_id' => $classId, 'student_id' => $studentId];
     }
 
-    private function makeSubmittedSession(int $examId, int $studentId, ?float $score = 80.0): int
+    private function makeSubmittedSession(int $examId, int $studentId, ?float $score = 80.0, ?float $maxScore = 100.0): int
     {
         $stmt = $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, submitted_at, score, max_score)
              VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE), NOW(), ?, ?)"
         );
-        $stmt->execute([$examId, $studentId, $score, 100.0]);
+        $stmt->execute([$examId, $studentId, $score, $maxScore]);
         return (int)$this->db->lastInsertId();
     }
 
@@ -464,6 +475,64 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $f['class_id']]);
         $this->assertSame('PK', substr($excel, 0, 2)); // signature file XLSX (zip)
+    }
+
+    public function testLegerNormalizesScoreToSessionMaximum(): void
+    {
+        $this->actAsAdmin();
+        $f = $this->makeExam('CbtFeature leger skor beda maks');
+        $other = $this->makeExam('CbtFeature leger skor beda maks dua', [], (int)$f['class_id'], (int)$f['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 80.0, 100.0);
+        $this->makeSubmittedSession($other['exam_id'], $f['student_id'], 35.0, 50.0);
+
+        $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
+        $this->assertStringContainsString('80,0', $html);
+        $this->assertStringContainsString('70,0', $html);
+        $this->assertStringContainsString('Skor asli 35,0 dari maks 50,0', $html);
+
+        $sheet = $this->captureXlsx('/admin/reports/leger/excel', ['class_id' => $f['class_id']])->getActiveSheet();
+        $headers = $sheet->rangeToArray('A1:' . $sheet->getHighestColumn() . '1')[0];
+        $column = null;
+        foreach ($headers as $index => $label) {
+            if (str_contains((string)$label, 'CbtFeature leger skor beda maks dua')) {
+                $column = $index + 1;
+                break;
+            }
+        }
+        $this->assertNotNull($column);
+        $coordinate = Coordinate::stringFromColumnIndex($column) . '2';
+        $this->assertSame(70.0, (float)$sheet->getCell($coordinate)->getValue());
+    }
+
+    public function testLegerPicksBestAttemptByPercentage(): void
+    {
+        $this->actAsAdmin();
+        $f = $this->makeExam('CbtFeature leger percobaan terbaik');
+        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 80.0, 100.0);
+        $this->makeSubmittedSession($f['exam_id'], $f['student_id'], 75.0, 80.0);
+
+        $html = $this->get('/admin/reports/leger', ['class_id' => $f['class_id']]);
+        $this->assertStringContainsString('93,8', $html);
+        $this->assertStringContainsString('Skor asli 75,0 dari maks 80,0', $html);
+    }
+
+    public function testLegerRejectsUnknownClass(): void
+    {
+        $this->actAsAdmin();
+        $this->expectGetException('/admin/reports/leger', 404, ['class_id' => 999999]);
+        $this->expectGetException('/admin/reports/leger/excel', 404, ['class_id' => 999999]);
+    }
+
+    public function testLegerExportHandlesLongClassName(): void
+    {
+        $this->actAsAdmin();
+        $longName = 'Kelas CbtFeature ' . str_repeat('Nama Panjang ', 4);
+        $this->db->prepare("INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2026/2027', 12, 1)")
+            ->execute([$longName]);
+        $classId = (int)$this->db->lastInsertId();
+
+        $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $classId]);
+        $this->assertSame('PK', substr($excel, 0, 2));
     }
 
     public function testBackupDownloadDumpsDatabase(): void

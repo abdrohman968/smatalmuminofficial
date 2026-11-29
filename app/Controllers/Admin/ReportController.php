@@ -285,7 +285,11 @@ final class ReportController
         $classId = (int)($request->query('class_id', 0));
 
         $classes = $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
-        $matrix = $classId > 0 ? $this->legerMatrix($classId, $user) : null;
+        $matrix = null;
+        if ($classId > 0) {
+            $this->assertLegerClass($classId);
+            $matrix = $this->legerMatrix($classId, $user);
+        }
 
         Response::view('admin/reports/leger', [
             'user' => $user,
@@ -294,6 +298,22 @@ final class ReportController
             'matrix' => $matrix,
             'csrf' => Csrf::token(),
         ]);
+    }
+
+    private function assertLegerClass(int $classId): string
+    {
+        if ($classId <= 0) {
+            throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
+        }
+
+        $stmt = $this->db->prepare('SELECT name FROM classes WHERE id = ? AND is_active = 1');
+        $stmt->execute([$classId]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) {
+            throw new HttpException(404, 'Kelas tidak ditemukan.');
+        }
+
+        return (string)$name;
     }
 
     private function legerMatrix(int $classId, array $user): array
@@ -333,19 +353,49 @@ final class ReportController
             $inExams = implode(',', $examIds);
             $inStudents = implode(',', $studentIds);
             $rows = $this->db->query(
-                "SELECT es.student_id, es.exam_id, MAX(es.score) AS score
+                "SELECT es.id AS session_id, es.student_id, es.exam_id, es.score, es.max_score
                  FROM exam_sessions es
                  WHERE es.student_id IN ({$inStudents}) AND es.exam_id IN ({$inExams})
-                   AND es.status IN ('submitted', 'expired')
-                 GROUP BY es.student_id, es.exam_id"
+                   AND es.status IN ('submitted', 'expired')"
             )->fetchAll(PDO::FETCH_ASSOC);
 
+            $best = [];
             foreach ($rows as $row) {
-                $scoreMap[(int)$row['student_id']][(int)$row['exam_id']] = $row['score'] !== null ? (float)$row['score'] : null;
+                $score = $row['score'] !== null ? (float)$row['score'] : null;
+                $max = $row['max_score'] !== null ? (float)$row['max_score'] : null;
+                if ($score === null || $max === null || $max <= 0) {
+                    continue;
+                }
+
+                $key = (int)$row['student_id'] . ':' . (int)$row['exam_id'];
+                $candidate = [
+                    'percent' => round(($score / $max) * 100, 2),
+                    'score' => $score,
+                    'max' => $max,
+                    'session_id' => (int)$row['session_id'],
+                ];
+                if (!isset($best[$key]) || $this->isBetterLegerScore($candidate, $best[$key])) {
+                    $best[$key] = $candidate;
+                }
+            }
+
+            foreach ($best as $key => $candidate) {
+                [$studentId, $examId] = explode(':', $key, 2);
+                $scoreMap[(int)$studentId][(int)$examId] = $candidate;
             }
         }
 
         return ['exams' => $exams, 'students' => $students, 'scores' => $scoreMap];
+    }
+
+    /** Skor terbaik memakai persentase, bukan skor mentah, karena maks tiap sesi bisa beda. */
+    private function isBetterLegerScore(array $candidate, array $current): bool
+    {
+        if ($candidate['percent'] !== $current['percent']) {
+            return $candidate['percent'] > $current['percent'];
+        }
+
+        return $candidate['session_id'] > $current['session_id'];
     }
 
     public function exportLegerExcel(Request $request): void
@@ -356,9 +406,7 @@ final class ReportController
             throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
         }
 
-        $classStmt = $this->db->prepare('SELECT name FROM classes WHERE id = ?');
-        $classStmt->execute([$classId]);
-        $className = (string)($classStmt->fetchColumn() ?: 'Kelas');
+        $className = $this->assertLegerClass($classId);
 
         $matrix = $this->legerMatrix($classId, $user);
         $exams = $matrix['exams'];
@@ -367,7 +415,8 @@ final class ReportController
 
         $header = ['No', 'NIS', 'Nama Siswa'];
         foreach ($exams as $e) {
-            $header[] = (string)($e['subject_code'] ?: '') . ' - ' . (string)$e['title'];
+            $label = trim((string)($e['subject_code'] ?? '') . ' - ' . (string)($e['title'] ?? ''), ' -');
+            $header[] = $label;
         }
         $header[] = 'Jumlah';
         $header[] = 'Rata-rata';
@@ -378,7 +427,8 @@ final class ReportController
             $sum = 0.0;
             $count = 0;
             foreach ($exams as $e) {
-                $score = $scoreMap[(int)$s['id']][(int)$e['id']] ?? null;
+                $entry = $scoreMap[(int)$s['id']][(int)$e['id']] ?? null;
+                $score = $entry['percent'] ?? null;
                 $row[] = $score !== null ? $score : '-';
                 if ($score !== null) {
                     $sum += $score;
@@ -878,6 +928,12 @@ final class ReportController
      */
     private function sendXlsx(string $filename, string $sheetName, array $rows, array $forceTextCols = [], ?int $keyRowIndex = null, int $freezeCols = 0, int $freezeY = 2): void
     {
+        $sheetName = str_replace(['\\', '/', '?', '*', '[', ']', ':'], '-', $sheetName);
+        $sheetName = mb_substr(trim($sheetName), 0, 31);
+        if ($sheetName === '') {
+            $sheetName = 'Sheet';
+        }
+
         $ss = new Spreadsheet();
         $sheet = $ss->getActiveSheet();
         $sheet->setTitle($sheetName);

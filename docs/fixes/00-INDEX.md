@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (269 tests, 1441 assertions).
+Status: Selesai, seluruh suite pengujian lulus (273 tests, 1455 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -59,6 +59,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 46 | [46-audit-hasil-ujian-zona-waktu.md](46-audit-hasil-ujian-zona-waktu.md) | Audit Hasil Ujian: waktu selesai dan tanggal cetak disimpan UTC tetapi ditampilkan sebagai WIB tanpa konversi, sehingga mundur 7 jam di tabel, Excel, PDF, rekap, dan PDF per siswa. Pendekatan konversi disupersede Fix 48 | `DisplayTime.php`, `ReportController.php`, `ReportService.php`, `results.php`, `recap.php`, tes |
 | 47 | [47-hasil-ujian-filter-mapel-dan-kerapian.md](47-hasil-ujian-filter-mapel-dan-kerapian.md) | Tindak lanjut Hasil Ujian: label zona waktu Asia/Jakarta, empty state seimbang, kolom NO dengan nomor berlanjut, dan filter jurusan diganti filter mapel. Label konversi disupersede Fix 48 | `results.php`, `ReportController.php`, `ReportService.php`, tes |
 | 48 | [48-semua-waktu-lokal-wib.md](48-semua-waktu-lokal-wib.md) | Semua waktu aplikasi memakai Asia/Jakarta tanpa konversi runtime: sesi MySQL `+07:00`, `NOW()` menggantikan `UTC_TIMESTAMP()`, helper `LocalTime`, migrasi data sekali jalan `000072`, dan zona default PHP untuk web, CLI, serta tes | `Database.php`, `LocalTime.php`, `TokenService.php`, seluruh service/controller, `schema.sql`, migrasi `000010`/`000020`/`000072`, `bin/console`, `bin/backup-daily`, `phpunit.xml`, tes |
+| 49 | [49-audit-leger-nilai.md](49-audit-leger-nilai.md) | Audit Leger Nilai: skor disetarakan ke 100 memakai `max_score` sesi, percobaan terbaik dipilih berdasarkan persentase, `class_id` divalidasi, judul sheet XLSX aman, dan header kolom memakai kode serta judul ujian | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -141,10 +142,14 @@ memiliki satu file catatan tersendiri di folder ini.
   menampilkan waktu selesai persis seperti nilai lokal yang tersimpan. Tes
   tambahan memeriksa label `Semua Mapel`, kolom NO, penomoran halaman 2, dan
   empty state yang memakai ikon serta judul.
+- `tests/Integration/CbtFeaturesWebRoutesTest.php`: Leger Nilai menyetarakan
+  skor terhadap `max_score` sesi, memilih percobaan terbaik berdasarkan
+  persentase, menolak kelas tidak ditemukan, dan mengekspor nama kelas panjang
+  tanpa gagal.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (269 tests, 1441 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (273 tests, 1455 assertions)`, exit code 0.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_27_000070_drop_session_option_source_fk.php` (lihat catatan 18),

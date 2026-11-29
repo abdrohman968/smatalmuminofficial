@@ -16,7 +16,7 @@ $matrix = $matrix ?? null;
             </span>
             Leger Nilai
         </h1>
-        <p>Matriks nilai seluruh siswa satu kelas untuk semua ujian.</p>
+        <p>Matriks nilai seluruh siswa satu kelas untuk semua ujian. Nilai tiap ujian disetarakan ke skala 100 berdasarkan nilai maksimum sesi.</p>
     </div>
     <div class="page-actions">
         <?php if ($matrix !== null && $matrix['exams'] !== []): ?>
@@ -70,8 +70,12 @@ $matrix = $matrix ?? null;
                         <th style="width:110px;">NIS</th>
                         <th style="width:200px;">NAMA SISWA</th>
                         <?php foreach ($matrix['exams'] as $e): ?>
-                            <th style="min-width:110px;" data-tip="<?= htmlspecialchars((string)$e['title'], ENT_QUOTES, 'UTF-8') ?>">
-                                <div style="max-width:130px;white-space:normal;line-height:1.3;"><?= htmlspecialchars((string)($e['subject_code'] ?: ''), ENT_QUOTES, 'UTF-8') ?></div>
+                            <?php
+                            $examLabel = trim((string)($e['subject_code'] ?? '') . ' - ' . (string)($e['title'] ?? ''), ' -');
+                            $examTip = $examLabel === '' ? 'Nilai skala 100' : $examLabel . ' (nilai skala 100)';
+                            ?>
+                            <th style="min-width:110px;" data-tip="<?= htmlspecialchars($examTip, ENT_QUOTES, 'UTF-8') ?>">
+                                <div style="max-width:130px;white-space:normal;line-height:1.3;"><?= htmlspecialchars($examLabel, ENT_QUOTES, 'UTF-8') ?></div>
                             </th>
                         <?php endforeach; ?>
                         <th style="width:90px;">JUMLAH</th>
@@ -84,9 +88,9 @@ $matrix = $matrix ?? null;
                         $sum = 0.0;
                         $count = 0;
                         foreach ($matrix['exams'] as $e) {
-                            $v = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null;
-                            if ($v !== null) {
-                                $sum += $v;
+                            $entry = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null;
+                            if ($entry !== null) {
+                                $sum += $entry['percent'];
                                 $count++;
                             }
                         }
@@ -96,8 +100,15 @@ $matrix = $matrix ?? null;
                             <td class="cell-muted"><?= htmlspecialchars((string)$s['student_number'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><span class="cell-title"><?= htmlspecialchars((string)$s['full_name'], ENT_QUOTES, 'UTF-8') ?></span></td>
                             <?php foreach ($matrix['exams'] as $e): ?>
-                                <?php $v = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null; ?>
-                                <td class="cell-muted" style="text-align:center;"><?= $v !== null ? number_format($v, 1, ',', '.') : '-' ?></td>
+                                <?php
+                                $entry = $matrix['scores'][(int)$s['id']][(int)$e['id']] ?? null;
+                                $scoreTip = $entry !== null
+                                    ? 'Skor asli ' . number_format($entry['score'], 1, ',', '.') . ' dari maks ' . number_format($entry['max'], 1, ',', '.')
+                                    : '';
+                                ?>
+                                <td class="cell-muted" style="text-align:center;" <?= $scoreTip !== '' ? 'data-tip="' . htmlspecialchars($scoreTip, ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
+                                    <?= $entry !== null ? number_format($entry['percent'], 1, ',', '.') : '-' ?>
+                                </td>
                             <?php endforeach; ?>
                             <td style="text-align:center;"><strong><?= $count > 0 ? number_format($sum, 1, ',', '.') : '-' ?></strong></td>
                             <td style="text-align:center;"><?= $count > 0 ? number_format($sum / $count, 1, ',', '.') : '-' ?></td>
