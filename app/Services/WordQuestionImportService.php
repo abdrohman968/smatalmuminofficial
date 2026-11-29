@@ -1937,12 +1937,13 @@ final class WordQuestionImportService
         $paragraphs = [
             ['text' => 'Template Import Bank Soal', 'bold' => true],
             ['text' => 'Mata Pelajaran: ' . $subjectLabel],
-            ['text' => 'Format cepat: "1. soal", opsi "A. ..." sampai "H. ...", lalu "Kunci: B".'],
+            ['text' => 'Simpan berkas dengan nama yang memuat kode/alias mapel, misalnya SOAL PSAS PJOK KELAS 10.docx.'],
+            ['text' => 'Format cepat: nomor di awal baris (1. soal, 2. soal). Boleh memakai numbering otomatis Word.'],
+            ['text' => 'Opsi diawali A. sampai H. Kunci ditulis per soal, misalnya Kunci: B atau Kunci: A, C.'],
             ['text' => 'Tipe boleh ditulis [PG], [PG Kompleks], [Benar/Salah], [Menjodohkan], [Isian Singkat], atau [Esai].'],
             ['text' => 'Tanpa penanda, tipe ditebak dari opsi, bentuk kunci, dan kata kunci soal.'],
-            ['text' => 'Mapel dikenali dari nama berkas atau properti dokumen bila kop dokumen berbeda.'],
             ['text' => 'Benar/Salah: tulis "A. Benar" dan "B. Salah", lalu "Kunci: BENAR" atau "Kunci: SALAH".'],
-            ['text' => 'Contoh di bawah bisa langsung dipreview. Hapus contoh lalu isi soal sendiri.', 'bold' => true],
+            ['text' => 'Contoh di bawah bisa langsung dipreview. Hapus atau timpa contoh dengan soal Anda.', 'bold' => true],
             ['text' => '1. Rukun Islam yang kedua adalah ...'],
             ['text' => 'A. Membayar zakat'],
             ['text' => 'B. Mendirikan shalat'],
@@ -1953,6 +1954,7 @@ final class WordQuestionImportService
             ['text' => '3. Shalat Subuh terdiri dari empat rakaat.'],
             ['text' => 'A. Benar'],
             ['text' => 'B. Salah'],
+            ['text' => 'Kunci: SALAH'],
             ['text' => '4. Air mendidih pada suhu 100 derajat Celsius pada tekanan 1 atm.'],
             ['text' => 'A. Benar'],
             ['text' => 'B. Salah'],
@@ -1968,8 +1970,6 @@ final class WordQuestionImportService
             ['text' => '7. [Menjodohkan] Pasangkan istilah dengan artinya.'],
             ['text' => 'A. Ibadah = Penyembahan'],
             ['text' => 'B. Zakat = Harta yang wajib dikeluarkan'],
-            ['text' => 'Kunci jawaban', 'bold' => true],
-            ['text' => '3. SALAH'],
         ];
 
         $body = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

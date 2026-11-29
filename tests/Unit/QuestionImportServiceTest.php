@@ -267,6 +267,9 @@ final class QuestionImportServiceTest extends TestCase
         $this->assertStringContainsString('CONTOH KUNCI', $guideText);
         $this->assertStringContainsString('BENAR atau SALAH', $guideText);
         $this->assertStringContainsString('Contoh Benar/Salah', $guideText);
+        $this->assertStringContainsString('Baris kuning adalah contoh', $guideText);
+        $this->assertStringContainsString('SOAL PSAS PJOK KELAS 10.xlsx', $guideText);
+        $this->assertStringContainsString('bukan tempat mengisi soal', $guideText);
 
         $exampleRows = $sheet->toArray(null, true, false, true);
         $tfExamples = [];
@@ -360,6 +363,82 @@ final class QuestionImportServiceTest extends TestCase
         $this->assertContains('MAT-10', $codes);
 
         unlink($templatePath);
+    }
+
+    public function testPreviewFindsDataSheetWhenPetunjukIsActive(): void
+    {
+        $this->db->exec(
+            "INSERT INTO subjects (code, name, is_active) VALUES ('PJOK', 'PJOK', 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1"
+        );
+
+        $templatePath = $this->service->generateTemplate();
+        $book = IOFactory::load($templatePath);
+        $dataSheet = $book->getSheetByName('Template Bank Soal');
+        $this->assertNotNull($dataSheet);
+        for ($row = 2; $row <= 9; $row++) {
+            $dataSheet->setCellValue('A' . $row, '');
+        }
+        $book->setActiveSheetIndexByName('Petunjuk');
+        $resaved = dirname($templatePath) . '/template_resaved_petunjuk.xlsx';
+        (new Xlsx($book))->save($resaved);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'SOAL PSAS PJOK KELAS 10.xlsx',
+                'tmp_name' => $resaved,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($resaved),
+            ]);
+
+            $this->assertSame('Template Bank Soal', $preview['sheet_name']);
+            $this->assertSame(1, $preview['header_row']);
+            $this->assertSame(8, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            foreach ($preview['valid_rows'] as $row) {
+                $this->assertSame('PJOK', $row['subject_code']);
+                $this->assertTrue($row['subject_auto']);
+            }
+        } finally {
+            @unlink($templatePath);
+            @unlink($resaved);
+        }
+    }
+
+    public function testPreviewFindsHeaderBelowTitleRow(): void
+    {
+        $this->db->exec(
+            "INSERT INTO subjects (code, name, is_active) VALUES ('PJOK', 'PJOK', 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1"
+        );
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['Daftar Soal PJOK'],
+            [],
+            ['kode_mapel', 'teks_soal', 'opsi_a', 'opsi_b', 'kunci_jawaban'],
+            ['PJOK', 'Sebutkan manfaat pemanasan!', 'Melonggarkan otot', 'Menyebabkan cedera', 'A'],
+        ], null, 'A1');
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'q_header_row_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tempFile);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'soal.xlsx',
+                'tmp_name' => $tempFile,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($tempFile),
+            ]);
+
+            $this->assertSame(3, $preview['header_row']);
+            $this->assertSame(1, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            $this->assertSame(4, $preview['valid_rows'][0]['row_index']);
+        } finally {
+            @unlink($tempFile);
+        }
     }
 
     public function testCsvWithBomAndNegativeValuesIsReadCorrectly(): void

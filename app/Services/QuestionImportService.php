@@ -8,6 +8,7 @@ use PDO;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use App\Core\HttpException;
 use App\Core\Database;
@@ -45,45 +46,54 @@ final class QuestionImportService
      */
     public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
     {
+        $this->validateUpload($file);
+
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+    }
+
+    /** Baca ulang berkas yang sudah tersimpan di server, misalnya saat retry pratinjau. */
+    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    {
+        $file = [
+            'name' => $name,
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => is_file($path) ? (int)filesize($path) : 0,
+        ];
+        $this->validateUpload($file, false);
+
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+    }
+
+    private function validateUpload(array $file, bool $requireUploaded = true): void
+    {
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             throw new HttpException(422, $this->uploadErrorMessage((int)($file['error'] ?? UPLOAD_ERR_NO_FILE)));
         }
-
         if (($file['size'] ?? 0) > UploadLimits::maxBytes()) {
             throw new HttpException(413, 'Ukuran file maksimal ' . UploadLimits::label() . '.');
         }
-
         $fileName = (string)($file['name'] ?? '');
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         if (!in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
             throw new HttpException(422, 'Format file harus berupa .xlsx, .xls, atau .csv.');
         }
-
-        if (PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
+        if ($requireUploaded && PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
             throw new HttpException(422, 'File tidak valid.');
         }
+        if (!is_file((string)($file['tmp_name'] ?? ''))) {
+            throw new HttpException(422, 'Berkas unggahan tidak ditemukan di server. Coba unggah kembali.');
+        }
+    }
 
+    /**
+     * @param array<string, mixed> $file
+     * @return array<string, mixed>
+     */
+    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId): array
+    {
+        $fileName = (string)($file['name'] ?? '');
         $spreadsheet = IOFactory::load($file['tmp_name']);
-        $sheet = $spreadsheet->getActiveSheet();
-        $rawRows = $sheet->toArray(null, true, true, true);
-
-        if (count($rawRows) < 2) {
-            throw new HttpException(422, 'File Excel tidak memiliki baris data soal.');
-        }
-
-        // Header mapping
-        $rawHeaders = array_shift($rawRows);
-        $headers = [];
-        foreach ($rawHeaders as $col => $val) {
-            $normalized = strtolower(trim((string)$val));
-            // Buang BOM UTF-8 (umum pada file CSV) agar header pertama tetap terbaca.
-            $normalized = str_replace("\u{FEFF}", '', $normalized);
-            $normalized = str_replace([' ', '-', '_'], '', $normalized);
-            if ($normalized !== '') {
-                $headers[$normalized] = $col;
-            }
-        }
-
         $aliases = [
             'subject_code' => ['subjectcode', 'kodemapel', 'kodemp', 'mapel', 'subject'],
             'question_type' => ['questiontype', 'tipesoal', 'jenissoal', 'jenis', 'tipe', 'type'],
@@ -100,6 +110,79 @@ final class QuestionImportService
             'explanation' => ['explanation', 'pembahasan', 'keterangan'],
             'topic' => ['topic', 'topik', 'bab', 'materi'],
         ];
+
+        $normalizeHeader = static function (string $value): string {
+            // Buang BOM UTF-8 (umum pada CSV) dan pemisah nama kolom.
+            $normalized = strtolower(trim($value));
+            $normalized = str_replace("\u{FEFF}", '', $normalized);
+            return str_replace([' ', '-', '_'], '', $normalized);
+        };
+
+        // Cari header soal di semua lembar. File yang disimpan setelah membuka
+        // lembar Petunjuk sering mengubah sheet aktif, sehingga pembacaan yang
+        // hanya mengandalkan getActiveSheet() salah membaca format.
+        $candidate = null;
+        foreach ($spreadsheet->getAllSheets() as $sheetIndex => $candidateSheet) {
+            $rows = $candidateSheet->toArray(null, true, true, true);
+            foreach (array_slice($rows, 0, 15, true) as $rowIndex => $row) {
+                $headers = [];
+                foreach ($row as $col => $val) {
+                    $normalized = $normalizeHeader((string)$val);
+                    if ($normalized !== '') {
+                        $headers[$normalized] = $col;
+                    }
+                }
+
+                $hasQuestionText = false;
+                foreach ($aliases['question_text'] as $alias) {
+                    if (isset($headers[$alias])) {
+                        $hasQuestionText = true;
+                        break;
+                    }
+                }
+                if (!$hasQuestionText) {
+                    continue;
+                }
+
+                $recognized = 0;
+                foreach ($aliases as $aliasList) {
+                    foreach ($aliasList as $alias) {
+                        if (isset($headers[$alias])) {
+                            $recognized++;
+                            break;
+                        }
+                    }
+                }
+                $score = $recognized * 100 - $sheetIndex;
+                if ($candidate === null || $score > $candidate['score']) {
+                    $candidate = [
+                        'sheet' => $candidateSheet,
+                        'headers' => $headers,
+                        'header_row' => (int)$rowIndex,
+                        'rows' => $rows,
+                        'score' => $score,
+                    ];
+                }
+                break;
+            }
+        }
+
+        if ($candidate === null) {
+            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom Teks Soal. Kolom Kode Mapel dan Tipe Soal opsional; keduanya ditebak otomatis.');
+        }
+
+        $sheet = $candidate['sheet'];
+        $headers = $candidate['headers'];
+        $rawRows = [];
+        foreach ($candidate['rows'] as $rowIndex => $row) {
+            if ((int)$rowIndex <= $candidate['header_row']) {
+                continue;
+            }
+            $rawRows[] = $row;
+        }
+        if ($rawRows === []) {
+            throw new HttpException(422, 'File Excel tidak memiliki baris data soal.');
+        }
 
         $columnMap = [];
         foreach ($aliases as $field => $aliasList) {
@@ -132,7 +215,7 @@ final class QuestionImportService
 
         $validRows = [];
         $invalidRows = [];
-        $rowNumber = 1; // 1 was header
+        $rowNumber = $candidate['header_row'];
 
         foreach ($rawRows as $row) {
             $rowNumber++;
@@ -381,6 +464,8 @@ final class QuestionImportService
             'total_rows' => count($validRows) + count($invalidRows),
             'valid_count' => count($validRows),
             'invalid_count' => count($invalidRows),
+            'sheet_name' => $sheet->getTitle(),
+            'header_row' => $candidate['header_row'],
             'valid_rows' => $validRows,
             'invalid_rows' => $invalidRows,
         ];
@@ -752,6 +837,21 @@ final class QuestionImportService
             }
             $rowIdx++;
         }
+        $lastExampleRow = $rowIdx - 1;
+        $sheet->getStyle('A2:M' . $lastExampleRow)->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('FFFFF2CC');
+
+        // Batasi pilihan tipe soal agar tidak salah ketik; kolom boleh dikosongkan.
+        $typeValidation = new DataValidation(DataValidation::TYPE_LIST);
+        $typeValidation->setErrorStyle(DataValidation::STYLE_STOP);
+        $typeValidation->setAllowBlank(true);
+        $typeValidation->setShowDropDown(true);
+        $typeValidation->setShowErrorMessage(true);
+        $typeValidation->setErrorTitle('Tipe soal tidak dikenali');
+        $typeValidation->setError('Pilih salah satu: ' . implode(', ', QuestionTypes::ALL));
+        $typeValidation->setFormula1('"' . implode(',', QuestionTypes::ALL) . '"');
+        $sheet->setDataValidation('B2:B1000', $typeValidation);
 
         // Auto width
         foreach (range('A', 'M') as $col) {
@@ -765,8 +865,9 @@ final class QuestionImportService
         $guide->fromArray([
             ['PETUNJUK PENGISIAN'],
             ['Isi mulai baris 2 pada lembar "Template Bank Soal". Jangan ubah nama kolom baris 1.'],
-            ['Kode mapel aktif ada di lembar "Daftar Mapel"; kolom ini boleh kosong bila nama berkas memuat kode/alias mapel.'],
-            ['Kolom tipe soal boleh kosong; tipe ditebak dari penanda, opsi, kunci, dan kata kunci soal.'],
+            ['Baris kuning adalah contoh. Hapus atau timpa dengan soal Anda sebelum menyimpan.'],
+            ['Simpan dengan nama yang memuat kode/alias mapel, misalnya SOAL PSAS PJOK KELAS 10.xlsx.'],
+            ['Lembar "Petunjuk" dan "Daftar Mapel" bukan tempat mengisi soal; pratinjau tetap membaca lembar "Template Bank Soal".'],
             [],
             ['TIPE SOAL', 'YANG DIISI', 'CONTOH KUNCI'],
             ['PG (single_choice)', 'Opsional opsi_a sampai opsi_h, minimal dua opsi', 'B'],
@@ -783,12 +884,14 @@ final class QuestionImportService
         $guide->mergeCells('A1:C1');
         $guide->mergeCells('A2:C2');
         $guide->mergeCells('A3:C3');
-        $guide->mergeCells('A14:C14');
+        $guide->mergeCells('A4:C4');
+        $guide->mergeCells('A5:C5');
         $guide->mergeCells('A15:C15');
         $guide->mergeCells('A16:C16');
+        $guide->mergeCells('A17:C17');
         $guide->getStyle('A1')->getFont()->setBold(true);
-        $guide->getStyle('A5:C5')->getFont()->setBold(true);
-        $guide->getStyle('A5:C5')->getFill()
+        $guide->getStyle('A7:C7')->getFont()->setBold(true);
+        $guide->getStyle('A7:C7')->getFill()
             ->setFillType(Fill::FILL_SOLID)
             ->getStartColor()->setARGB('FFE8F5EE');
         $guide->getColumnDimension('A')->setWidth(34);
