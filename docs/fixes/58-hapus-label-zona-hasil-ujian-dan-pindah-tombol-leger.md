@@ -39,8 +39,8 @@
 | 7 | Tes header hasil ujian | Mengklaim label `(ASIA/JAKARTA)` ada | Mengklaim `WAKTU SELESAI` ada dan `(ASIA/JAKARTA)` tidak ada |
 | 8 | Baris judul Leger | `page-title` dan tombol bisa turun ke baris baru karena `flex-wrap: wrap` | Modifier `page-head--leger` membuat `page-title` menyusut (`flex: 1 1 auto; min-width: 0`), tombol tidak menyusut (`flex-shrink: 0`) dan didorong ke kanan (`margin-left: auto`), jadi tetap satu baris |
 | 9 | Sub teks Leger | Satu paragraf panjang yang titik potongnya bergantung lebar layar | Dipaksa dua baris lewat `<br class="leger-subtitle-break">` di antara dua kalimat |
-| 10 | Posisi vertikal tombol | Rata atas dengan judul | `align-items: flex-end` membuat tombol rata bawah dan sejajar dengan blok sub teks dua baris |
-| 11 | Cache-buster CSS | `20261129c` | `20261129f` pada layout admin dan siswa |
+| 10 | Posisi vertikal tombol | Rata bawah, sejajar blok sub teks | Rata atas, sejajar baris judul `Leger Nilai` seperti halaman Hasil Ujian |
+| 11 | Cache-buster CSS | `20261129c` | `20261129g` pada layout admin dan siswa |
 
 ## Aturan
 
@@ -56,9 +56,9 @@
 - Perilaku 422 untuk ekspor Leger tanpa `class_id` pada Fix 49 disupersede oleh
   aturan redirect ini. Kelas tidak dikenal atau nonaktif tetap 404.
 - Judul, sub teks, dan tombol unduh Leger berada pada satu baris yang sama.
-  Sub teks dipaksa dua baris agar tingginya sejajar dengan tinggi tombol, lalu
-  tombol dirata-bawah (`align-items: flex-end`) sehingga sejajar dengan blok
-  sub teks. Pengecualian hanya di ponsel 720px ke bawah, di mana `.page-head`
+  Sub teks dipaksa dua baris, sedangkan tombol dirata atas (`align-items:
+  flex-start`) sehingga sejajar dengan baris judul, sama seperti halaman Hasil
+  Ujian. Pengecualian hanya di ponsel 720px ke bawah, di mana `.page-head`
   memang ditumpuk vertikal oleh aturan global dan tombol kembali selebar
   kontainer.
 - Tidak ada route, migrasi, atau skema database yang berubah.
@@ -73,12 +73,12 @@
 | Tombol tidak turun ke baris baru di bawah judul | PASS, `page-head--leger` menjaga satu baris |
 | Ekspor tanpa kelas menampilkan pesan, bukan 422 | PASS, redirect ke `/admin/reports/leger` dengan toast |
 | Sub teks Leger dua baris | PASS, `<br class="leger-subtitle-break">` |
-| Tombol sejajar dengan blok sub teks | PASS, rata bawah `align-items: flex-end` |
+| Tombol sejajar dengan baris judul `Leger Nilai` | PASS, rata atas `align-items: flex-start` |
 | Zona waktu dan format waktu tidak berubah | PASS |
 | Tidak ada route lama yang dihapus | PASS |
 | Tidak ada dump, `.env`, log, upload, atau proctor yang masuk repo | PASS |
 | `php -l` file PHP yang diubah, termasuk kedua layout | PASS |
-| Cache-buster CSS ikut diperbarui | PASS, `20261129f` |
+| Cache-buster CSS ikut diperbarui | PASS, `20261129g` |
 | Tes terarah Hasil Ujian | PASS, `OK (12 tests, 43 assertions)` |
 | Tes terarah Leger Nilai | PASS, `OK (10 tests, 75 assertions)` |
 | Seluruh suite PHPUnit | PASS, `OK (277 tests, 1507 assertions)` |
