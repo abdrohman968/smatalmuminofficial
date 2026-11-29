@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (276 tests, 1491 assertions).
+Status: Selesai, seluruh suite pengujian lulus (276 tests, 1493 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -66,6 +66,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 53 | [53-leger-rekap-mapel-dan-nilai-rapor.md](53-leger-rekap-mapel-dan-nilai-rapor.md) | Leger Nilai menjadi satu tabel ringkas per kelas: satu kolom per mapel, `Rata-rata` nilai ujian, dan `Nilai Rapor` sebagai rata-rata nilai akhir mapel. Ekspor mengikuti tabel dan fixture tes diisolasi | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
 | 54 | [54-hapus-kelas-seeder-kosong.md](54-hapus-kelas-seeder-kosong.md) | Kelas seeder `XII-MIPA-1` yang kosong dihapus permanen. Seeder tidak membuat kelas itu lagi, dan migrasi `000073` menghapus kelas lama hanya bila benar-benar tidak dipakai | `DatabaseSeeder.php`, migrasi `000073`, `DEPLOY.md` |
 | 55 | [55-leger-gaya-ringkas-kpi-status-pdf.md](55-leger-gaya-ringkas-kpi-status-pdf.md) | Leger Nilai mengikuti gaya `visual/view_leger_nilai.png` tanpa tab: kartu statistik, header mapel berkelompok, pencarian, status kelengkapan, pagination, PDF, dan pratinjau | `ReportController.php`, `leger.php`, `routes/web.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `ReportWebRoutesTest.php` |
+| 56 | [56-perkecil-filter-dan-stat-leger.md](56-perkecil-filter-dan-stat-leger.md) | Dropdown kelas dan kartu statistik Leger diperkecil lewat modifier `filter-card--leger` dan `stats-grid--leger`, agar fokus tetap pada tabel | `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -166,7 +167,7 @@ memiliki satu file catatan tersendiri di folder ini.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (276 tests, 1491 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (276 tests, 1493 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 10 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

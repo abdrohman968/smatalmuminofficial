@@ -5356,3 +5356,49 @@ label.upload-zone { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .class-switch-item { transition: none; }
 }
+
+/* ==========================================================================
+   Leger Nilai: filter dan kartu statistik ringkas, fokus ke tabel
+   ========================================================================== */
+.filter-card--leger { padding: 10px 14px; margin-bottom: 10px; }
+.filter-card--leger .filter-grid { gap: 8px; }
+.filter-card--leger .filter-select {
+    min-height: 34px;
+    padding: 4px 32px 4px 11px;
+    font-size: 13px;
+    background-position: right 10px center;
+    background-size: 16px 16px;
+}
+.filter-card--leger .search-box { min-height: 34px; padding: 0 11px; gap: 8px; }
+.filter-card--leger .search-box input { font-size: 13px; }
+.filter-card--leger .search-box svg { width: 15px; height: 15px; }
+
+.stats-grid--leger {
+    gap: 10px;
+    margin-bottom: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 220px));
+}
+.stats-grid--leger .stat-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+}
+.stats-grid--leger .stat-icon { width: 32px; height: 32px; border-radius: 9px; }
+.stats-grid--leger .stat-icon svg { width: 16px; height: 16px; }
+.stats-grid--leger .stat-label { font-size: 11.5px; line-height: 1.3; }
+.stats-grid--leger .stat-card .stat-value { margin-top: 2px; font-size: 18px; }
+.stats-grid--leger .stat-desc { margin-top: 2px; font-size: 10.5px; line-height: 1.35; }
+
+@media (max-width: 720px) {
+    /* 16px tetap dipakai di ponsel agar fokus input tidak memperbesar layar. */
+    .filter-card--leger .filter-select,
+    .filter-card--leger .search-box input { min-height: 44px; font-size: 16px; }
+    .filter-card--leger .search-box { min-height: 44px; }
+    .stats-grid--leger { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+    .stats-grid--leger .stat-card { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; }
+    .stats-grid--leger .stat-icon { width: 26px; height: 26px; }
+    .stats-grid--leger .stat-icon svg { width: 14px; height: 14px; }
+    .stats-grid--leger .stat-card .stat-value { font-size: 16px; }
+}

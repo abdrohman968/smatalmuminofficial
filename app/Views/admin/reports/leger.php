@@ -45,8 +45,8 @@ if ($filters['search'] !== '') {
     </div>
 </div>
 
-<form method="get" action="/admin/reports/leger" class="filter-card" data-auto-filter>
-    <div class="filter-grid" style="grid-template-columns:minmax(220px,1fr) minmax(220px,1.5fr);">
+<form method="get" action="/admin/reports/leger" class="filter-card filter-card--leger" data-auto-filter>
+    <div class="filter-grid" style="grid-template-columns:minmax(170px,240px) minmax(220px,400px);">
         <select name="class_id" class="filter-select" aria-label="Pilih kelas">
             <option value="">Pilih Kelas</option>
             <?php foreach ($classes as $c): ?>
@@ -62,7 +62,7 @@ if ($filters['search'] !== '') {
 </form>
 
 <?php if ($stats !== null): ?>
-    <div class="stats-grid">
+    <div class="stats-grid stats-grid--leger">
         <div class="stat-card">
             <span class="stat-icon tone-blue">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>

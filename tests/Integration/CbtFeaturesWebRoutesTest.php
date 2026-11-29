@@ -520,6 +520,8 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 80.0);
 
         $html = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id']]);
+        $this->assertStringContainsString('filter-card--leger', $html);
+        $this->assertStringContainsString('stats-grid--leger', $html);
         $this->assertStringContainsString('Jumlah Siswa', $html);
         $this->assertStringContainsString('Rata-rata Kelas', $html);
         $this->assertStringContainsString('Nilai Tertinggi', $html);
