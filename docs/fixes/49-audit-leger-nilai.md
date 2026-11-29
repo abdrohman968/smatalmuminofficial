@@ -3,6 +3,8 @@
 **Ruang lingkup:** submenu Hasil & Laporan / Leger Nilai, meliputi halaman matriks,
 ekspor XLSX, pembatasan guru, dan helper ekspor bersama.
 **Status:** Selesai. `php vendor/bin/phpunit` → `OK (273 tests, 1455 assertions)`.
+**Catatan:** perilaku ekspor tanpa `class_id` yang semula 422 disupersede Fix 58
+menjadi redirect ke halaman Leger dengan pesan `Pilih kelas terlebih dahulu.`
 
 ## Masalah
 

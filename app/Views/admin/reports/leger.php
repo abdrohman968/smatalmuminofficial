@@ -43,17 +43,16 @@ if ($filters['search'] !== '') {
         </h1>
         <p>Rekap nilai dan kelengkapan peserta didik per kelas. Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
     </div>
-    <?php $canExport = $classId > 0; ?>
     <div class="page-actions">
-        <a <?= $canExport ? 'href="/admin/reports/leger/excel?' . $esc($actionQueryString) . '"' : 'aria-disabled="true" tabindex="-1" title="Pilih kelas terlebih dahulu"' ?> class="btn btn-soft-success<?= $canExport ? '' : ' disabled' ?>">
+        <a href="/admin/reports/leger/excel?<?= $esc($actionQueryString) ?>" class="btn btn-soft-success">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
             Ekspor Excel
         </a>
-        <a <?= $canExport ? 'href="/admin/reports/leger/pdf?' . $esc($actionQueryString) . '"' : 'aria-disabled="true" tabindex="-1" title="Pilih kelas terlebih dahulu"' ?> class="btn btn-soft-danger<?= $canExport ? '' : ' disabled' ?>">
+        <a href="/admin/reports/leger/pdf?<?= $esc($actionQueryString) ?>" class="btn btn-soft-danger">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
             Cetak PDF
         </a>
-        <button type="button" class="btn btn-secondary"<?= $canExport ? ' onclick="window.print()"' : ' disabled title="Pilih kelas terlebih dahulu"' ?>>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
             Pratinjau
         </button>

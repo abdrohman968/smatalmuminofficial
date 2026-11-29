@@ -544,7 +544,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertSame('%PDF', substr($pdf, 0, 4));
     }
 
-    public function testLegerShowsExportButtonsBeforeClassChosen(): void
+    public function testLegerShowsActiveExportButtonsBeforeClassChosen(): void
     {
         $this->actAsAdmin();
 
@@ -553,10 +553,21 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('Ekspor Excel', $html);
         $this->assertStringContainsString('Cetak PDF', $html);
         $this->assertStringContainsString('Pratinjau', $html);
-        $this->assertStringContainsString('aria-disabled="true"', $html);
-        $this->assertStringContainsString('title="Pilih kelas terlebih dahulu"', $html);
-        $this->assertStringNotContainsString('/admin/reports/leger/excel?', $html);
-        $this->assertStringNotContainsString('/admin/reports/leger/pdf?', $html);
+        $this->assertStringContainsString('/admin/reports/leger/excel?class_id=0', $html);
+        $this->assertStringContainsString('/admin/reports/leger/pdf?class_id=0', $html);
+        $this->assertStringNotContainsString('aria-disabled="true"', $html);
+
+        Response::$lastRedirect = null;
+        $this->get('/admin/reports/leger/excel');
+        $this->assertSame('/admin/reports/leger', Response::$lastRedirect);
+        $this->assertSame('Pilih kelas terlebih dahulu.', $_SESSION['flash_error'] ?? null);
+        unset($_SESSION['flash_error']);
+
+        Response::$lastRedirect = null;
+        $this->get('/admin/reports/leger/pdf');
+        $this->assertSame('/admin/reports/leger', Response::$lastRedirect);
+        $this->assertSame('Pilih kelas terlebih dahulu.', $_SESSION['flash_error'] ?? null);
+        unset($_SESSION['flash_error']);
     }
 
     public function testLegerNormalizesScoreToSessionMaximum(): void

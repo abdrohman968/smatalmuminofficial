@@ -555,7 +555,8 @@ final class ReportController
         $user = Auth::requireRole('admin', 'teacher');
         $classId = (int)($request->query('class_id', 0));
         if ($classId <= 0) {
-            throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
+            $_SESSION['flash_error'] = 'Pilih kelas terlebih dahulu.';
+            Response::redirect('/admin/reports/leger');
         }
 
         $className = $this->assertLegerClass($classId);
@@ -595,7 +596,8 @@ final class ReportController
         $user = Auth::requireRole('admin', 'teacher');
         $classId = (int)($request->query('class_id', 0));
         if ($classId <= 0) {
-            throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
+            $_SESSION['flash_error'] = 'Pilih kelas terlebih dahulu.';
+            Response::redirect('/admin/reports/leger');
         }
 
         $className = $this->assertLegerClass($classId);
