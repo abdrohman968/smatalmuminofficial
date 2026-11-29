@@ -5135,62 +5135,6 @@ table.data-table thead th,
 }
 .class-switch-item.is-active span { background: rgb(255 255 255 / 20%); color: #fff; }
 
-/* Ringkasan mapel */
-.subject-summary {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    flex-wrap: wrap;
-    padding: 14px 18px;
-    margin-bottom: 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: #fff;
-    box-shadow: var(--shadow-xs);
-}
-.subject-summary-item { display: flex; align-items: baseline; gap: 8px; }
-.subject-summary-label { font-size: 12px; font-weight: 600; color: var(--ink-500); }
-.subject-summary-item strong {
-    font-size: 19px;
-    font-weight: 800;
-    color: var(--ink-900);
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-}
-.subject-summary-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--brand-800);
-    text-decoration: none;
-}
-.subject-summary-link svg { width: 14px; height: 14px; }
-.subject-summary-link:hover { color: var(--brand-600); text-decoration: underline; }
-
-/* Pemilih kelas pada halaman mapel Bank Soal */
-.class-picker {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-    min-width: 0;
-}
-.class-picker label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink-600);
-    white-space: nowrap;
-}
-.class-picker .filter-select {
-    min-height: 34px;
-    min-width: 170px;
-    padding: 6px 32px 6px 11px;
-    font-size: 13px;
-}
-
 /* Tabel sub folder soal per kelas */
 .class-folder-card { margin-bottom: 0; }
 .table-heading {
@@ -5344,10 +5288,6 @@ label.upload-zone { cursor: pointer; }
     .import-pick,
     .import-submit .btn,
     .import-template-actions .btn { min-height: 44px; }
-    .subject-summary { gap: 12px 18px; padding: 12px 14px; }
-    .subject-summary-link { margin-left: 0; }
-    .class-picker { margin-bottom: 12px; }
-    .class-picker .filter-select { min-height: 44px; min-width: 0; flex: 1 1 auto; }
     .table-heading { padding: 12px 14px; }
     .class-folder-card .table-responsive { overflow: visible; }
     .class-folder-table thead { display: none; }

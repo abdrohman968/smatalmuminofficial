@@ -6,25 +6,6 @@ ob_start();
  * @var array<int, array<string, mixed>> $classGroups
  */
 $classGroups = is_array($classGroups ?? null) ? $classGroups : [];
-
-$totalQuestions = 0;
-$totalActive = 0;
-$filledClasses = 0;
-foreach ($classGroups as $group) {
-    $questionCount = (int)($group['question_count'] ?? 0);
-    $totalQuestions += $questionCount;
-    $totalActive += (int)($group['active_count'] ?? 0);
-    if ($questionCount > 0) {
-        $filledClasses++;
-    }
-}
-
-$subjectMeta = array_values(array_filter([
-    trim((string)($subject['code'] ?? '')),
-    trim((string)($subject['major_name'] ?? '')),
-    trim((string)($subject['class_name'] ?? '')),
-], static fn(string $value): bool => $value !== ''));
-
 $subjectId = (int)($subject['id'] ?? 0);
 ?>
 <div class="page-head question-page-head">
@@ -34,10 +15,6 @@ $subjectId = (int)($subject['id'] ?? 0);
             Bank Soal
         </a>
         <h1><?= htmlspecialchars((string)$subject['name'], ENT_QUOTES, 'UTF-8') ?></h1>
-        <p>
-            <?= $subjectMeta !== [] ? htmlspecialchars(implode(' • ', $subjectMeta), ENT_QUOTES, 'UTF-8') . ' - ' : '' ?>
-            Pilih sub folder kelas untuk melihat daftar soalnya.
-        </p>
     </div>
     <div class="page-actions">
         <a href="/admin/questions/import?subject_id=<?= $subjectId ?>" class="btn btn-emerald">
@@ -54,40 +31,6 @@ $subjectId = (int)($subject['id'] ?? 0);
         </a>
     </div>
 </div>
-
-<div class="subject-summary">
-    <div class="subject-summary-item">
-        <span class="subject-summary-label">Total soal</span>
-        <strong><?= $totalQuestions ?></strong>
-    </div>
-    <div class="subject-summary-item">
-        <span class="subject-summary-label">Soal aktif</span>
-        <strong><?= $totalActive ?></strong>
-    </div>
-    <div class="subject-summary-item">
-        <span class="subject-summary-label">Sub folder terisi</span>
-        <strong><?= $filledClasses ?>/<?= count($classGroups) ?></strong>
-    </div>
-    <a class="subject-summary-link" href="/admin/questions?subject_id=<?= $subjectId ?>&amp;class_id=all">
-        Lihat semua soal
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-    </a>
-</div>
-
-<form method="get" action="/admin/questions" class="class-picker" data-auto-filter>
-    <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
-    <label for="classPicker">Pilih Kelas</label>
-    <select id="classPicker" name="class_id" class="filter-select" aria-label="Pilih Kelas">
-        <option value="all">Semua Kelas</option>
-        <?php foreach ($classGroups as $group): ?>
-            <?php
-            $groupId = (int)($group['class_id'] ?? 0);
-            $groupLabel = trim((string)($group['class_name'] ?? '')) ?: 'Umum (Tanpa Kelas)';
-            ?>
-            <option value="<?= $groupId ?>"><?= htmlspecialchars($groupLabel, ENT_QUOTES, 'UTF-8') ?></option>
-        <?php endforeach; ?>
-    </select>
-</form>
 
 <?php if ($classGroups === []): ?>
     <div class="table-card">

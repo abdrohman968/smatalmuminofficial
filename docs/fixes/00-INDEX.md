@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (313 tests, 1776 assertions).
+Status: Selesai, seluruh suite pengujian lulus (313 tests, 1782 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -84,6 +84,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 71 | [71-opsi-jawaban-word-mengikuti-huruf-asli.md](71-opsi-jawaban-word-mengikuti-huruf-asli.md) | Opsi Word tidak lagi diberi huruf ulang atau kehilangan karakter awal: huruf asli dipertahankan, numbering otomatis Word terbaca utuh, huruf ganda memunculkan peringatan | `WordQuestionImportService.php`, tes import |
 | 72 | [72-tampilan-pratinjau-import.md](72-tampilan-pratinjau-import.md) | Pratinjau import disusun ulang sebagai ringkasan keputusan: metrik tiga kolom, meter validasi, panel catatan, header tabel, opsi berkunci, dan kartu konfirmasi; semua inline style dihapus, area sentuh ponsel 44 px, cache-buster CSS `20261130a` | `import_preview.php`, `app.css`, layout, tes pratinjau |
 | 73 | [73-tampilan-bank-soal-pilih-kelas.md](73-tampilan-bank-soal-pilih-kelas.md) | Halaman mapel Bank Soal kembali memakai tombol `Buat Soal Baru` dan dropdown `Pilih Kelas`; tabel subfolder dan menu `Lihat/Edit Soal` tetap ada, cache-buster CSS `20261130b` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
+| 74 | [74-halaman-mapel-bank-soal-disederhanakan.md](74-halaman-mapel-bank-soal-disederhanakan.md) | Halaman mapel Bank Soal disederhanakan: meta dan deskripsi mapel, ringkasan `Total soal`/`Soal aktif`/`Sub folder terisi`, `Lihat semua soal`, dan `Pilih Kelas` dihapus; `Buat Soal Baru` dan tabel subfolder tetap ada, cache-buster CSS `20261130c` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -229,17 +230,18 @@ memiliki satu file catatan tersendiri di folder ini.
   dengan numbering otomatis Word tidak kehilangan teks awalnya.
 - `tests/Integration/QuestionWebRoutesTest.php`: struktur ringkasan pratinjau,
   meter validasi, panel peringatan dengan teks mapel, dan CSS komponen scoped.
-- `tests/Unit/AdminTransitionAnimationTest.php`: cache-buster CSS `20261130b`
+- `tests/Unit/AdminTransitionAnimationTest.php`: cache-buster CSS `20261130c`
   wajib dipakai layout admin dan siswa.
 - `tests/Integration/QuestionWebRoutesTest.php`: halaman mapel Bank Soal memuat
-  tombol `Buat Soal Baru`, dropdown `Pilih Kelas`, opsi `Semua Kelas`, dan
-  halaman utama tetap memuat `Lihat/Edit Soal`.
-- `tests/Integration/QuestionWebRoutesTest.php`: gaya `.class-picker` scoped dan
-  tinggi 44 px di ponsel.
+  tombol `Buat Soal Baru` dan tabel subfolder, serta tidak memuat meta mapel,
+  ringkasan, `Lihat semua soal`, `Pilih Kelas`, atau `Semua Kelas`; halaman
+  utama tetap memuat `Lihat/Edit Soal`.
+- `tests/Integration/QuestionWebRoutesTest.php`: gaya `.subject-summary` dan
+  `.class-picker` sudah dihapus dari CSS.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (313 tests, 1776 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (313 tests, 1782 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
