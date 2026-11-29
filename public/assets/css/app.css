@@ -5363,7 +5363,7 @@ label.upload-zone { cursor: pointer; }
 /* Judul dan sub teks tetap memakan sisa ruang, tombol unduh menempel di kanan
    tanpa turun baris baru. */
 .page-head--leger .page-title { flex: 1 1 auto; min-width: 0; }
-.page-head--leger .page-actions { flex-shrink: 0; }
+.page-head--leger .page-actions { flex-shrink: 0; margin-left: auto; }
 .filter-card--leger { padding: 10px 14px; margin-bottom: 10px; --leger-control-h: 34px; }
 .filter-card--leger .filter-grid { gap: 8px; }
 .filter-card--leger .filter-select {

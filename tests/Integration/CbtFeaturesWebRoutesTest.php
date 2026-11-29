@@ -544,6 +544,21 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertSame('%PDF', substr($pdf, 0, 4));
     }
 
+    public function testLegerShowsExportButtonsBeforeClassChosen(): void
+    {
+        $this->actAsAdmin();
+
+        $html = $this->get('/admin/reports/leger');
+        $this->assertStringContainsString('page-head--leger', $html);
+        $this->assertStringContainsString('Ekspor Excel', $html);
+        $this->assertStringContainsString('Cetak PDF', $html);
+        $this->assertStringContainsString('Pratinjau', $html);
+        $this->assertStringContainsString('aria-disabled="true"', $html);
+        $this->assertStringContainsString('title="Pilih kelas terlebih dahulu"', $html);
+        $this->assertStringNotContainsString('/admin/reports/leger/excel?', $html);
+        $this->assertStringNotContainsString('/admin/reports/leger/pdf?', $html);
+    }
+
     public function testLegerNormalizesScoreToSessionMaximum(): void
     {
         $this->actAsAdmin();
