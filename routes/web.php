@@ -336,6 +336,7 @@ $router->get('/admin/reports/results/excel', [ReportController::class, 'exportRe
 $router->get('/admin/reports/results/pdf', [ReportController::class, 'exportResultsPdf'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/leger', [ReportController::class, 'leger'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/leger/excel', [ReportController::class, 'exportLegerExcel'], ['auth', 'role:admin,teacher']);
+$router->get('/admin/reports/leger/pdf', [ReportController::class, 'exportLegerPdf'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/analysis', [ReportController::class, 'indexAnalysis'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/recap', [ReportController::class, 'showRecap'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/analysis', [ReportController::class, 'showItemAnalysis'], ['auth', 'role:admin,teacher']);

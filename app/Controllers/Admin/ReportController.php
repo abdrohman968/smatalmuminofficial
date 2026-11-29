@@ -283,19 +283,43 @@ final class ReportController
     {
         $user = Auth::requireRole('admin', 'teacher');
         $classId = (int)($request->query('class_id', 0));
+        $search = trim((string)$request->query('search', ''));
 
         $classes = $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
+        $className = null;
         $summary = null;
+        $stats = null;
+        $pageRows = [];
+        $pagination = null;
+
         if ($classId > 0) {
-            $this->assertLegerClass($classId);
+            $className = $this->assertLegerClass($classId);
             $summary = $this->legerSummary($this->legerMatrix($classId, $user));
+            $stats = $this->legerStats($summary);
+
+            $filteredRows = $this->filterLegerRows($summary['rows'], $search);
+            $total = count($filteredRows);
+            $lastPage = max(1, (int)ceil($total / 25));
+            $page = min(max(1, (int)($request->query('page', 1) ?: 1)), $lastPage);
+            $pageRows = array_slice($filteredRows, ($page - 1) * 25, 25);
+            $pagination = [
+                'page' => $page,
+                'last_page' => $lastPage,
+                'total' => $total,
+                'per_page' => 25,
+            ];
         }
 
         Response::view('admin/reports/leger', [
             'user' => $user,
             'classes' => $classes,
             'classId' => $classId,
+            'className' => $className,
             'summary' => $summary,
+            'stats' => $stats,
+            'pageRows' => $pageRows,
+            'pagination' => $pagination,
+            'filters' => ['search' => $search],
             'csrf' => Csrf::token(),
         ]);
     }
@@ -415,6 +439,8 @@ final class ReportController
                 $subjectIndex[$key] = count($subjects);
                 $subjects[] = [
                     'key' => $key,
+                    'code' => $code,
+                    'name' => $name,
                     'label' => $label !== '' ? $label : 'Mapel',
                     'total' => 0,
                 ];
@@ -468,10 +494,60 @@ final class ReportController
                 'subjects' => $subjectValues,
                 'average' => $examCount > 0 ? round($examSum / $examCount, 1) : null,
                 'rapor' => $raporCount > 0 ? round($raporSum / $raporCount, 1) : null,
+                'complete' => $subjects !== [] && $raporCount === count($subjects),
             ];
         }
 
         return ['subjects' => $subjects, 'rows' => $rows];
+    }
+
+    /** Ringkasan kelas untuk kartu statistik Leger Nilai. */
+    private function legerStats(array $summary): array
+    {
+        $rows = $summary['rows'];
+        $total = count($rows);
+        $complete = 0;
+        $scored = 0;
+        $sum = 0.0;
+        $highest = null;
+
+        foreach ($rows as $row) {
+            if (!empty($row['complete'])) {
+                $complete++;
+            }
+
+            if ($row['rapor'] === null) {
+                continue;
+            }
+
+            $rapor = (float)$row['rapor'];
+            $sum += $rapor;
+            $scored++;
+            if ($highest === null || $rapor > $highest) {
+                $highest = $rapor;
+            }
+        }
+
+        return [
+            'students' => $total,
+            'average' => $scored > 0 ? round($sum / $scored, 1) : null,
+            'highest' => $highest,
+            'complete' => $complete,
+            'complete_percent' => $total > 0 ? (int)round(($complete * 100) / $total) : 0,
+            'scored' => $scored,
+        ];
+    }
+
+    private function filterLegerRows(array $rows, string $search): array
+    {
+        if ($search === '') {
+            return $rows;
+        }
+
+        return array_values(array_filter($rows, static function (array $row) use ($search): bool {
+            $haystack = $row['full_name'] . ' ' . $row['student_number'];
+            return stripos($haystack, $search) !== false;
+        }));
     }
 
     public function exportLegerExcel(Request $request): void
@@ -486,6 +562,8 @@ final class ReportController
 
         $summary = $this->legerSummary($this->legerMatrix($classId, $user));
         $subjects = $summary['subjects'];
+        $search = trim((string)$request->query('search', ''));
+        $rows = $this->filterLegerRows($summary['rows'], $search);
 
         $header = ['No', 'NIS', 'Nama Siswa'];
         foreach ($subjects as $subject) {
@@ -493,21 +571,125 @@ final class ReportController
         }
         $header[] = 'Rata-rata';
         $header[] = 'Nilai Rapor';
+        $header[] = 'Keterangan';
 
         $data = [$header];
-        foreach ($summary['rows'] as $row) {
-            $exportRow = [$row['no'], $row['student_number'], $row['full_name']];
+        foreach ($rows as $i => $row) {
+            $exportRow = [$i + 1, $row['student_number'], $row['full_name']];
             foreach ($subjects as $subject) {
                 $cell = $row['subjects'][$subject['key']];
                 $exportRow[] = $cell['final'] !== null ? $cell['final'] : '-';
             }
             $exportRow[] = $row['average'] !== null ? $row['average'] : '-';
             $exportRow[] = $row['rapor'] !== null ? $row['rapor'] : '-';
+            $exportRow[] = !empty($row['complete']) ? 'Lengkap' : 'Belum Lengkap';
             $data[] = $exportRow;
         }
 
         $filename = 'leger-' . preg_replace('/[^A-Za-z0-9]+/', '-', strtolower($className)) . '-' . date('Ymd-His') . '.xlsx';
         $this->sendXlsx($filename, 'Leger Nilai - ' . $className, $data, [1]);
+    }
+
+    public function exportLegerPdf(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        $classId = (int)($request->query('class_id', 0));
+        if ($classId <= 0) {
+            throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
+        }
+
+        $className = $this->assertLegerClass($classId);
+        $search = trim((string)$request->query('search', ''));
+        $summary = $this->legerSummary($this->legerMatrix($classId, $user));
+        $subjects = $summary['subjects'];
+        $rows = $this->filterLegerRows($summary['rows'], $search);
+        $stats = $this->legerStats(['subjects' => $subjects, 'rows' => $rows]);
+
+        $escape = static fn ($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+        $subjectCount = count($subjects);
+
+        $headPrimary = '<tr>'
+            . '<th rowspan="2">No</th>'
+            . '<th rowspan="2">NIS</th>'
+            . '<th rowspan="2">Nama Siswa</th>';
+        if ($subjectCount > 0) {
+            $headPrimary .= '<th colspan="' . $subjectCount . '">Nilai Akhir per Mata Pelajaran</th>';
+        }
+        $headPrimary .= '<th rowspan="2">Rata-rata</th>'
+            . '<th rowspan="2">Nilai Rapor</th>'
+            . '<th rowspan="2">Keterangan</th>'
+            . '</tr>';
+
+        $headSecondary = '';
+        if ($subjectCount > 0) {
+            $headSecondary = '<tr>';
+            foreach ($subjects as $subject) {
+                $headSecondary .= '<th>' . $escape($subject['label']) . '</th>';
+            }
+            $headSecondary .= '</tr>';
+        }
+
+        $body = '';
+        foreach ($rows as $i => $row) {
+            $body .= '<tr>'
+                . '<td style="text-align:center">' . ($i + 1) . '</td>'
+                . '<td>' . $escape($row['student_number']) . '</td>'
+                . '<td><strong>' . $escape($row['full_name']) . '</strong></td>';
+            foreach ($subjects as $subject) {
+                $cell = $row['subjects'][$subject['key']];
+                $body .= '<td style="text-align:center">' . ($cell['final'] !== null ? number_format((float)$cell['final'], 1, ',', '.') : '-') . '</td>';
+            }
+            $body .= '<td style="text-align:center"><strong>' . ($row['average'] !== null ? number_format((float)$row['average'], 1, ',', '.') : '-') . '</strong></td>'
+                . '<td style="text-align:center"><strong>' . ($row['rapor'] !== null ? number_format((float)$row['rapor'], 1, ',', '.') : '-') . '</strong></td>'
+                . '<td style="text-align:center">' . (!empty($row['complete']) ? 'Lengkap' : 'Belum Lengkap') . '</td>'
+                . '</tr>';
+        }
+
+        if ($body === '') {
+            $colspan = $subjectCount + 6;
+            $body = '<tr><td colspan="' . $colspan . '" style="text-align:center;color:#666">Belum ada siswa untuk ditampilkan.</td></tr>';
+        }
+
+        $statsLine = 'Jumlah siswa: ' . $stats['students']
+            . ' &bull; Rata-rata: ' . ($stats['average'] !== null ? number_format((float)$stats['average'], 1, ',', '.') : '-')
+            . ' &bull; Kelengkapan: ' . $stats['complete'] . ' dari ' . $stats['students'] . ' siswa lengkap';
+        if ($search !== '') {
+            $statsLine .= ' &bull; Pencarian: ' . $escape($search);
+        }
+
+        $school = $escape(\App\Core\Settings::get('school_name', 'Sekolah'));
+        $html = '<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
+            body{font-family:DejaVu Sans,sans-serif;font-size:8pt;color:#17212B}
+            .kop{text-align:center;border-bottom:2px solid #2D5C44;padding-bottom:8px;margin-bottom:12px}
+            .kop h2{margin:0 0 4px;font-size:14pt;color:#2D5C44;text-transform:uppercase}
+            .kop p{margin:0;font-size:8pt;color:#555}
+            table{width:100%;border-collapse:collapse;font-size:7pt}
+            th,td{border:1px solid #D1D5DB;padding:4px 5px}
+            th{background:#2D5C44;color:#fff;text-align:left}
+            .group-head{text-align:center}
+        </style></head><body>
+        <div class="kop"><h2>' . $school . '</h2><p>Leger Nilai ' . $escape($className) . '</p><p>' . $statsLine . '</p></div>
+        <table><thead>' . $headPrimary . $headSecondary . '</thead><tbody>' . $body . '</tbody></table></body></html>';
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', false);
+        $options->set('defaultFont', 'DejaVu Sans');
+        $pdf = new \Dompdf\Dompdf($options);
+        $pdf->loadHtml($html, 'UTF-8');
+        $pdf->setPaper('A4', 'landscape');
+        $pdf->render();
+        $output = $pdf->output();
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="leger-nilai-' . date('Ymd-His') . '.pdf"');
+        header('Content-Length: ' . strlen($output));
+        header('Cache-Control: private, no-store');
+        echo $output;
+
+        if (!Response::$exitOnSend) {
+            return;
+        }
+        exit;
     }
 
     /** PDF per siswa: satu halaman hasil untuk tiap peserta. */

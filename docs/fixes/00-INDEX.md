@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-29 November 2026
-Status: Selesai, seluruh suite pengujian lulus (274 tests, 1467 assertions).
+Status: Selesai, seluruh suite pengujian lulus (276 tests, 1491 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -65,6 +65,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 52 | [52-kembalikan-leger-tanpa-tab.md](52-kembalikan-leger-tanpa-tab.md) | Leger Nilai dikembalikan ke tampilan Fix 49: satu matriks dengan dropdown `Pilih Kelas`, tanpa tab. Perbaikan tes token deterministik tetap dipertahankan | `ReportController.php`, `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `00-INDEX.md` |
 | 53 | [53-leger-rekap-mapel-dan-nilai-rapor.md](53-leger-rekap-mapel-dan-nilai-rapor.md) | Leger Nilai menjadi satu tabel ringkas per kelas: satu kolom per mapel, `Rata-rata` nilai ujian, dan `Nilai Rapor` sebagai rata-rata nilai akhir mapel. Ekspor mengikuti tabel dan fixture tes diisolasi | `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php` |
 | 54 | [54-hapus-kelas-seeder-kosong.md](54-hapus-kelas-seeder-kosong.md) | Kelas seeder `XII-MIPA-1` yang kosong dihapus permanen. Seeder tidak membuat kelas itu lagi, dan migrasi `000073` menghapus kelas lama hanya bila benar-benar tidak dipakai | `DatabaseSeeder.php`, migrasi `000073`, `DEPLOY.md` |
+| 55 | [55-leger-gaya-ringkas-kpi-status-pdf.md](55-leger-gaya-ringkas-kpi-status-pdf.md) | Leger Nilai mengikuti gaya `visual/view_leger_nilai.png` tanpa tab: kartu statistik, header mapel berkelompok, pencarian, status kelengkapan, pagination, PDF, dan pratinjau | `ReportController.php`, `leger.php`, `routes/web.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `ReportWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-29 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -156,10 +157,16 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Integration/CbtFeaturesWebRoutesTest.php`: fixture Leger memakai kelas
   dan siswa baru agar agregat per mapel tidak bercampur sesi uji lain. Tes baru
   memeriksa kolom mapel, `Rata-rata`, dan `Nilai Rapor`.
+- `tests/Integration/CbtFeaturesWebRoutesTest.php`: gaya ringkas memeriksa kartu
+  statistik, status kelengkapan, pencarian, tombol pratinjau, route PDF, dan
+  pagination 25 siswa.
+- `tests/Integration/ReportWebRoutesTest.php`: fixture `Report Route Exam Test`
+  dibersihkan di `tearDown()` supaya run berikutnya tidak menumpuk pada tabel
+  hasil.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (274 tests, 1467 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (276 tests, 1491 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 10 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

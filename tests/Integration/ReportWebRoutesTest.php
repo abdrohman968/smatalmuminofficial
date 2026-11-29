@@ -86,9 +86,28 @@ final class ReportWebRoutesTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->cleanupReportRouteFixtures();
         Response::$exitOnSend = true;
         Database::resetConnection();
         unset($_SESSION['user'], $_SESSION['_csrf']);
+    }
+
+    /** Hapus fixture utama agar run berikutnya tidak menumpuk pada tabel hasil. */
+    private function cleanupReportRouteFixtures(): void
+    {
+        $examIds = "exam_id IN (SELECT id FROM exams WHERE title = 'Report Route Exam Test')";
+        $sessionIds = "session_id IN (SELECT id FROM exam_sessions WHERE {$examIds})";
+        $sessionQuestionIds = "session_question_id IN (SELECT id FROM exam_session_questions WHERE {$sessionIds})";
+
+        $this->db->exec("DELETE FROM exam_session_options WHERE {$sessionQuestionIds}");
+        $this->db->exec("DELETE FROM answers WHERE {$sessionQuestionIds}");
+        $this->db->exec("DELETE FROM exam_session_questions WHERE {$sessionIds}");
+        $this->db->exec("DELETE FROM exam_sessions WHERE {$examIds}");
+        $this->db->exec("DELETE FROM exam_question_pool WHERE {$examIds}");
+        $this->db->exec("DELETE FROM exam_tokens WHERE {$examIds}");
+        $this->db->exec("DELETE FROM exam_classes WHERE {$examIds}");
+        $this->db->exec("DELETE FROM exams WHERE title = 'Report Route Exam Test'");
+        $this->db->exec("DELETE FROM questions WHERE question_text = 'Tuliskan kesimpulan materi!'");
     }
 
     public function testRendersExamRecapView(): void

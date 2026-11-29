@@ -495,12 +495,51 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('Leger Nilai', $html);
         $this->assertStringContainsString($studentName, $html);
         $this->assertStringContainsString($subjectName, $html);
+        $this->assertStringContainsString('NILAI AKHIR PER MATA PELAJARAN', $html);
         $this->assertStringContainsString('RATA-RATA', $html);
         $this->assertStringContainsString('NILAI RAPOR', $html);
         $this->assertStringContainsString('75,5', $html); // format desimal Indonesia
 
         $excel = $this->get('/admin/reports/leger/excel', ['class_id' => $fixture['class_id']]);
         $this->assertSame('PK', substr($excel, 0, 2)); // signature file XLSX (zip)
+    }
+
+    public function testLegerCompactSummaryShowsStatsSearchAndPrintActions(): void
+    {
+        $this->actAsAdmin();
+        $fixture = $this->makeLegerFixture('Ringkas');
+        $firstStudentName = (string)$this->db->query("SELECT u.full_name FROM students st JOIN users u ON u.id = st.user_id WHERE st.id = {$fixture['student_id']}")->fetchColumn();
+
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', 'Siswa Kedua Ringkas CbtFeature', 'student', 1)")
+            ->execute(['cbtfeature_leger_second_' . uniqid()]);
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([(int)$this->db->lastInsertId(), $fixture['class_id'], 'CBTSECOND' . time()]);
+        $secondStudentName = 'Siswa Kedua Ringkas CbtFeature';
+
+        $f = $this->makeExam('CbtFeature leger ringkas', [], $fixture['class_id'], $fixture['subject_id']);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 80.0);
+
+        $html = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id']]);
+        $this->assertStringContainsString('Jumlah Siswa', $html);
+        $this->assertStringContainsString('Rata-rata Kelas', $html);
+        $this->assertStringContainsString('Nilai Tertinggi', $html);
+        $this->assertStringContainsString('Kelengkapan Nilai', $html);
+        $this->assertStringContainsString('80,0', $html);
+        $this->assertStringContainsString('50%', $html);
+        $this->assertStringContainsString('1 dari 2 siswa lengkap', $html);
+        $this->assertStringContainsString('Lengkap', $html);
+        $this->assertStringContainsString('Belum Lengkap', $html);
+        $this->assertStringContainsString('leger-missing', $html);
+        $this->assertStringContainsString('onclick="window.print()"', $html);
+        $this->assertStringContainsString('/admin/reports/leger/pdf?class_id=' . $fixture['class_id'], $html);
+
+        $searchHtml = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id'], 'search' => 'Kedua Ringkas']);
+        $this->assertStringContainsString($secondStudentName, $searchHtml);
+        $this->assertStringNotContainsString($firstStudentName, $searchHtml);
+
+        $pdf = $this->get('/admin/reports/leger/pdf', ['class_id' => $fixture['class_id'], 'search' => 'Kedua Ringkas']);
+        $this->assertNotSame('', $pdf);
+        $this->assertSame('%PDF', substr($pdf, 0, 4));
     }
 
     public function testLegerNormalizesScoreToSessionMaximum(): void
@@ -592,11 +631,36 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('93,8', $html);
     }
 
+    public function testLegerPaginatesStudents(): void
+    {
+        $this->actAsAdmin();
+        $fixture = $this->makeLegerFixture('Pagination');
+
+        $insertUser = $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'x', ?, 'student', 1)");
+        $insertStudent = $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)');
+        for ($i = 1; $i <= 25; $i++) {
+            $username = 'cbtfeature_leger_page_' . uniqid() . '_' . $i;
+            $insertUser->execute([$username, 'Siswa Halaman CbtFeature ' . $i]);
+            $insertStudent->execute([(int)$this->db->lastInsertId(), $fixture['class_id'], sprintf('CBTPAGE%03d', $i)]);
+        }
+
+        $this->makeExam('CbtFeature leger pagination', [], $fixture['class_id'], $fixture['subject_id']);
+
+        $firstPage = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id'], 'page' => 1]);
+        $this->assertStringContainsString('Halaman 1 dari 2', $firstPage);
+        $this->assertStringContainsString('26 siswa', $firstPage);
+
+        $secondPage = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id'], 'page' => 2]);
+        $this->assertStringContainsString('Halaman 2 dari 2', $secondPage);
+        $this->assertStringContainsString('page=2', $secondPage);
+    }
+
     public function testLegerRejectsUnknownClass(): void
     {
         $this->actAsAdmin();
         $this->expectGetException('/admin/reports/leger', 404, ['class_id' => 999999]);
         $this->expectGetException('/admin/reports/leger/excel', 404, ['class_id' => 999999]);
+        $this->expectGetException('/admin/reports/leger/pdf', 404, ['class_id' => 999999]);
     }
 
     public function testLegerExportHandlesLongClassName(): void

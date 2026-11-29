@@ -971,6 +971,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .cell-sub.blue { color: #2f6fed; }
 .cell-sub.upper { text-transform: uppercase; letter-spacing: .04em; }
 .cell-muted { color: var(--ink-500); font-size: 13px; }
+.leger-missing { color: #dc2626; font-weight: 700; }
 .row-index { font-size: 13px; font-weight: 600; color: var(--ink-400); }
 
 .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap; }
