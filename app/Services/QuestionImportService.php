@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use App\Core\HttpException;
 use App\Core\Database;
 use App\Support\QuestionTypes;
+use App\Support\SubjectMatcher;
 use App\Support\UploadLimits;
 
 final class QuestionImportService
@@ -52,7 +53,8 @@ final class QuestionImportService
             throw new HttpException(413, 'Ukuran file maksimal ' . UploadLimits::label() . '.');
         }
 
-        $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+        $fileName = (string)($file['name'] ?? '');
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         if (!in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
             throw new HttpException(422, 'Format file harus berupa .xlsx, .xls, atau .csv.');
         }
@@ -109,8 +111,8 @@ final class QuestionImportService
             }
         }
 
-        if (!isset($columnMap['subject_code']) || !isset($columnMap['question_text'])) {
-            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom: Kode Mapel dan Teks Soal. Kolom Tipe Soal opsional dan akan ditebak otomatis.');
+        if (!isset($columnMap['question_text'])) {
+            throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom Teks Soal. Kolom Kode Mapel dan Tipe Soal opsional; keduanya ditebak otomatis.');
         }
 
         // Cache active subjects: uppercase code => id & name
@@ -126,6 +128,7 @@ final class QuestionImportService
             $subjects[strtoupper(trim((string)$sub['code']))] = $entry;
             $subjectsById[(int)$sub['id']] = $entry;
         }
+        $fileSubject = SubjectMatcher::match($fileName, array_values($subjects));
 
         $validRows = [];
         $invalidRows = [];
@@ -143,6 +146,7 @@ final class QuestionImportService
             };
 
             $subjectCode = strtoupper($getValue('subject_code'));
+            $subjectAuto = false;
             $questionTypeRaw = strtolower($getValue('question_type'));
             $questionText = $getValue('question_text');
             $optA = $getValue('option_a');
@@ -165,14 +169,20 @@ final class QuestionImportService
 
             $errors = [];
 
-            // 1. Validate Subject
+            // 1. Validate Subject; kolom kosong ditebak dari nama berkas.
             if ($subjectCode === '') {
-                if ($defaultSubjectId !== null && isset($subjectsById[$defaultSubjectId])) {
+                if ($fileSubject !== null) {
+                    $chosenSubject = $fileSubject['subject'];
+                    $subjectId = (int)$chosenSubject['id'];
+                    $subjectCode = strtoupper(trim((string)$chosenSubject['code']));
+                    $subjectName = (string)$chosenSubject['name'];
+                    $subjectAuto = true;
+                } elseif ($defaultSubjectId !== null && isset($subjectsById[$defaultSubjectId])) {
                     $subjectId = $subjectsById[$defaultSubjectId]['id'];
                     $subjectCode = strtoupper(trim($subjectsById[$defaultSubjectId]['code']));
                     $subjectName = $subjectsById[$defaultSubjectId]['name'];
                 } else {
-                    $errors[] = 'Kode mapel wajib diisi';
+                    $errors[] = 'Kode mapel wajib diisi atau dikenali dari nama berkas';
                     $subjectId = null;
                     $subjectName = '-';
                 }
@@ -186,8 +196,12 @@ final class QuestionImportService
             }
 
             // 2. Question type: validasi bila diisi, tebak bila kosong/tidak dikenali.
+            $markerType = QuestionTypes::fromMarker($questionText);
             $normalizedType = QuestionTypes::normalize($questionTypeRaw);
             $typeAuto = false;
+            if ($markerType !== null) {
+                $questionText = QuestionTypes::stripMarker($questionText);
+            }
 
             // 3. Validate Question Text
             if ($questionText === '') {
@@ -215,7 +229,7 @@ final class QuestionImportService
             }
 
             if ($normalizedType === null) {
-                $normalizedType = $this->detectQuestionType($questionText, $filledOptions, $correctRaw);
+                $normalizedType = $markerType ?? $this->detectQuestionType($questionText, $filledOptions, $correctRaw);
                 $typeAuto = $normalizedType !== null;
                 if ($normalizedType === null) {
                     $errors[] = "Tipe soal tidak ditemukan dan tidak dapat ditebak. Isi kolom Tipe Soal atau gunakan: pg, pg kompleks, benar/salah, menjodohkan, isian singkat, esai.";
@@ -294,7 +308,7 @@ final class QuestionImportService
                 $optionsData = $pairs;
                 $correctDisplay = count($pairs) . ' pasangan';
             } elseif ($normalizedType === 'short_answer') {
-                $alternatives = preg_split('/\r\n|\r|\n|\|/', $correctRaw) ?: [];
+                $alternatives = preg_split('/\r\n|\r|\n|\||;|\s*(?:atau|\/)\s*/iu', $correctRaw) ?: [];
                 $answers = [];
                 $seen = [];
                 foreach ($alternatives as $line) {
@@ -332,6 +346,7 @@ final class QuestionImportService
                 'class_id' => $defaultClassId,
                 'subject_code' => $subjectCode,
                 'subject_name' => $subjectName,
+                'subject_auto' => $subjectAuto,
                 'question_type' => $normalizedType,
                 'type_auto' => $typeAuto,
                 'question_text' => $questionText,
@@ -390,23 +405,26 @@ final class QuestionImportService
                 $pairs++;
             }
         }
-        if ($pairs >= 2) {
+        if ($pairs >= 2 || (preg_match('/jodohkan|pasangkan|hubungkan|pasangan\s+(?:kata|istilah)|match/iu', $text) === 1 && count($options) >= 2)) {
             return QuestionTypes::MATCHING;
         }
 
+        $correct = strtoupper(trim($correctRaw));
+        $trueFalseOptions = false;
         if (count($options) === 2) {
             $values = array_map(
                 static fn(string $option): string => strtoupper(trim($option)),
                 array_values($options)
             );
             sort($values);
-            if (in_array($values, [['B', 'S'], ['BENAR', 'SALAH'], ['FALSE', 'TRUE']], true)) {
-                return QuestionTypes::TRUE_FALSE;
-            }
+            $trueFalseOptions = in_array($values, [['B', 'S'], ['BENAR', 'SALAH'], ['FALSE', 'TRUE']], true);
         }
-
-        $correct = strtoupper(trim($correctRaw));
-        if (in_array($correct, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA', 'SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)) {
+        if ($trueFalseOptions
+            || (in_array($correct, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA', 'SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)
+                && preg_match('/benar\s*\/?\s*salah|pernyataan|nyatakan|true\s*\/?\s*false/iu', $text) === 1)) {
+            return QuestionTypes::TRUE_FALSE;
+        }
+        if (in_array($correct, ['BENAR', 'TRUE', 'YA', 'SALAH', 'FALSE', 'TIDAK'], true) && count($options) < 2) {
             return QuestionTypes::TRUE_FALSE;
         }
 
@@ -414,8 +432,14 @@ final class QuestionImportService
         if (preg_match_all('/\b[A-H]\b/', $correct, $matches)) {
             $letters = array_values(array_unique($matches[0]));
         }
+        if (preg_match('/pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)/iu', $text) === 1 && count($options) >= 2) {
+            return QuestionTypes::MULTIPLE_CHOICE;
+        }
         if (count($letters) > 1 && count($options) >= 2) {
             return QuestionTypes::MULTIPLE_CHOICE;
+        }
+        if (preg_match('/pilih(?:lah)?\s+(?:satu|jawaban\s+yang\s+paling\s+tepat)/iu', $text) === 1 && count($options) >= 2) {
+            return QuestionTypes::SINGLE_CHOICE;
         }
         if ($letters !== [] && count($options) >= 2 && count($options) <= 8) {
             return QuestionTypes::SINGLE_CHOICE;
@@ -423,8 +447,14 @@ final class QuestionImportService
         if (count($options) >= 2) {
             return QuestionTypes::SINGLE_CHOICE;
         }
+        if ($correct !== '' && preg_match('/isi\s+(?:titik|tempat)|lengkapi|jawaban\s+singkat|jawablah\s+singkat/iu', $text) === 1) {
+            return QuestionTypes::SHORT_ANSWER;
+        }
         if ($correct !== '') {
             return QuestionTypes::SHORT_ANSWER;
+        }
+        if (preg_match('/jelaskan|uraikan|analisis|bandingkan|buktikan|simpulkan|deskripsikan/iu', $text) === 1) {
+            return QuestionTypes::ESSAY;
         }
 
         return QuestionTypes::ESSAY;
@@ -735,8 +765,8 @@ final class QuestionImportService
         $guide->fromArray([
             ['PETUNJUK PENGISIAN'],
             ['Isi mulai baris 2 pada lembar "Template Bank Soal". Jangan ubah nama kolom baris 1.'],
-            ['Kode mapel aktif ada di lembar "Daftar Mapel".'],
-            ['Kolom tipe soal boleh kosong; tipe ditebak otomatis dari opsi, kunci, atau penanda [PG], [Esai], dll.'],
+            ['Kode mapel aktif ada di lembar "Daftar Mapel"; kolom ini boleh kosong bila nama berkas memuat kode/alias mapel.'],
+            ['Kolom tipe soal boleh kosong; tipe ditebak dari penanda, opsi, kunci, dan kata kunci soal.'],
             [],
             ['TIPE SOAL', 'YANG DIISI', 'CONTOH KUNCI'],
             ['PG (single_choice)', 'Opsional opsi_a sampai opsi_h, minimal dua opsi', 'B'],

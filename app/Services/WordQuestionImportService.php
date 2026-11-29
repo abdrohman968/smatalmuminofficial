@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\HttpException;
 use App\Support\QuestionTypes;
+use App\Support\SubjectMatcher;
 use App\Support\UploadLimits;
 use DOMDocument;
 use DOMElement;
@@ -80,20 +81,26 @@ final class WordQuestionImportService
         $blocks = $reader->read((string)$file['tmp_name'], $tempDir);
 
         $subjects = $this->activeSubjects();
-        $autoSubject = false;
-        $subject = $this->resolveSubject($blocks, $subjects, $defaultSubjectId, $autoSubject);
+        $subjectNote = '';
+        $subject = $this->resolveSubject(
+            $blocks,
+            $subjects,
+            $defaultSubjectId,
+            (string)($file['name'] ?? ''),
+            (string)($file['tmp_name'] ?? ''),
+            $subjectNote
+        );
         if ($subject === null) {
             $this->removeDir($tempDir);
             throw new HttpException(
                 422,
-                'Mata pelajaran tidak terdeteksi. Tulis "Mata Pelajaran: ..." di dokumen, atau pilih mapel pada formulir upload.'
+                'Mata pelajaran tidak terdeteksi. Tulis "Mata Pelajaran: ..." di dokumen, beri nama berkas dengan kode mapel, atau pilih mapel pada formulir upload.'
             );
         }
 
         $notices = [];
-        if ($autoSubject) {
-            $notices[] = 'Mapel tidak tertulis di dokumen dan mapel default belum dipilih. Mapel '
-                . $subject['code'] . ' dipakai sementara; ubah naskah/edit soal setelah disimpan bila perlu.';
+        if ($subjectNote !== '') {
+            $notices[] = $subjectNote;
         }
 
         $questions = $this->groupQuestions($blocks);
@@ -345,64 +352,63 @@ final class WordQuestionImportService
     }
 
     /**
+     * Urutan prioritas: nama berkas -> properti dokumen -> kop dokumen -> judul
+     * sebelum soal pertama -> pilihan pada formulir -> satu mapel aktif.
+     *
+     * Nama berkas didahulukan karena kop dokumen sering tersalin dari mapel lain.
+     * Bila keduanya berbeda, mapel dari berkas dipakai dan catatan konflik
+     * dikembalikan supaya guru dapat memeriksa pratinjau sebelum menyimpan.
+     *
      * @param array<int, array<string, mixed>> $blocks
      * @param array<string, array<string, mixed>> $subjects
      * @return array{id:int, code:string, name:string}|null
      */
-    private function resolveSubject(array $blocks, array $subjects, ?int $defaultSubjectId, ?bool &$autoSelected = null): ?array
-    {
-        $autoSelected = false;
-        $preambleParts = [];
-        foreach (array_slice($blocks, 0, 40) as $block) {
-            $plain = trim((string)($block['plain'] ?? ''));
-            if ($plain !== '') {
-                $preambleParts[] = $plain;
-            }
-        }
-        $preamble = implode("\n", $preambleParts);
+    private function resolveSubject(
+        array $blocks,
+        array $subjects,
+        ?int $defaultSubjectId,
+        string $fileName,
+        string $filePath,
+        ?string &$note = null
+    ): ?array {
+        $note = '';
+        $plainSubjects = array_values($subjects);
+        $preambleLines = $this->subjectPreamble($blocks);
+        $preamble = implode("\n", $preambleLines);
 
-        $candidate = '';
-        if (preg_match('/^\s*(?:mata\s*pelajaran|mata\s*ujian|mapel|subject)\s*[:：]\s*(.+)$/imu', $preamble, $m)) {
-            $candidate = trim($m[1]);
-        }
+        $fileMatch = SubjectMatcher::match($fileName, $plainSubjects);
+        $metaMatch = $filePath !== '' ? SubjectMatcher::match($this->docxSubjectHint($filePath), $plainSubjects) : null;
 
-        if ($candidate !== '') {
-            $normalized = $this->normalizeText($candidate);
-            foreach ($subjects as $subject) {
-                if ($normalized === $subject['normalized_code'] || $normalized === $subject['normalized_name']) {
-                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
-                }
-            }
-            foreach ($subjects as $subject) {
-                if ($subject['normalized_code'] !== '' && str_contains($normalized, $subject['normalized_code'])) {
-                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
-                }
-                if ($subject['normalized_name'] !== '' && str_contains($normalized, $subject['normalized_name'])) {
-                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
-                }
-            }
+        $candidate = $this->subjectLabelValue($preambleLines);
+        $labelMatch = $candidate !== '' ? SubjectMatcher::match($candidate, $plainSubjects) : null;
+        $preambleMatch = SubjectMatcher::match($preamble, $plainSubjects);
+
+        if ($fileMatch !== null) {
+            $note = $this->subjectConflictNote('nama berkas', $fileMatch, $labelMatch)
+                ?? 'Mapel ' . $fileMatch['subject']['code'] . ' dikenali otomatis dari nama berkas. Periksa pratinjau sebelum menyimpan.';
+            return $this->subjectSelection($fileMatch['subject']);
         }
 
-        // Jika tidak ada label eksplisit, cari nama/kode mapel di judul dokumen.
-        $normalizedPreamble = $this->normalizeText($preamble);
-        $best = null;
-        $bestLength = 0;
-        foreach ($subjects as $subject) {
-            foreach ([$subject['normalized_name'], $subject['normalized_code']] as $needle) {
-                if ($needle !== '' && str_contains($normalizedPreamble, $needle) && mb_strlen($needle) > $bestLength) {
-                    $best = $subject;
-                    $bestLength = mb_strlen($needle);
-                }
-            }
+        if ($metaMatch !== null) {
+            $note = $this->subjectConflictNote('properti dokumen', $metaMatch, $labelMatch)
+                ?? 'Mapel ' . $metaMatch['subject']['code'] . ' dikenali otomatis dari properti dokumen. Periksa pratinjau sebelum menyimpan.';
+            return $this->subjectSelection($metaMatch['subject']);
         }
-        if ($best !== null) {
-            return ['id' => $best['id'], 'code' => $best['code'], 'name' => $best['name']];
+
+        if ($labelMatch !== null) {
+            $note = 'Mapel ' . $labelMatch['subject']['code'] . ' dikenali otomatis dari kop dokumen.';
+            return $this->subjectSelection($labelMatch['subject']);
+        }
+
+        if ($preambleMatch !== null) {
+            $note = 'Mapel ' . $preambleMatch['subject']['code'] . ' dikenali otomatis dari judul dokumen. Periksa pratinjau sebelum menyimpan.';
+            return $this->subjectSelection($preambleMatch['subject']);
         }
 
         if ($defaultSubjectId !== null && $defaultSubjectId > 0) {
             foreach ($subjects as $subject) {
                 if ($subject['id'] === $defaultSubjectId) {
-                    return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+                    return $this->subjectSelection($subject);
                 }
             }
         }
@@ -410,11 +416,127 @@ final class WordQuestionImportService
         // Hanya satu mapel aktif: pakai mapel itu supaya naskah tetap terbaca.
         if (count($subjects) === 1) {
             $subject = reset($subjects);
-            $autoSelected = true;
-            return ['id' => $subject['id'], 'code' => $subject['code'], 'name' => $subject['name']];
+            $note = 'Hanya satu mapel aktif (' . $subject['code'] . ') yang dipakai.';
+            return $this->subjectSelection($subject);
         }
 
         return null;
+    }
+
+    /**
+     * @param array{subject:array<string, mixed>, score:int, position:int, needle:string, kind:string} $chosen
+     * @param array{subject:array<string, mixed>, score:int, position:int, needle:string, kind:string}|null $document
+     */
+    private function subjectConflictNote(string $source, array $chosen, ?array $document): ?string
+    {
+        if ($document === null || (int)$document['subject']['id'] === (int)$chosen['subject']['id']) {
+            return null;
+        }
+        return 'Nama/kop dokumen berbeda: ' . $source . ' menunjukkan '
+            . $chosen['subject']['code'] . ', tetapi kop dokumen menyebut '
+            . $document['subject']['code'] . '. Mapel ' . $chosen['subject']['code']
+            . ' dipakai; periksa pratinjau bila kop dokumen yang benar.';
+    }
+
+    /** Baca judul/subjek/kata kunci dari properti bawaan docx. */
+    private function docxSubjectHint(string $path): string
+    {
+        if ($path === '' || !is_file($path)) {
+            return '';
+        }
+        $zip = new ZipArchive();
+        if ($zip->open($path) !== true) {
+            return '';
+        }
+        $parts = [];
+        foreach (['docProps/core.xml', 'docProps/app.xml'] as $entry) {
+            $xml = $zip->getFromName($entry);
+            if ($xml === false || $xml === '') {
+                continue;
+            }
+            foreach (['title', 'subject', 'keywords', 'description', 'category', 'company'] as $tag) {
+                $pattern = '/<(?:[a-z]+:)?' . $tag . '[^>]*>(.*?)<\/(?:[a-z]+:)?' . $tag . '>/is';
+                if (preg_match_all($pattern, $xml, $matches) > 0) {
+                    foreach ($matches[1] as $value) {
+                        $text = trim(html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        if ($text !== '') {
+                            $parts[] = $text;
+                        }
+                    }
+                }
+            }
+        }
+        $zip->close();
+
+        return implode(' ', array_unique($parts));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $subjects
+     * @return array{id:int, code:string, name:string}
+     */
+    private function subjectSelection(array $subject): array
+    {
+        return [
+            'id' => (int)$subject['id'],
+            'code' => (string)$subject['code'],
+            'name' => (string)$subject['name'],
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, string>
+     */
+    private function subjectPreamble(array $blocks): array
+    {
+        $lines = [];
+        foreach ($blocks as $block) {
+            $item = $this->lineItem($block);
+            if ($item === null) {
+                continue;
+            }
+            if ($this->matchQuestionStart($item) !== null || $this->matchTypeStart($item) !== null) {
+                break;
+            }
+            $plain = trim((string)$item['plain']);
+            $label = trim((string)$item['label']);
+            $text = $label !== '' ? $label . ' ' . $plain : $plain;
+            foreach (preg_split('/\R+/u', $text) ?: [] as $line) {
+                $line = trim((string)$line);
+                if ($line !== '' && !$this->looksLikeMetadata($line, false)) {
+                    $lines[] = $line;
+                }
+                if (count($lines) >= 20) {
+                    break 2;
+                }
+            }
+        }
+        return $lines;
+    }
+
+    /**
+     * @param array<int, string> $lines
+     */
+    private function subjectLabelValue(array $lines): string
+    {
+        $pattern = '/^\s*(?:mata\s*pelajaran|mata\s*ujian|mapel|matpel|pelajaran|subject)\s*[:：=\-]?\s*(.*)$/iu';
+        foreach ($lines as $index => $line) {
+            if (preg_match($pattern, $line, $m) !== 1) {
+                continue;
+            }
+            $value = trim($m[1]);
+            if ($value !== '') {
+                return $value;
+            }
+            for ($next = $index + 1, $count = count($lines); $next < $count && $next <= $index + 3; $next++) {
+                $candidate = trim($lines[$next]);
+                if ($candidate !== '' && preg_match($pattern, $candidate) !== 1) {
+                    return $candidate;
+                }
+            }
+        }
+        return '';
     }
 
     /**
@@ -504,16 +626,22 @@ final class WordQuestionImportService
         return $rows;
     }
 
-    private function looksLikeMetadata(string $plain): bool
+    private function looksLikeMetadata(string $plain, bool $allowSubjectLabels = true): bool
     {
         $plain = trim($plain);
         if ($plain === '') {
             return false;
         }
-        return (bool)preg_match(
-            '/^(?:template\s+import|mata\s+pelajaran|mapel|kelas|format\s+cepat|contoh\s+di\s+bawah|kunci\s+jawaban)\b/iu',
+        if (preg_match(
+            '/^(?:template\s+import|format\s+cepat|contoh\s+di\s+bawah|kunci\s+jawaban)\b/iu',
             $plain
-        );
+        ) === 1) {
+            return true;
+        }
+        if (!$allowSubjectLabels) {
+            return false;
+        }
+        return (bool)preg_match('/^(?:mata\s+pelajaran|mapel|kelas)\b/iu', $plain);
     }
 
     /**
@@ -971,6 +1099,26 @@ final class WordQuestionImportService
                     continue;
                 }
                 $matchingPairs[] = ['left' => $left, 'right' => $right];
+            }
+        }
+
+        if ($explicitType === '') {
+            $cueKey = $inlineKey;
+            if ($cueKey === '' && isset($keys[$number])) {
+                $cueKey = $keys[$number];
+            }
+            $cueOptions = [];
+            foreach ($optionCandidates as $opt) {
+                $cueOptions[] = HtmlSanitizer::toPlainText($this->composeHtml((array)($opt['parts'] ?? [])));
+            }
+            $cueType = $this->detectQuestionCues(
+                HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts))),
+                $cueKey,
+                $cueOptions,
+                $matchingPairs
+            );
+            if ($cueType !== null) {
+                $explicitType = $cueType;
             }
         }
 
@@ -1463,7 +1611,74 @@ final class WordQuestionImportService
 
     private function looksLikeTrueFalse(string $text): bool
     {
-        return (bool)preg_match('/\b(benar|salah|true|false)\b/iu', $text);
+        return (bool)preg_match('/\b(benar|salah|true|false|pernyataan|nyatakan)\b/iu', $text);
+    }
+
+    /**
+     * Petunjuk tambahan dari kalimat soal, kunci, dan bentuk opsi. Dipakai
+     * ketika guru tidak menulis penanda tipe secara eksplisit.
+     *
+     * @param array<int, string> $options
+     * @param array<int, array{left:string, right:string}> $pairs
+     */
+    private function detectQuestionCues(string $stem, string $key, array $options, array $pairs): ?string
+    {
+        $text = mb_strtolower(trim($stem));
+        $key = trim($key);
+        $optionCount = count($options);
+
+        if (preg_match('/jodohkan|pasangkan|hubungkan|pasangan\s+(?:kata|istilah)|match/iu', $text) === 1
+            && (count($pairs) >= 2 || $optionCount >= 2)) {
+            return QuestionTypes::MATCHING;
+        }
+
+        if ($this->areTrueFalseTexts($options)
+            || ($this->normalizeTrueFalseKey($key) !== null
+                && preg_match('/benar\s*\/?\s*salah|pernyataan|nyatakan|true\s*\/?\s*false/iu', $text) === 1)) {
+            return QuestionTypes::TRUE_FALSE;
+        }
+
+        if (preg_match('/pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)/iu', $text) === 1
+            && $optionCount >= 2) {
+            return QuestionTypes::MULTIPLE_CHOICE;
+        }
+        if (count($this->normalizeKeyLetters($key)) > 1 && $optionCount >= 2) {
+            return QuestionTypes::MULTIPLE_CHOICE;
+        }
+        if (preg_match('/pilih(?:lah)?\s+(?:satu|jawaban\s+yang\s+paling\s+tepat)/iu', $text) === 1
+            && $optionCount >= 2) {
+            return QuestionTypes::SINGLE_CHOICE;
+        }
+
+        if ($key !== '' && $optionCount < 2 && $this->isShortAnswerKey($key)
+            && preg_match('/isi\s+(?:titik|tempat)|lengkapi|jawaban\s+singkat|jawablah\s+singkat/iu', $text) === 1) {
+            return QuestionTypes::SHORT_ANSWER;
+        }
+
+        if ($key === '' && $optionCount < 2
+            && preg_match('/jelaskan|uraikan|analisis|bandingkan|buktikan|simpulkan|deskripsikan/iu', $text) === 1) {
+            return QuestionTypes::ESSAY;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, string> $texts
+     */
+    private function areTrueFalseTexts(array $texts): bool
+    {
+        if (count($texts) !== 2) {
+            return false;
+        }
+        $values = array_map(
+            static fn(string $text): string => strtoupper(trim($text)),
+            $texts
+        );
+        sort($values);
+        return $values === ['B', 'S']
+            || $values === ['BENAR', 'SALAH']
+            || $values === ['FALSE', 'TRUE'];
     }
 
     private function hasExplicitLetterKey(string $key): bool
@@ -1548,6 +1763,10 @@ final class WordQuestionImportService
         ));
 
         if ($type === QuestionTypes::ESSAY) {
+            $warnings = array_values(array_filter(
+                $warnings,
+                static fn(string $message): bool => !str_contains($message, 'Tidak ada kunci jawaban; soal dianggap esai')
+            ));
             return [[], ''];
         }
 
@@ -1690,7 +1909,7 @@ final class WordQuestionImportService
      */
     private function splitShortAnswers(string $key): array
     {
-        $parts = preg_split('/\r\n|\r|\n|\||;/', $key) ?: [];
+        $parts = preg_split('/\r\n|\r|\n|\||;|\s*(?:atau|\/)\s*/iu', $key) ?: [];
         $answers = [];
         foreach ($parts as $part) {
             $part = trim($part);
@@ -1721,6 +1940,7 @@ final class WordQuestionImportService
             ['text' => 'Format cepat: "1. soal", opsi "A. ..." sampai "H. ...", lalu "Kunci: B".'],
             ['text' => 'Tipe boleh ditulis [PG], [PG Kompleks], [Benar/Salah], [Menjodohkan], [Isian Singkat], atau [Esai].'],
             ['text' => 'Tanpa penanda, tipe ditebak dari opsi, bentuk kunci, dan kata kunci soal.'],
+            ['text' => 'Mapel dikenali dari nama berkas atau properti dokumen bila kop dokumen berbeda.'],
             ['text' => 'Benar/Salah: tulis "A. Benar" dan "B. Salah", lalu "Kunci: BENAR" atau "Kunci: SALAH".'],
             ['text' => 'Contoh di bawah bisa langsung dipreview. Hapus contoh lalu isi soal sendiri.', 'bold' => true],
             ['text' => '1. Rukun Islam yang kedua adalah ...'],

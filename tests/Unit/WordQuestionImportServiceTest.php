@@ -34,7 +34,9 @@ final class WordQuestionImportServiceTest extends TestCase
 
         $this->db->exec(
             "INSERT INTO subjects (code, name, is_active)
-             VALUES ('PAI', 'Pendidikan Agama Islam', 1)
+             VALUES ('PAI', 'Pendidikan Agama Islam', 1),
+                    ('PJOK', 'PJOK', 1),
+                    ('SEJARAH', 'Sejarah', 1)
              ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1"
         );
 
@@ -274,6 +276,90 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertSame('2 pasangan', $preview['valid_rows'][3]['correct_answer']);
     }
 
+    public function testFileNameSubjectWinsOverStaleDocumentHeader(): void
+    {
+        $path = $this->createParagraphDocx('kop_basah.docx', [
+            'Mata Pelajaran: SEJARAH',
+            '1. Sebutkan manfaat pemanasan sebelum olahraga!',
+            'A. Melonggarkan otot',
+            'B. Menyebabkan cedera',
+            'Kunci: A',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PSAS PJOK KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame('PJOK', $preview['subject']['code']);
+        $this->assertSame(1, $preview['valid_count']);
+        $this->assertNotEmpty(array_filter(
+            (array)$preview['warnings'],
+            static fn(string $warning): bool => str_contains($warning, 'kop dokumen menyebut SEJARAH')
+        ));
+    }
+
+    public function testDocxPropertySubjectIsDetectedWithoutHeader(): void
+    {
+        $path = $this->createParagraphDocx('properti.docx', [
+            '1. Sebutkan manfaat pendinginan setelah olahraga!',
+            'A. Menurunkan denyut jantung',
+            'B. Meninggalkan otot tegang',
+            'Kunci: A',
+        ], 'SOAL PJOK');
+
+        $preview = $this->service->preview([
+            'name' => 'berkas_umum.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame('PJOK', $preview['subject']['code']);
+        $this->assertNotEmpty(array_filter(
+            (array)$preview['warnings'],
+            static fn(string $warning): bool => str_contains($warning, 'properti dokumen')
+        ));
+    }
+
+    public function testDeeperCuesDetectTypesWithoutMarkers(): void
+    {
+        $path = $this->createParagraphDocx('petunjuk.docx', [
+            'Mata Pelajaran: PJOK',
+            '1. Pilihlah dua pernyataan yang benar tentang pemanasan.',
+            'A. Pemanasan melonggarkan otot',
+            'B. Pemanasan menyebabkan cedera',
+            'C. Pemanasan dilakukan sebelum olahraga',
+            'D. Pemanasan tidak perlu dilakukan',
+            'Kunci: A, C',
+            '2. Lengkapi kalimat berikut: sebelum olahraga sebaiknya melakukan ...',
+            'Jawaban: pemanasan',
+            '3. Pasangkan istilah dengan artinya.',
+            'A. Pemanasan = Melonggarkan otot',
+            'B. Pendinginan = Menenangkan denyut jantung',
+            '4. Jelaskan manfaat pemanasan sebelum olahraga!',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PSAS PJOK KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(4, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame('multiple_choice', $preview['valid_rows'][0]['question_type']);
+        $this->assertSame('A, C', $preview['valid_rows'][0]['correct_answer']);
+        $this->assertSame('short_answer', $preview['valid_rows'][1]['question_type']);
+        $this->assertSame('pemanasan', $preview['valid_rows'][1]['correct_answer']);
+        $this->assertSame('matching', $preview['valid_rows'][2]['question_type']);
+        $this->assertSame('2 pasangan', $preview['valid_rows'][2]['correct_answer']);
+        $this->assertSame('essay', $preview['valid_rows'][3]['question_type']);
+    }
+
     public function testUploadLimitFollowsConfiguredMegabytes(): void
     {
         $previous = $_ENV['MAX_UPLOAD_MB'] ?? null;
@@ -324,7 +410,7 @@ final class WordQuestionImportServiceTest extends TestCase
     /**
      * @param array<int, string> $paragraphs
      */
-    private function createParagraphDocx(string $name, array $paragraphs): string
+    private function createParagraphDocx(string $name, array $paragraphs, string $coreTitle = ''): string
     {
         $path = $this->tempDir . DIRECTORY_SEPARATOR . $name;
         $zip = new ZipArchive();
@@ -350,6 +436,16 @@ final class WordQuestionImportServiceTest extends TestCase
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
         );
+        if ($coreTitle !== '') {
+            $zip->addFromString(
+                'docProps/core.xml',
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                . '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+                . 'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'
+                . htmlspecialchars($coreTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</dc:title></cp:coreProperties>'
+            );
+        }
 
         $body = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>';

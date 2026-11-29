@@ -104,7 +104,8 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
         <h2>Unggah file soal</h2>
         <p class="import-lead">
             Excel per kolom atau Word bernomor/bernanda tipe. Enam jenis soal ditebak otomatis dari
-            penanda, opsi, dan kunci jawaban. Batas berkas
+            penanda, opsi, kunci, dan kata kunci soal. Mapel dikenali dari nama berkas, properti
+            dokumen, atau kop naskah. Batas berkas
             <?= htmlspecialchars(\App\Support\UploadLimits::label(), ENT_QUOTES, 'UTF-8') ?>.
         </p>
 
@@ -122,7 +123,7 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
                         require dirname(__DIR__, 1) . '/subjects/_subject_options.php';
                         ?>
                     </select>
-                    <p class="field-help">Dipakai jika file tidak menyebut mapel.</p>
+                    <p class="field-help">Dipakai jika mapel tidak dikenali dari berkas maupun naskah.</p>
                 </div>
 
                 <div class="field mb-0">
@@ -145,7 +146,8 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
                 </span>
                 <strong>Pilih file soal</strong>
                 <span class="btn btn-secondary import-pick" aria-hidden="true">Pilih dari perangkat</span>
-                <p class="import-formats" id="questionImportFormats">Excel .xlsx/.xls/.csv maks. 5 MB atau Word .docx maks. 10 MB</p>
+                <p class="import-formats" id="questionImportFormats">Excel .xlsx/.xls/.csv atau Word .docx maks.
+                    <?= htmlspecialchars(\App\Support\UploadLimits::label(), ENT_QUOTES, 'UTF-8') ?></p>
                 <input type="file" id="questionImportFile" name="excel" accept=".xlsx,.xls,.csv,.docx" aria-describedby="questionImportFormats" required>
                 <span class="import-file-name" id="questionImportFileName" aria-live="polite"></span>
             </label>

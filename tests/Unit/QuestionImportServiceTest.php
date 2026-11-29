@@ -144,6 +144,49 @@ final class QuestionImportServiceTest extends TestCase
         }
     }
 
+    public function testMissingSubjectColumnUsesFileNameAndDeeperCues(): void
+    {
+        $this->db->exec(
+            "INSERT INTO subjects (code, name, is_active) VALUES ('PJOK', 'PJOK', 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1"
+        );
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['teks_soal', 'opsi_a', 'opsi_b', 'kunci_jawaban'],
+            ['[PG] Ibu kota Indonesia adalah ...', 'Jakarta', 'Bandung', 'A'],
+            ['Lengkapi kalimat berikut: ibu kota Indonesia adalah ...', '', '', 'Jakarta'],
+            ['Jelaskan why Jakarta menjadi ibu kota!', '', '', ''],
+        ], null, 'A1');
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'q_auto_subject_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tempFile);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'SOAL PSAS PJOK KELAS 10.xlsx',
+                'type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'tmp_name' => $tempFile,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($tempFile),
+            ]);
+
+            $this->assertSame(3, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            $this->assertSame('PJOK', $preview['valid_rows'][0]['subject_code']);
+            $this->assertTrue($preview['valid_rows'][0]['subject_auto']);
+            $this->assertSame('single_choice', $preview['valid_rows'][0]['question_type']);
+            $this->assertStringNotContainsString('[PG]', (string)$preview['valid_rows'][0]['question_text']);
+            $this->assertSame('short_answer', $preview['valid_rows'][1]['question_type']);
+            $this->assertSame('essay', $preview['valid_rows'][2]['question_type']);
+        } finally {
+            if (file_exists($tempFile)) {
+                unlink($tempFile);
+            }
+        }
+    }
+
     public function testCommitAutoFormatsPlainTextMathAndArabic(): void
     {
         $topic = 'AUTO' . strtoupper(bin2hex(random_bytes(4)));
