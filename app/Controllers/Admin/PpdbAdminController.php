@@ -519,24 +519,50 @@ final class PpdbAdminController
 
         $password = Password::temporary();
 
-        $studentId = $this->students->create(
-            [
-                'username' => $username,
-                'email' => $registrant['parent_email'] ?? null,
-                'password' => $password,
-                'full_name' => $registrant['full_name'],
-                'is_active' => 1,
-            ],
-            [
-                'class_id' => null,
-                'student_number' => (string)$registrant['registration_number'],
-                'nisn' => !empty($registrant['nisn']) ? $registrant['nisn'] : null,
-                'gender' => $registrant['gender'],
-            ]
-        );
+        $studentId = Database::transaction(function (PDO $pdo) use ($id, $registrant, $username, $password): int {
+            $stmt = $pdo->prepare('SELECT id, status, admin_note FROM ppdb_registrants WHERE id = ? FOR UPDATE');
+            $stmt->execute([(int)$id]);
+            $lockedRegistrant = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$lockedRegistrant) {
+                throw new HttpException(404, 'Data pendaftar tidak ditemukan.');
+            }
+            if ((string)$lockedRegistrant['status'] === 'accepted') {
+                throw new HttpException(409, 'Pendaftar sudah diterima sebagai siswa.');
+            }
 
-        $this->registrants->updateStatus((int)$id, 'accepted', $registrant['admin_note']);
-        $this->registrants->linkAcceptedStudent((int)$id, $studentId);
+            $studentId = $this->students->create(
+                [
+                    'username' => $username,
+                    'email' => $registrant['parent_email'] ?? null,
+                    'password' => $password,
+                    'full_name' => $registrant['full_name'],
+                    'is_active' => 1,
+                ],
+                [
+                    'class_id' => null,
+                    'student_number' => (string)$registrant['registration_number'],
+                    'nisn' => !empty($registrant['nisn']) ? $registrant['nisn'] : null,
+                    'gender' => $registrant['gender'],
+                ]
+            );
+
+            $studentLock = $pdo->prepare('SELECT id FROM students WHERE id = ? FOR UPDATE');
+            $studentLock->execute([$studentId]);
+            if (!$studentLock->fetchColumn()) {
+                throw new HttpException(409, 'Data siswa tidak dapat dikaitkan karena sudah berubah. Coba lagi atau nonaktifkan siswa bila diperlukan.');
+            }
+
+            $upd = $pdo->prepare('UPDATE ppdb_registrants SET status = ?, admin_note = ?, accepted_student_id = ? WHERE id = ?');
+            $upd->execute([
+                'accepted',
+                $lockedRegistrant['admin_note'] !== null && trim((string)$lockedRegistrant['admin_note']) !== '' ? trim((string)$lockedRegistrant['admin_note']) : null,
+                $studentId,
+                (int)$id,
+            ]);
+
+            return $studentId;
+        });
+
         $this->audit->log('ppdb_accept', 'ppdb_registrants', (int)$id, ['student_id' => $studentId, 'username' => $username]);
 
         $_SESSION['flash_success'] = 'Pendaftar diterima. Akun siswa: ' . $username . ' / ' . $password

@@ -200,58 +200,85 @@ final class TeacherRepository
             ORDER BY u.full_name ASC")->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function hasAssociatedData(int $teacherId, int $userId): array
+    /**
+     * @return array<string, int>
+     */
+    public function dependencyCounts(int $teacherId, int $userId): array
     {
+        $checks = [
+            'questions' => ['SELECT COUNT(*) FROM questions WHERE created_by = ?', [$userId]],
+            'exams' => ['SELECT COUNT(*) FROM exams WHERE created_by = ?', [$userId]],
+            'exam_tokens' => ['SELECT COUNT(*) FROM exam_tokens WHERE created_by = ?', [$userId]],
+            'homeroom_classes' => ['SELECT COUNT(*) FROM classes WHERE homeroom_teacher_id = ?', [$teacherId]],
+            'teacher_subjects' => ['SELECT COUNT(*) FROM teacher_subjects WHERE teacher_id = ?', [$teacherId]],
+        ];
+
+        $counts = [];
+        foreach ($checks as $key => [$sql, $params]) {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            $counts[$key] = (int)$stmt->fetchColumn();
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function dependencyReasons(int $teacherId, int $userId): array
+    {
+        $counts = $this->dependencyCounts($teacherId, $userId);
         $reasons = [];
-
-        $stmtQuestions = $this->db->prepare('SELECT COUNT(*) FROM questions WHERE created_by = ?');
-        $stmtQuestions->execute([$userId]);
-        $questionCount = (int)$stmtQuestions->fetchColumn();
-        if ($questionCount > 0) {
-            $reasons[] = "{$questionCount} butir bank soal";
+        if (($counts['questions'] ?? 0) > 0) {
+            $reasons[] = $counts['questions'] . ' butir bank soal';
         }
-
-        $stmtExams = $this->db->prepare('SELECT COUNT(*) FROM exams WHERE created_by = ?');
-        $stmtExams->execute([$userId]);
-        $examCount = (int)$stmtExams->fetchColumn();
-        if ($examCount > 0) {
-            $reasons[] = "{$examCount} jadwal ujian";
+        if (($counts['exams'] ?? 0) > 0) {
+            $reasons[] = $counts['exams'] . ' jadwal ujian';
         }
-
-        $stmtClasses = $this->db->prepare('SELECT COUNT(*) FROM classes WHERE homeroom_teacher_id = ?');
-        $stmtClasses->execute([$teacherId]);
-        $classCount = (int)$stmtClasses->fetchColumn();
-        if ($classCount > 0) {
-            $reasons[] = "wali kelas di {$classCount} kelas";
+        if (($counts['exam_tokens'] ?? 0) > 0) {
+            $reasons[] = $counts['exam_tokens'] . ' token ujian';
+        }
+        if (($counts['homeroom_classes'] ?? 0) > 0) {
+            $reasons[] = 'wali kelas di ' . $counts['homeroom_classes'] . ' kelas';
+        }
+        if (($counts['teacher_subjects'] ?? 0) > 0) {
+            $reasons[] = $counts['teacher_subjects'] . ' penugasan mata pelajaran';
         }
 
         return $reasons;
     }
 
+    public function hasAssociatedData(int $teacherId, int $userId): array
+    {
+        return $this->dependencyReasons($teacherId, $userId);
+    }
+
     public function delete(int $teacherId): bool
     {
-        return Database::transaction(function (PDO $pdo) use ($teacherId): bool {
-            $teacher = $this->find($teacherId);
-            if (!$teacher) {
-                return false;
-            }
+        try {
+            return Database::transaction(function (PDO $pdo) use ($teacherId): bool {
+                $stmt = $pdo->prepare('SELECT id, user_id FROM teachers WHERE id = ? FOR UPDATE');
+                $stmt->execute([$teacherId]);
+                $teacher = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$teacher) {
+                    return false;
+                }
 
-            $userId = (int)$teacher['user_id'];
+                $userId = (int)$teacher['user_id'];
+                $reasons = $this->dependencyReasons($teacherId, $userId);
+                if ($reasons !== []) {
+                    throw new \App\Core\HttpException(422, 'Guru masih memiliki data terkait dan tidak dapat dihapus. Nonaktifkan akun guru sebagai gantinya agar riwayat tetap aman.');
+                }
 
-            // Lepaskan wali kelas jika ada
-            $pdo->prepare('UPDATE classes SET homeroom_teacher_id = NULL WHERE homeroom_teacher_id = ?')->execute([$teacherId]);
+                $pdo->prepare('DELETE FROM teachers WHERE id = ?')->execute([$teacherId]);
+                $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
 
-            // Hapus relasi mapel guru
-            $pdo->prepare('DELETE FROM teacher_subjects WHERE teacher_id = ?')->execute([$teacherId]);
-
-            // Hapus data guru
-            $pdo->prepare('DELETE FROM teachers WHERE id = ?')->execute([$teacherId]);
-
-            // Hapus akun user
-            $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
-
-            return true;
-        });
+                return true;
+            });
+        } catch (\PDOException $e) {
+            throw new \App\Core\HttpException(422, 'Guru tidak dapat dihapus karena masih direferensikan oleh data lain. Nonaktifkan akun guru sebagai gantinya agar riwayat tetap aman.');
+        }
     }
 }
 

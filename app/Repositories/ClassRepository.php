@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use PDO;
 
 final class ClassRepository
@@ -147,10 +148,63 @@ final class ClassRepository
         return (int)$stmt->fetchColumn();
     }
 
+    /**
+     * @return array<string, int>
+     */
+    public function dependencyCounts(int $id): array
+    {
+        $checks = [
+            'students' => 'SELECT COUNT(*) FROM students WHERE class_id = ?',
+            'exam_assignments' => 'SELECT COUNT(*) FROM exam_classes WHERE class_id = ?',
+            'questions' => 'SELECT COUNT(*) FROM questions WHERE class_id = ?',
+            'subjects' => 'SELECT COUNT(*) FROM subjects WHERE class_id = ?',
+        ];
+        $counts = [];
+        foreach ($checks as $key => $sql) {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([$id]);
+            $counts[$key] = (int)$stmt->fetchColumn();
+        }
+        return $counts;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function dependencyReasons(int $id): array
+    {
+        $counts = $this->dependencyCounts($id);
+        $reasons = [];
+        if (($counts['students'] ?? 0) > 0) {
+            $reasons[] = $counts['students'] . ' siswa';
+        }
+        if (($counts['exam_assignments'] ?? 0) > 0) {
+            $reasons[] = $counts['exam_assignments'] . ' penugasan ujian';
+        }
+        if (($counts['questions'] ?? 0) > 0) {
+            $reasons[] = $counts['questions'] . ' butir soal';
+        }
+        if (($counts['subjects'] ?? 0) > 0) {
+            $reasons[] = $counts['subjects'] . ' mata pelajaran terikat';
+        }
+        return $reasons;
+    }
+
     public function delete(int $id): bool
     {
-        $stmt = $this->db->prepare('DELETE FROM classes WHERE id = ?');
-        return $stmt->execute([$id]);
+        return Database::transaction(function (PDO $pdo) use ($id): bool {
+            $stmt = $pdo->prepare('SELECT id FROM classes WHERE id = ? FOR UPDATE');
+            $stmt->execute([$id]);
+            if (!$stmt->fetchColumn()) {
+                return false;
+            }
+            $reasons = $this->dependencyReasons($id);
+            if ($reasons !== []) {
+                throw new \App\Core\HttpException(422, 'Kelas masih memiliki data terkait dan tidak dapat dihapus.');
+            }
+            $del = $pdo->prepare('DELETE FROM classes WHERE id = ?');
+            return $del->execute([$id]);
+        });
     }
 
     public function allActive(): array

@@ -122,9 +122,9 @@ final class MajorController
             throw new HttpException(404, 'Jurusan tidak ditemukan.');
         }
 
-        $usage = $this->majors->usageCounts($majorId);
-        if ($usage['classes'] > 0 || $usage['subjects'] > 0) {
-            throw new HttpException(422, 'Jurusan tidak dapat dihapus karena masih digunakan oleh kelas atau mata pelajaran.');
+        $reasons = $this->majors->dependencyReasons($majorId);
+        if ($reasons !== []) {
+            throw new HttpException(422, 'Jurusan tidak dapat dihapus karena masih terkait dengan: ' . implode(', ', $reasons) . '. Nonaktifkan jurusan sebagai gantinya agar riwayat tetap aman.');
         }
 
         $this->majors->delete($majorId);

@@ -231,12 +231,15 @@ final class StudentController
             throw new HttpException(404, 'Data siswa tidak ditemukan.');
         }
 
-        if ($this->students->hasExamSessions($studentId)) {
-            throw new HttpException(422, 'Siswa tidak dapat dihapus karena memiliki riwayat sesi ujian. Nonaktifkan akun sebagai gantinya.');
+        $reasons = $this->students->dependencyReasons($studentId);
+        if ($reasons !== []) {
+            throw new HttpException(422, 'Siswa tidak dapat dihapus karena masih terkait dengan: ' . implode(', ', $reasons) . '. Nonaktifkan akun siswa sebagai gantinya agar riwayat tetap aman.');
         }
 
         $this->students->delete($studentId);
-        $this->audit->log('delete_student', 'students', $studentId);
+        $this->audit->log('delete_student', 'students', $studentId, [
+            'username' => $student['username'] ?? null,
+        ]);
 
         Response::redirect('/admin/students?success=Data+siswa+dihapus');
     }

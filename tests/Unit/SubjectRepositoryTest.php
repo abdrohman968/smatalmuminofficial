@@ -60,5 +60,53 @@ final class SubjectRepositoryTest extends TestCase
 
         $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$id]);
     }
+
+    public function testDeleteBlockedWhenSubjectHasDependencies(): void
+    {
+        $code = strtoupper('SUBJ_' . bin2hex(random_bytes(3)));
+        $id = $this->repo->create([
+            'code' => $code,
+            'name' => 'Mapel Dependensi',
+            'curriculum_group' => 'dinas',
+            'is_active' => 1,
+        ]);
+
+        $examId = (int)$this->db->query("SELECT id FROM exams WHERE subject_id != {$id} LIMIT 1")->fetchColumn();
+        $this->db->prepare('UPDATE exams SET subject_id = ? WHERE id = ?')->execute([$id, $examId]);
+        try {
+            $reasons = $this->repo->dependencyReasons($id);
+            $this->assertNotEmpty($reasons);
+            $this->assertStringContainsString('jadwal ujian', implode(' ', $reasons));
+
+            try {
+                $this->repo->delete($id);
+                $this->fail('Delete harus ditolak saat mapel punya dependensi.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(422, $e->statusCode);
+            }
+            $this->assertNotNull($this->repo->find($id));
+        } finally {
+            // kembalikan exam ke subject lain yang valid agar tidak merusak data test
+            $otherSubjectId = (int)$this->db->query("SELECT id FROM subjects WHERE id != {$id} LIMIT 1")->fetchColumn();
+            if ($otherSubjectId > 0) {
+                $this->db->prepare('UPDATE exams SET subject_id = ? WHERE id = ?')->execute([$otherSubjectId, $examId]);
+            }
+            $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$id]);
+        }
+    }
+
+    public function testDeleteSucceedsWithoutDependencies(): void
+    {
+        $code = strtoupper('SUBJ_' . bin2hex(random_bytes(3)));
+        $id = $this->repo->create([
+            'code' => $code,
+            'name' => 'Mapel Hapus',
+            'curriculum_group' => 'dinas',
+            'is_active' => 1,
+        ]);
+        $this->assertSame([], $this->repo->dependencyReasons($id));
+        $this->assertTrue($this->repo->delete($id));
+        $this->assertNull($this->repo->find($id));
+    }
 }
 

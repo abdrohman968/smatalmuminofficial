@@ -194,12 +194,9 @@ final class ClassController
             throw new HttpException(404, 'Kelas tidak ditemukan.');
         }
 
-        if ($this->classes->studentCount($classId) > 0) {
-            throw new HttpException(422, 'Kelas tidak dapat dihapus karena masih memiliki siswa.');
-        }
-
-        if ($this->classes->examAssignmentCount($classId) > 0) {
-            throw new HttpException(422, 'Kelas tidak dapat dihapus karena masih digunakan pada jadwal ujian.');
+        $reasons = $this->classes->dependencyReasons($classId);
+        if ($reasons !== []) {
+            throw new HttpException(422, 'Kelas tidak dapat dihapus karena masih terkait dengan: ' . implode(', ', $reasons) . '. Nonaktifkan kelas sebagai gantinya agar riwayat tetap aman.');
         }
 
         $this->classes->delete($classId);

@@ -64,5 +64,52 @@ final class ClassRepositoryTest extends TestCase
         // Cleanup
         $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$id]);
     }
+
+    public function testDeleteBlockedWhenClassHasDependencies(): void
+    {
+        $name = 'X-DEP-' . bin2hex(random_bytes(2));
+        $id = $this->repo->create([
+            'major_id' => null,
+            'name' => $name,
+            'academic_year' => '2026/2027',
+            'grade_level' => 10,
+            'is_active' => 1,
+        ]);
+
+        $examId = (int)$this->db->query('SELECT id FROM exams LIMIT 1')->fetchColumn();
+        $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$examId, $id]);
+
+        try {
+            $reasons = $this->repo->dependencyReasons($id);
+            $this->assertNotEmpty($reasons);
+            $this->assertStringContainsString('penugasan ujian', implode(' ', $reasons));
+
+            try {
+                $this->repo->delete($id);
+                $this->fail('Delete harus ditolak saat kelas punya dependensi.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(422, $e->statusCode);
+            }
+            $this->assertNotNull($this->repo->find($id));
+        } finally {
+            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ? AND class_id = ?')->execute([$examId, $id]);
+            $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$id]);
+        }
+    }
+
+    public function testDeleteSucceedsWithoutDependencies(): void
+    {
+        $name = 'X-DEL-' . bin2hex(random_bytes(2));
+        $id = $this->repo->create([
+            'major_id' => null,
+            'name' => $name,
+            'academic_year' => '2026/2027',
+            'grade_level' => 10,
+            'is_active' => 1,
+        ]);
+        $this->assertSame([], $this->repo->dependencyReasons($id));
+        $this->assertTrue($this->repo->delete($id));
+        $this->assertNull($this->repo->find($id));
+    }
 }
 

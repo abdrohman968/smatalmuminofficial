@@ -108,7 +108,7 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                             Edit Kelas
                                         </button>
-                                        <form method="post" action="/admin/classes/<?= (int)$c['id'] ?>/delete" data-confirm="Hapus kelas ini? Tindakan tidak dapat dibatalkan." data-confirm-title="Hapus Kelas?" data-confirm-ok="Hapus Kelas">
+                                        <form method="post" action="/admin/classes/<?= (int)$c['id'] ?>/delete" data-confirm="Hapus kelas ini? Jika masih punya siswa/penugasan ujian/soal/mapel terikat, penghapusan akan ditolak. Gunakan Nonaktifkan untuk menjaga riwayat." data-confirm-title="Hapus Kelas?" data-confirm-ok="Hapus Kelas">
                                             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                             <button type="submit" class="menu-item danger">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>

@@ -70,5 +70,65 @@ final class TeacherRepositoryTest extends TestCase
         // Cleanup
         $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$found['user_id']]);
     }
+
+    public function testDeleteBlockedWhenTeacherHasDependencies(): void
+    {
+        $nip = 'NIP-' . bin2hex(random_bytes(3));
+        $username = 'guru_' . bin2hex(random_bytes(3));
+        $id = $this->repo->create([
+            'username' => $username,
+            'email' => "{$username}@test.sch.id",
+            'full_name' => 'Guru Dependensi',
+            'password' => 'Rahasia#2026',
+            'is_active' => 1,
+        ], $nip);
+        $teacher = $this->repo->find($id);
+        $this->assertNotNull($teacher);
+        $userId = (int)$teacher['user_id'];
+
+        $className = 'DEP-' . bin2hex(random_bytes(2));
+        $this->db->prepare('INSERT INTO classes (name, academic_year, grade_level, is_active, homeroom_teacher_id) VALUES (?, ?, ?, 1, ?)')
+            ->execute([$className, '2026/2027', 10, $id]);
+        $classId = (int)$this->db->lastInsertId();
+
+        try {
+            $reasons = $this->repo->dependencyReasons($id, $userId);
+            $this->assertNotEmpty($reasons);
+            $this->assertStringContainsString('wali kelas', implode(' ', $reasons));
+
+            try {
+                $this->repo->delete($id);
+                $this->fail('Delete harus ditolak saat guru punya dependensi.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(422, $e->statusCode);
+            }
+
+            $this->assertNotNull($this->repo->find($id));
+            $this->assertSame($id, (int)$this->db->query("SELECT homeroom_teacher_id FROM classes WHERE id = {$classId}")->fetchColumn());
+        } finally {
+            $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$classId]);
+            $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+        }
+    }
+
+    public function testDeleteSucceedsWithoutDependencies(): void
+    {
+        $nip = 'NIP-' . bin2hex(random_bytes(3));
+        $username = 'guru_' . bin2hex(random_bytes(3));
+        $id = $this->repo->create([
+            'username' => $username,
+            'email' => "{$username}@test.sch.id",
+            'full_name' => 'Guru Hapus',
+            'password' => 'Rahasia#2026',
+            'is_active' => 1,
+        ], $nip);
+        $teacher = $this->repo->find($id);
+        $userId = (int)$teacher['user_id'];
+
+        $this->assertSame([], $this->repo->dependencyReasons($id, $userId));
+        $this->assertTrue($this->repo->delete($id));
+        $this->assertNull($this->repo->find($id));
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM users WHERE id = {$userId}")->fetchColumn());
+    }
 }
 

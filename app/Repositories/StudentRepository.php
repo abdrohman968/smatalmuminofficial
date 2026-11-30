@@ -212,25 +212,89 @@ final class StudentRepository
         return $stmt->execute([$userId]);
     }
 
+    /**
+     * @return array<string, int>
+     */
+    private function tableExists(string $table): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1');
+        $stmt->execute([$table]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function dependencyCounts(int $studentId): array
+    {
+        $counts = [];
+        $queries = [
+            'exam_sessions' => 'SELECT COUNT(*) FROM exam_sessions WHERE student_id = ?',
+            'attendance' => 'SELECT COUNT(*) FROM attendance WHERE student_id = ?',
+            'ppdb_acceptance' => 'SELECT COUNT(*) FROM ppdb_registrants WHERE accepted_student_id = ?',
+        ];
+
+        foreach ($queries as $key => $sql) {
+            if ($key === 'ppdb_acceptance' && !$this->tableExists('ppdb_registrants')) {
+                $counts[$key] = 0;
+                continue;
+            }
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([$studentId]);
+            $counts[$key] = (int)$stmt->fetchColumn();
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function dependencyReasons(int $studentId): array
+    {
+        $counts = $this->dependencyCounts($studentId);
+        $reasons = [];
+        if (($counts['exam_sessions'] ?? 0) > 0) {
+            $reasons[] = $counts['exam_sessions'] . ' sesi ujian';
+        }
+        if (($counts['attendance'] ?? 0) > 0) {
+            $reasons[] = $counts['attendance'] . ' data kehadiran';
+        }
+        if (($counts['ppdb_acceptance'] ?? 0) > 0) {
+            $reasons[] = $counts['ppdb_acceptance'] . ' riwayat penerimaan PPDB';
+        }
+
+        return $reasons;
+    }
+
     public function hasExamSessions(int $studentId): bool
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM exam_sessions WHERE student_id = ?');
-        $stmt->execute([$studentId]);
-        return (int)$stmt->fetchColumn() > 0;
+        return ($this->dependencyCounts($studentId)['exam_sessions'] ?? 0) > 0;
     }
 
     public function delete(int $studentId): bool
     {
-        return Database::transaction(function (PDO $pdo) use ($studentId): bool {
-            $student = $this->find($studentId);
-            if (!$student) {
-                return false;
-            }
+        try {
+            return Database::transaction(function (PDO $pdo) use ($studentId): bool {
+                $stmt = $pdo->prepare('SELECT id, user_id FROM students WHERE id = ? FOR UPDATE');
+                $stmt->execute([$studentId]);
+                $student = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$student) {
+                    return false;
+                }
 
-            $pdo->prepare('DELETE FROM students WHERE id = ?')->execute([$studentId]);
-            $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([(int)$student['user_id']]);
-            return true;
-        });
+                $reasons = $this->dependencyReasons($studentId);
+                if ($reasons !== []) {
+                    throw new \App\Core\HttpException(422, 'Siswa masih memiliki data terkait dan tidak dapat dihapus. Nonaktifkan akun siswa sebagai gantinya agar riwayat tetap aman.');
+                }
+
+                $pdo->prepare('DELETE FROM students WHERE id = ?')->execute([$studentId]);
+                $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([(int)$student['user_id']]);
+                return true;
+            });
+        } catch (\PDOException $e) {
+            throw new \App\Core\HttpException(422, 'Siswa tidak dapat dihapus karena masih direferensikan oleh data lain. Nonaktifkan akun siswa sebagai gantinya agar riwayat tetap aman.');
+        }
     }
 }
 

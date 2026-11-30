@@ -154,7 +154,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                                                 <?php endif; ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/admin/teachers/<?= (int)$t['id'] ?>/delete" data-confirm="Hapus data guru ini? Tindakan tidak dapat dibatalkan." data-confirm-title="Hapus Data Guru?" data-confirm-ok="Hapus Guru">
+                                        <form method="post" action="/admin/teachers/<?= (int)$t['id'] ?>/delete" data-confirm="Hapus data guru ini? Jika masih terkait bank soal/ujian/token/wali kelas/penugasan mapel, penghapusan akan ditolak. Gunakan Nonaktifkan untuk menjaga riwayat." data-confirm-title="Hapus Data Guru?" data-confirm-ok="Hapus Guru">
                                             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="page" value="<?= (int)($_GET['page'] ?? 1) ?>">
                                             <button type="submit" class="menu-item danger">

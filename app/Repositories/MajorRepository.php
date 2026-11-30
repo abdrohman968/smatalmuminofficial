@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use PDO;
 
 final class MajorRepository
@@ -104,8 +105,22 @@ final class MajorRepository
         return $stmt->execute([$id]);
     }
 
+    private function tableExists(string $table): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1');
+        $stmt->execute([$table]);
+        return (bool)$stmt->fetchColumn();
+    }
+
     public function usageCounts(int $id): array
     {
+        $ppdbCount = 0;
+        if ($this->tableExists('ppdb_registrants')) {
+            $stmt = $this->db->prepare('SELECT COUNT(*) FROM ppdb_registrants WHERE major_id = ?');
+            $stmt->execute([$id]);
+            $ppdbCount = (int)$stmt->fetchColumn();
+        }
+
         $stmt = $this->db->prepare(
             'SELECT
                 (SELECT COUNT(*) FROM classes WHERE major_id = ?) AS classes_count,
@@ -116,13 +131,44 @@ final class MajorRepository
         return [
             'classes' => (int)($row['classes_count'] ?? 0),
             'subjects' => (int)($row['subjects_count'] ?? 0),
+            'ppdb_registrations' => $ppdbCount,
         ];
+    }
+
+    /**
+     * @return string[]
+     */
+    public function dependencyReasons(int $id): array
+    {
+        $counts = $this->usageCounts($id);
+        $reasons = [];
+        if (($counts['classes'] ?? 0) > 0) {
+            $reasons[] = $counts['classes'] . ' kelas';
+        }
+        if (($counts['subjects'] ?? 0) > 0) {
+            $reasons[] = $counts['subjects'] . ' mata pelajaran';
+        }
+        if (($counts['ppdb_registrations'] ?? 0) > 0) {
+            $reasons[] = $counts['ppdb_registrations'] . ' pendaftaran PPDB';
+        }
+        return $reasons;
     }
 
     public function delete(int $id): bool
     {
-        $stmt = $this->db->prepare('DELETE FROM majors WHERE id = ?');
-        return $stmt->execute([$id]);
+        return Database::transaction(function (PDO $pdo) use ($id): bool {
+            $stmt = $pdo->prepare('SELECT id FROM majors WHERE id = ? FOR UPDATE');
+            $stmt->execute([$id]);
+            if (!$stmt->fetchColumn()) {
+                return false;
+            }
+            $reasons = $this->dependencyReasons($id);
+            if ($reasons !== []) {
+                throw new \App\Core\HttpException(422, 'Jurusan masih memiliki data terkait dan tidak dapat dihapus.');
+            }
+            $del = $pdo->prepare('DELETE FROM majors WHERE id = ?');
+            return $del->execute([$id]);
+        });
     }
 
     public function allActive(): array

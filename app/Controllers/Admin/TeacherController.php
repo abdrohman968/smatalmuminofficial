@@ -180,14 +180,15 @@ final class TeacherController
         }
 
         $userId = (int)$teacher['user_id'];
-        $associated = $this->teachers->hasAssociatedData($teacherId, $userId);
-        if (!empty($associated)) {
-            $reasonStr = implode(', ', $associated);
-            throw new HttpException(422, "Guru tidak dapat dihapus karena masih terkait dengan data: {$reasonStr}. Nonaktifkan akun guru sebagai gantinya.");
+        $reasons = $this->teachers->dependencyReasons($teacherId, $userId);
+        if ($reasons !== []) {
+            throw new HttpException(422, 'Guru tidak dapat dihapus karena masih terkait dengan: ' . implode(', ', $reasons) . '. Nonaktifkan akun guru sebagai gantinya agar riwayat tetap aman.');
         }
 
         $this->teachers->delete($teacherId);
-        $this->audit->log('delete_teacher', 'teachers', $teacherId, ['employee_number' => $teacher['employee_number']]);
+        $this->audit->log('delete_teacher', 'teachers', $teacherId, [
+            'employee_number' => $teacher['employee_number'] ?? null,
+        ]);
 
         Response::redirect('/admin/teachers?success=Data+guru+berhasil+dihapus');
     }

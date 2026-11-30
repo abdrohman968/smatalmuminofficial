@@ -68,6 +68,49 @@ final class MajorRepositoryTest extends TestCase
         $this->db->prepare('DELETE FROM majors WHERE id = ?')->execute([$id]);
     }
 
+    public function testDeleteBlockedWhenMajorHasDependencies(): void
+    {
+        $code = strtoupper('MAJ_' . bin2hex(random_bytes(3)));
+        $id = $this->repo->create([
+            'code' => $code,
+            'name' => 'Jurusan Dependensi',
+            'is_active' => 1,
+        ]);
+        $className = 'DEP-' . bin2hex(random_bytes(2));
+        $this->db->prepare('INSERT INTO classes (name, academic_year, grade_level, major_id, is_active) VALUES (?, ?, ?, ?, 1)')
+            ->execute([$className, '2026/2027', 10, $id]);
+        $classId = (int)$this->db->lastInsertId();
+
+        try {
+            $reasons = $this->repo->dependencyReasons($id);
+            $this->assertNotEmpty($reasons);
+            $this->assertStringContainsString('kelas', implode(' ', $reasons));
+            try {
+                $this->repo->delete($id);
+                $this->fail('Delete harus ditolak saat jurusan punya dependensi.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(422, $e->statusCode);
+            }
+            $this->assertNotNull($this->repo->find($id));
+        } finally {
+            $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$classId]);
+            $this->db->prepare('DELETE FROM majors WHERE id = ?')->execute([$id]);
+        }
+    }
+
+    public function testDeleteSucceedsWithoutDependencies(): void
+    {
+        $code = strtoupper('MAJ_' . bin2hex(random_bytes(3)));
+        $id = $this->repo->create([
+            'code' => $code,
+            'name' => 'Jurusan Hapus',
+            'is_active' => 1,
+        ]);
+        $this->assertSame([], $this->repo->dependencyReasons($id));
+        $this->assertTrue($this->repo->delete($id));
+        $this->assertNull($this->repo->find($id));
+    }
+
     public function testDefaultMajorMigrationRenamesMipaToUmum(): void
     {
         $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_29_000074_rename_default_major_to_umum.php';

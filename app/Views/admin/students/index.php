@@ -173,7 +173,7 @@ $hasFilter = $search !== '' || $majorFilter !== null || $classFilter !== null;
                                                 <?php endif; ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/admin/students/<?= (int)$s['id'] ?>/delete" data-confirm="Hapus data siswa ini? Tindakan tidak dapat dibatalkan." data-confirm-title="Hapus Data Siswa?" data-confirm-ok="Hapus Siswa">
+                                        <form method="post" action="/admin/students/<?= (int)$s['id'] ?>/delete" data-confirm="Hapus data siswa ini? Jika masih punya riwayat ujian/kehadiran/PPDB, penghapusan akan ditolak. Gunakan Nonaktifkan untuk menjaga riwayat." data-confirm-title="Hapus Data Siswa?" data-confirm-ok="Hapus Siswa">
                                             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="page" value="<?= (int)($_GET['page'] ?? 1) ?>">
                                             <button type="submit" class="menu-item danger">

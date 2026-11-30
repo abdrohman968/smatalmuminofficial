@@ -167,9 +167,9 @@ final class SubjectController
             throw new HttpException(404, 'Mata pelajaran tidak ditemukan.');
         }
 
-        $usage = $this->subjects->usageCounts($subjectId);
-        if ($usage['questions'] > 0 || $usage['exams'] > 0) {
-            throw new HttpException(422, 'Mata pelajaran tidak dapat dihapus karena masih digunakan oleh bank soal atau ujian.');
+        $reasons = $this->subjects->dependencyReasons($subjectId);
+        if ($reasons !== []) {
+            throw new HttpException(422, 'Mata pelajaran tidak dapat dihapus karena masih terkait dengan: ' . implode(', ', $reasons) . '. Nonaktifkan mata pelajaran sebagai gantinya agar riwayat tetap aman.');
         }
 
         $this->subjects->delete($subjectId);
