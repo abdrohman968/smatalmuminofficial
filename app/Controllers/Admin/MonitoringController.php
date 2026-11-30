@@ -357,6 +357,130 @@ final class MonitoringController
         Response::json(['ok' => true, 'message' => 'Sesi direset. Siswa melanjutkan dari jawaban terakhirnya.']);
     }
 
+    public function resetLogin(Request $request, string $sessionId): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->header('X-CSRF-TOKEN') ?? $request->input('_csrf'));
+        $this->assertSessionAccess((int)$sessionId, (int)$user['id'], (string)$user['role']);
+
+        $reason = trim((string)$request->input('reason'));
+        $this->monitoring->resetLogin((int)$sessionId, (int)$user['id'], $reason);
+        Response::json(['ok' => true, 'message' => 'Siswa dikeluarkan. Jawaban tetap tersimpan; siswa masuk lagi lalu lanjutkan ujiannya.']);
+    }
+
+    public function resetHard(Request $request, string $sessionId): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->header('X-CSRF-TOKEN') ?? $request->input('_csrf'));
+        $this->assertSessionAccess((int)$sessionId, (int)$user['id'], (string)$user['role']);
+
+        $reason = trim((string)$request->input('reason'));
+        $this->monitoring->resetHard((int)$sessionId, (int)$user['id'], $reason);
+        Response::json(['ok' => true, 'message' => 'Ujian dan nilai dikembalikan ke nol. Siswa dapat mengerjakan lagi sesuai jadwal.']);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function parseSelectedIds(Request $request): array
+    {
+        $raw = trim((string)($request->input('session_ids') ?? ''));
+        $ids = [];
+        foreach ($raw === '' ? [] : explode(',', $raw) as $part) {
+            $part = trim($part);
+            if ($part !== '' && ctype_digit($part) && (int)$part > 0) {
+                $ids[] = (int)$part;
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private function canAccessSession(int $sessionId, int $userId, string $role): bool
+    {
+        $stmt = $this->db->prepare('SELECT exam_id FROM exam_sessions WHERE id = ?');
+        $stmt->execute([$sessionId]);
+        $examId = (int)($stmt->fetchColumn() ?: 0);
+        if ($examId === 0) {
+            return false;
+        }
+        try {
+            \App\Services\TeacherScope::assertExamAccess($this->db, $examId, $userId, $role);
+            return true;
+        } catch (\App\Core\HttpException) {
+            return false;
+        }
+    }
+
+    public function resetLoginSelected(Request $request): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $ids = $this->parseSelectedIds($request);
+        if ($ids === []) {
+            $_SESSION['flash_error'] = 'Pilih minimal satu siswa.';
+            Response::redirect('/admin/monitoring');
+        }
+        if (count($ids) > 200) {
+            $_SESSION['flash_error'] = 'Maksimal 200 siswa per aksi reset login.';
+            Response::redirect('/admin/monitoring');
+        }
+
+        $done = 0;
+        $skipped = 0;
+        foreach ($ids as $sessionId) {
+            if (!$this->canAccessSession($sessionId, (int)$user['id'], (string)$user['role'])) {
+                $skipped++;
+                continue;
+            }
+            try {
+                $this->monitoring->resetLogin($sessionId, (int)$user['id'], 'Reset login terpilih dari Monitoring');
+                $done++;
+            } catch (\App\Core\HttpException) {
+                $skipped++;
+            }
+        }
+
+        $this->audit->log('monitoring.reset_login_selected', 'exam_sessions', null, ['ids' => $ids, 'affected' => $done]);
+        $_SESSION['flash_success'] = "{$done} siswa dikeluarkan dan dapat melanjutkan dari jawaban terakhirnya. {$skipped} sesi dilewati.";
+        Response::redirect('/admin/monitoring');
+    }
+
+    public function resetHardSelected(Request $request): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $ids = $this->parseSelectedIds($request);
+        if ($ids === []) {
+            $_SESSION['flash_error'] = 'Pilih minimal satu siswa.';
+            Response::redirect('/admin/monitoring');
+        }
+        if (count($ids) > 200) {
+            $_SESSION['flash_error'] = 'Maksimal 200 siswa per aksi reset paksa.';
+            Response::redirect('/admin/monitoring');
+        }
+
+        $done = 0;
+        $skipped = 0;
+        foreach ($ids as $sessionId) {
+            if (!$this->canAccessSession($sessionId, (int)$user['id'], (string)$user['role'])) {
+                $skipped++;
+                continue;
+            }
+            try {
+                $this->monitoring->resetHard($sessionId, (int)$user['id'], 'Reset paksa terpilih dari Monitoring');
+                $done++;
+            } catch (\App\Core\HttpException) {
+                $skipped++;
+            }
+        }
+
+        $this->audit->log('monitoring.reset_hard_selected', 'exam_sessions', null, ['ids' => $ids, 'affected' => $done]);
+        $_SESSION['flash_success'] = "{$done} ujian dan nilainya dikembalikan ke nol. {$skipped} sesi dilewati.";
+        Response::redirect('/admin/monitoring');
+    }
+
     public function attendance(Request $request, string $examId): never
     {
         $user = Auth::requireRole('admin', 'teacher');

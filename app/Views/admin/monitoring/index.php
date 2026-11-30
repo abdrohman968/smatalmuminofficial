@@ -54,12 +54,35 @@ ob_start();
     <button type="submit" class="sr-only">Terapkan filter</button>
 </form>
 
-<form method="post" action="/admin/monitoring/reset-selected" id="bulkResetBar" class="bulk-bar bulk-bar--floating" hidden>
-    <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-    <input type="hidden" name="session_ids" id="bulkSessionIds">
+<div id="bulkResetBar" class="bulk-bar bulk-bar--floating" hidden>
     <span id="bulkCount">0 dipilih</span>
-    <button type="submit" class="btn btn-danger btn-sm">Reset Terpilih</button>
-</form>
+    <div class="bulk-actions">
+    <form method="post" action="/admin/monitoring/reset-login-selected"
+          data-confirm="Keluarkan siswa terpilih dari akunnya? Jawaban dan nilai tetap tersimpan, dan ujian dapat dilanjutkan setelah login ulang."
+          data-confirm-title="Reset Login Terpilih?"
+          data-confirm-ok="Keluarkan Siswa">
+        <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="session_ids" class="bulk-session-ids">
+        <button type="submit" class="btn btn-sm">Reset Login Terpilih</button>
+    </form>
+    <form method="post" action="/admin/monitoring/reset-selected"
+          data-confirm="Aktifkan ulang sesi terpilih? Siswa melanjutkan dari jawaban terakhirnya."
+          data-confirm-title="Buka Sesi Terpilih?"
+          data-confirm-ok="Aktifkan Ulang">
+        <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="session_ids" class="bulk-session-ids">
+        <button type="submit" class="btn btn-sm">Buka Sesi Terpilih</button>
+    </form>
+    <form method="post" action="/admin/monitoring/reset-hard-selected"
+          data-confirm="RESET PAKSA siswa terpilih? Semua jawaban dan nilai mereka dihapus dan dikembalikan ke nol. Siswa tetap bisa mengerjakan lagi sesuai jadwal. Tidak dapat dibatalkan."
+          data-confirm-title="Reset Paksa Terpilih?"
+          data-confirm-ok="Ya, Reset ke Nol">
+        <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="session_ids" class="bulk-session-ids">
+        <button type="submit" class="btn btn-danger btn-sm">Reset Paksa Terpilih</button>
+    </form>
+    </div>
+</div>
 
 <div class="table-card">
     <div class="table-responsive">
@@ -102,7 +125,7 @@ ob_start();
                         $answered = (int)($r['answered_count'] ?? 0);
                         $totalQ = (int)($r['exam_total_questions'] ?? 0);
                         $warnings = (int)($r['warning_count'] ?? 0);
-                        $checkable = $hasSession && in_array($status, ['expired', 'cancelled'], true);
+                        $checkable = $hasSession && in_array($status, ['in_progress', 'submitted', 'expired', 'cancelled'], true);
                         ?>
                         <tr>
                             <td>
@@ -177,9 +200,13 @@ ob_start();
                                                     Pantau Ujian
                                                 </a>
                                             <?php endif; ?>
-                                            <button type="button" class="menu-item" <?= $status !== 'submitted' ? '' : 'disabled' ?> onclick="openResetModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                            <button type="button" class="menu-item" <?= $status !== 'submitted' ? '' : 'disabled' ?> onclick="openResetLoginModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
                                                 Reset Login
+                                            </button>
+                                            <button type="button" class="menu-item danger" onclick="openHardResetModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+                                                Reset Paksa
                                             </button>
                                             <button type="button" class="menu-item" <?= $status === 'in_progress' ? '' : 'disabled' ?> onclick="openAddTimeModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -247,9 +274,9 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
 <div id="modalResetSession" class="modal-backdrop">
     <div class="dialog-card">
         <div class="modal-body">
-            <h2 class="dialog-title" style="text-align:left;">Reset Login</h2>
+            <h2 class="dialog-title" style="text-align:left;">Reset Sesi</h2>
             <p class="modal-context">Peserta: <strong id="resetStudentName"></strong></p>
-            <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Jawaban terakhir dipertahankan. Siswa melanjutkan dengan sisa waktu asli; bila sudah habis, durasi dihitung ulang.</div>
+            <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Sesi dibuka kembali dengan jawaban terakhir tetap utuh. Sisa waktu asli dipertahankan bila masih ada.</div>
             <form onsubmit="submitReset(event)">
                 <input type="hidden" id="resetSessionId">
                 <div class="field">
@@ -259,6 +286,48 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-primary">Reset</button>
                     <button type="button" class="btn btn-gray" onclick="closeModal('modalResetSession')">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="modalResetLoginSession" class="modal-backdrop">
+    <div class="dialog-card">
+        <div class="modal-body">
+            <h2 class="dialog-title" style="text-align:left;">Reset Login Siswa</h2>
+            <p class="modal-context">Peserta: <strong id="resetLoginStudentName"></strong></p>
+            <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Siswa langsung dikeluarkan dari akunnya. Jawaban dan nilai tidak berubah; setelah masuk lagi siswa melanjutkan soal terakhirnya.</div>
+            <form onsubmit="submitResetLogin(event)">
+                <input type="hidden" id="resetLoginSessionId">
+                <div class="field">
+                    <label class="field-label" for="resetLoginReason">Alasan</label>
+                    <textarea id="resetLoginReason" class="field-input" rows="2" required placeholder="Contoh: akun dipakai orang lain"></textarea>
+                </div>
+                <div class="dialog-actions" style="margin-top:14px;">
+                    <button type="submit" class="btn btn-primary">Keluarkan Siswa</button>
+                    <button type="button" class="btn btn-gray" onclick="closeModal('modalResetLoginSession')">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="modalHardResetSession" class="modal-backdrop">
+    <div class="dialog-card">
+        <div class="modal-body">
+            <h2 class="dialog-title" style="text-align:left;">Reset Paksa Ujian</h2>
+            <p class="modal-context">Peserta: <strong id="hardResetStudentName"></strong></p>
+            <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Seluruh jawaban dan nilai dihapus dan dikembalikan ke nol. Siswa tetap dapat mengerjakan ujian lagi sesuai jadwal. Tidak dapat dibatalkan.</div>
+            <form onsubmit="submitHardReset(event)">
+                <input type="hidden" id="hardResetSessionId">
+                <div class="field">
+                    <label class="field-label" for="hardResetReason">Alasan</label>
+                    <textarea id="hardResetReason" class="field-input" rows="2" required placeholder="Contoh: soal bocor atau ujian error"></textarea>
+                </div>
+                <div class="dialog-actions" style="margin-top:14px;">
+                    <button type="submit" class="btn btn-danger">Reset ke Nol</button>
+                    <button type="button" class="btn btn-gray" onclick="closeModal('modalHardResetSession')">Batal</button>
                 </div>
             </form>
         </div>
@@ -325,13 +394,14 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
         document.querySelectorAll('.menu-wrap.open').forEach(function (w) { w.classList.remove('open'); });
     });
 
-    /* Ceklis + reset terpilih */
+    /* Ceklis + aksi massal */
     function updateBulkBar() {
         const checked = Array.from(document.querySelectorAll('.row-check:checked'));
+        const ids = checked.map(function (c) { return c.value; }).join(',');
         const bar = document.getElementById('bulkResetBar');
         bar.hidden = checked.length === 0;
         document.getElementById('bulkCount').textContent = checked.length + ' dipilih';
-        document.getElementById('bulkSessionIds').value = checked.map(function (c) { return c.value; }).join(',');
+        document.querySelectorAll('.bulk-session-ids').forEach(function (input) { input.value = ids; });
     }
     document.querySelectorAll('.row-check').forEach(function (c) {
         c.addEventListener('change', updateBulkBar);
@@ -359,6 +429,16 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
         document.getElementById('resetSessionId').value = sessionId;
         document.getElementById('resetStudentName').textContent = name;
         openModal('modalResetSession');
+    }
+    function openResetLoginModal(sessionId, name) {
+        document.getElementById('resetLoginSessionId').value = sessionId;
+        document.getElementById('resetLoginStudentName').textContent = name;
+        openModal('modalResetLoginSession');
+    }
+    function openHardResetModal(sessionId, name) {
+        document.getElementById('hardResetSessionId').value = sessionId;
+        document.getElementById('hardResetStudentName').textContent = name;
+        openModal('modalHardResetSession');
     }
     function openAddTimeModal(sessionId, name) {
         document.getElementById('addTimeSessionId').value = sessionId;
@@ -427,6 +507,48 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || 'Gagal mereset sesi.');
+            window.showToast({ variant: 'success', message: data.message });
+            setTimeout(() => location.reload(), 700);
+        } catch (err) {
+            setModalBusy(e, false);
+            window.showToast({ variant: 'danger', message: err.message });
+        }
+    }
+
+    async function submitResetLogin(e) {
+        e.preventDefault();
+        setModalBusy(e, true);
+        const sid = document.getElementById('resetLoginSessionId').value;
+        const reason = document.getElementById('resetLoginReason').value;
+        try {
+            const res = await fetch(`/api/monitoring/sessions/${sid}/reset-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ reason: reason })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Gagal mereset login siswa.');
+            window.showToast({ variant: 'success', message: data.message });
+            setTimeout(() => location.reload(), 700);
+        } catch (err) {
+            setModalBusy(e, false);
+            window.showToast({ variant: 'danger', message: err.message });
+        }
+    }
+
+    async function submitHardReset(e) {
+        e.preventDefault();
+        setModalBusy(e, true);
+        const sid = document.getElementById('hardResetSessionId').value;
+        const reason = document.getElementById('hardResetReason').value;
+        try {
+            const res = await fetch(`/api/monitoring/sessions/${sid}/reset-hard`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ reason: reason })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Gagal mereset paksa ujian.');
             window.showToast({ variant: 'success', message: data.message });
             setTimeout(() => location.reload(), 700);
         } catch (err) {

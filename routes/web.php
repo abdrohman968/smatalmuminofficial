@@ -317,6 +317,8 @@ $router->post('/admin/exams/{id}/tokens/{tokenId}/revoke', [ExamController::clas
 $router->get('/admin/monitoring', [MonitoringController::class, 'index'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/monitoring/reset-all', [MonitoringController::class, 'resetAll'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/monitoring/reset-selected', [MonitoringController::class, 'resetSelected'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/monitoring/reset-login-selected', [MonitoringController::class, 'resetLoginSelected'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/monitoring/reset-hard-selected', [MonitoringController::class, 'resetHardSelected'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/monitoring', [MonitoringController::class, 'show'], ['auth', 'role:admin,teacher']);
 $router->get('/api/monitoring/exams/{id}/poll', [MonitoringController::class, 'poll'], ['auth', 'role:admin,teacher']);
 $router->get('/api/monitoring/sessions/{sessionId}/integrity', [MonitoringController::class, 'integrity'], ['auth', 'role:admin,teacher']);
@@ -325,6 +327,8 @@ $router->get('/api/monitoring/sessions/{sessionId}/camera/{shotId}', [Monitoring
 $router->post('/api/monitoring/sessions/{sessionId}/add-time', [MonitoringController::class, 'addTime'], ['auth', 'role:admin,teacher']);
 $router->post('/api/monitoring/sessions/{sessionId}/terminate', [MonitoringController::class, 'terminate'], ['auth', 'role:admin,teacher']);
 $router->post('/api/monitoring/sessions/{sessionId}/reset', [MonitoringController::class, 'reset'], ['auth', 'role:admin,teacher']);
+$router->post('/api/monitoring/sessions/{sessionId}/reset-login', [MonitoringController::class, 'resetLogin'], ['auth', 'role:admin,teacher']);
+$router->post('/api/monitoring/sessions/{sessionId}/reset-hard', [MonitoringController::class, 'resetHard'], ['auth', 'role:admin,teacher']);
 $router->post('/api/monitoring/exams/{id}/attendance', [MonitoringController::class, 'attendance'], ['auth', 'role:admin,teacher']);
 
 // Media Soal Terotorisasi

@@ -93,11 +93,16 @@ final class ExamService
             $insert->execute([$examId, $studentId, $tokenId, $now->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'), $ip, $deviceHash, mb_substr((string)$userAgent, 0, 500)]);
             $sessionId = (int)$this->db->lastInsertId();
 
-            $poolStmt = $this->db->prepare('SELECT p.question_id, COALESCE(p.points, q.default_points) AS points, q.question_type, q.question_text, q.image_path, q.explanation FROM exam_question_pool p JOIN questions q ON q.id=p.question_id WHERE p.exam_id=? AND q.is_active=1');
+            $poolStmt = $this->db->prepare('SELECT p.question_id, COALESCE(p.points, q.default_points) AS points, q.default_points, q.class_id, q.question_type, q.question_text, q.image_path, q.explanation FROM exam_question_pool p JOIN questions q ON q.id=p.question_id WHERE p.exam_id=? AND q.is_active=1');
             $poolStmt->execute([$examId]);
             $pool = $poolStmt->fetchAll();
             if (!$pool) {
                 throw new HttpException(422, 'Bank soal ujian masih kosong.');
+            }
+
+            $pool = $this->poolForStudent($pool, $studentId, (int)$exam['subject_id']);
+            if ($pool === []) {
+                throw new HttpException(422, 'Bank soal untuk kelas Anda masih kosong.');
             }
             if ((int)$exam['randomize_questions'] === 1) {
                 shuffle($pool);
@@ -138,6 +143,56 @@ final class ExamService
         }
     }
 
+    /**
+     * Satu jadwal boleh melayani beberapa kelas, jadi pool yang sudah digabung
+     * tidak boleh masuk ke sesi siswa kelas lain. Soal identik yang sengaja
+     * digabung Fix 82 tetap dipertahankan lewat sidik jari isi soal.
+     *
+     * @param array<int, array<string, mixed>> $pool
+     * @return array<int, array<string, mixed>>
+     */
+    private function poolForStudent(array $pool, int $studentId, int $subjectId): array
+    {
+        $classStmt = $this->db->prepare('SELECT class_id FROM students WHERE id = ?');
+        $classStmt->execute([$studentId]);
+        $classId = (int)($classStmt->fetchColumn() ?: 0);
+
+        $ownStmt = $this->db->prepare(
+            'SELECT id, question_type, question_text, default_points
+             FROM questions
+             WHERE subject_id = ? AND is_active = 1 AND (class_id IS NULL OR class_id = 0 OR class_id = ?)'
+        );
+        $ownStmt->execute([$subjectId, $classId]);
+        $ownRows = $ownStmt->fetchAll(PDO::FETCH_ASSOC);
+        $ownOptions = QuestionFingerprint::optionsByQuestion(
+            $this->db,
+            array_map(static fn (array $row): int => (int)$row['id'], $ownRows)
+        );
+        $ownFingerprints = [];
+        foreach ($ownRows as $row) {
+            $ownFingerprints[QuestionFingerprint::of($row, $ownOptions[(int)$row['id']] ?? [])] = true;
+        }
+
+        $poolOptions = QuestionFingerprint::optionsByQuestion(
+            $this->db,
+            array_map(static fn (array $item): int => (int)$item['question_id'], $pool)
+        );
+        $filtered = [];
+        foreach ($pool as $item) {
+            $questionId = (int)$item['question_id'];
+            $questionClass = (int)($item['class_id'] ?? 0);
+            if ($questionClass === 0 || $questionClass === $classId) {
+                $filtered[] = $item;
+                continue;
+            }
+            if (isset($ownFingerprints[QuestionFingerprint::of($item, $poolOptions[$questionId] ?? [])])) {
+                $filtered[] = $item;
+            }
+        }
+
+        return $filtered;
+    }
+
     public function sessionState(int $sessionId, int $studentId): array
     {
         $stmt = $this->db->prepare(
@@ -146,6 +201,11 @@ final class ExamService
                     e.max_tab_warnings, e.proctor_camera,
                     sub.name AS subject_name, sub.code AS subject_code,
                     UNIX_TIMESTAMP(s.ends_at) AS ends_at_epoch,
+                    COALESCE((SELECT al.id FROM activity_logs al
+                              WHERE al.action = \'monitoring.reset_hard\'
+                                AND al.entity_type = \'exam_sessions\'
+                                AND al.entity_id = s.id
+                              ORDER BY al.id DESC LIMIT 1), 0) AS reset_marker,
                     UNIX_TIMESTAMP() AS server_now_epoch
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id

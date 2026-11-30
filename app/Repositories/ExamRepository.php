@@ -316,6 +316,65 @@ final class ExamRepository
         return 'deleted';
     }
 
+    public function forceDelete(int $id): string
+    {
+        return Database::transaction(function (PDO $db) use ($id): string {
+            $lock = $db->prepare('SELECT id FROM exams WHERE id = ? FOR UPDATE');
+            $lock->execute([$id]);
+            if (!$lock->fetchColumn()) {
+                throw new HttpException(404, 'Ujian tidak ditemukan.');
+            }
+
+            $sessionStmt = $db->prepare('SELECT id FROM exam_sessions WHERE exam_id = ?');
+            $sessionStmt->execute([$id]);
+            $sessionIds = $sessionStmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $proctorDir = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2)) . '/storage/proctor';
+            $deleteAnswers = $db->prepare(
+                'DELETE a FROM answers a
+                 JOIN exam_session_questions sq ON sq.id = a.session_question_id
+                 WHERE sq.session_id = ?'
+            );
+            $deleteOptions = $db->prepare(
+                'DELETE so FROM exam_session_options so
+                 JOIN exam_session_questions sq ON sq.id = so.session_question_id
+                 WHERE sq.session_id = ?'
+            );
+            $deleteQuestions = $db->prepare('DELETE FROM exam_session_questions WHERE session_id = ?');
+            $deleteEvents = $db->prepare('DELETE FROM cheat_events WHERE session_id = ?');
+            $shotStmt = $db->prepare('SELECT id, image_path FROM proctor_shots WHERE session_id = ?');
+            $deleteShots = $db->prepare('DELETE FROM proctor_shots WHERE id = ?');
+            $detachAttendance = $db->prepare('UPDATE attendance SET session_id = NULL WHERE session_id = ?');
+
+            foreach ($sessionIds as $sessionId) {
+                $sessionId = (int)$sessionId;
+                $deleteAnswers->execute([$sessionId]);
+                $deleteOptions->execute([$sessionId]);
+                $deleteQuestions->execute([$sessionId]);
+                $deleteEvents->execute([$sessionId]);
+
+                $shotStmt->execute([$sessionId]);
+                foreach ($shotStmt->fetchAll(PDO::FETCH_ASSOC) as $shot) {
+                    $path = $proctorDir . '/' . str_replace('\\', '/', (string)$shot['image_path']);
+                    if (!str_contains($path, '..') && is_file($path)) {
+                        @unlink($path);
+                    }
+                    $deleteShots->execute([(int)$shot['id']]);
+                }
+                $detachAttendance->execute([$sessionId]);
+            }
+
+            $db->prepare('DELETE FROM exam_sessions WHERE exam_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM attendance WHERE exam_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM exams WHERE id = ?')->execute([$id]);
+
+            return 'force_deleted';
+        });
+    }
+
     public function updateStatus(int $id, string $status): bool
     {
         if (!in_array($status, ['draft', 'published', 'archived'], true)) {

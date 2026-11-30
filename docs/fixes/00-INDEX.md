@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (327 tests, 1894 assertions).
+Status: Selesai, seluruh suite pengujian lulus (333 tests, 1932 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -93,6 +93,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 80 | [80-arah-soal-menentukan-tipe.md](80-arah-soal-menentukan-tipe.md) | Kata `Pernyataan` tidak lagi memicu Benar/Salah bila soal mengarah ke pilihan jawaban; arah kalimat, bentuk opsi, dan kunci huruf dibaca bersama untuk PG, PG ganda, Benar/Salah, dan tipe lain di Word maupun Excel | `WordQuestionImportService.php`, `QuestionImportService.php`, dua tes import |
 | 81 | [81-jadwal-buat-kartu-token-sinkron.md](81-jadwal-buat-kartu-token-sinkron.md) | Create jadwal langsung membuat kartu, menyinkron soal Bank Soal per kelas, menampilkan token 6-8 karakter di kartu, dan tidak lagi mengarah ke `Alokasi Bank Soal` atau `Token Ujian` | `ExamController.php`, `TokenService.php`, dua view exams, dua tes |
 | 82 | [82-kelas-12-soal-digabungkan.md](82-kelas-12-soal-digabungkan.md) | Soal identik di XII A dan XII B digabungkan saat jadwal dibuat, sehingga kelas 12 mendapat satu set 45 butir, bukan 90 butir berlipat | `ExamController.php`, satu tes integrasi |
+| 83 | [83-isolasi-soal-reset-hapus-paksa.md](83-isolasi-soal-reset-hapus-paksa.md) | Sesi baru hanya menerima soal kelasnya dan soal bersama hasil penggabungan, jadwal aktif bisa dihapus paksa, serta Monitoring bisa reset login atau reset paksa tanpa mengeluarkan siswa dari jadwal | `ExamService.php`, `Auth.php`, `MonitoringService.php`, `ExamRepository.php`, enam tes |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -279,10 +280,18 @@ memiliki satu file catatan tersendiri di folder ini.
   karakter ditolak saat diterbitkan maupun saat dipakai siswa.
 - `tests/Integration/ExamWebRoutesTest.php`: dua kelas grade 12 dengan soal
   identik menghasilkan satu butir di pool, bukan dua butir berlipat.
+- `tests/Unit/StudentExamEngineTest.php`: siswa kelas lain menerima butir
+  bersama hasil Fix 82 tetapi tidak menerima butir khusus kelas lain.
+- `tests/Integration/ExamWebRoutesTest.php`: hapus paksa jadwal aktif
+  menghilangkan sesi dan jawaban, dan guru tidak bisa memakainya.
+- `tests/Integration/MonitoringWebRoutesTest.php`: reset login mempertahankan
+  jawaban dan memaksa logout, reset paksa mengosongkan jawaban serta nilai,
+  penanda reset hanya berubah saat reset paksa, dan aksi massal menghormati
+  pilihan sesi.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (327 tests, 1894 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (333 tests, 1932 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

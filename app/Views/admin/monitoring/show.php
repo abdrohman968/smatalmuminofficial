@@ -206,6 +206,16 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8.5-6 3.5 6 3.5v-7Z"/></svg>
                                         </button>
                                     <?php endif; ?>
+                                    <?php if ($p['session_id'] && $p['session_status'] !== 'submitted'): ?>
+                                        <button type="button" class="icon-link neutral" data-tip="Reset login" aria-label="Reset login" onclick="openResetLoginModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
+                                        </button>
+                                    <?php endif; ?>
+                                    <?php if ($p['session_id']): ?>
+                                        <button type="button" class="icon-link danger" data-tip="Reset paksa" aria-label="Reset paksa" onclick="openHardResetModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+                                        </button>
+                                    <?php endif; ?>
                                     <?php if ($p['session_status'] === 'in_progress'): ?>
                                         <button type="button" class="icon-link neutral" data-tip="Tambah waktu" aria-label="Tambah waktu" onclick="openAddTimeModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M17.5 3.5 20 6"/></svg>
@@ -365,6 +375,54 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Batal</button>
                 <button type="submit" class="btn btn-danger">Reset Sesi Sekarang</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="resetLoginModal" class="modal-backdrop">
+    <div class="modal is-sm">
+        <div class="modal-header">
+            <h3>Reset Login Siswa</h3>
+            <button type="button" class="modal-close" onclick="closeModalById('resetLoginModal')">&times;</button>
+        </div>
+        <form onsubmit="submitResetLogin(event)">
+            <input type="hidden" id="resetLoginSessionId">
+            <div class="modal-body">
+                <p class="modal-context">Peserta: <strong id="resetLoginStudentName"></strong></p>
+                <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Siswa langsung dikeluarkan. Jawaban dan nilai tetap tersimpan, dan ujian dapat dilanjutkan setelah login ulang.</div>
+                <div class="field mb-0">
+                    <label class="field-label" for="resetLoginReason">Alasan <span style="color:var(--danger)">*</span></label>
+                    <textarea id="resetLoginReason" class="form-control" rows="2" placeholder="Misal: akun dipakai orang lain" required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModalById('resetLoginModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Keluarkan Siswa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="hardResetModal" class="modal-backdrop">
+    <div class="modal is-sm">
+        <div class="modal-header">
+            <h3>Reset Paksa Ujian</h3>
+            <button type="button" class="modal-close" onclick="closeModalById('hardResetModal')">&times;</button>
+        </div>
+        <form onsubmit="submitHardReset(event)">
+            <input type="hidden" id="hardResetSessionId">
+            <div class="modal-body">
+                <p class="modal-context">Peserta: <strong id="hardResetStudentName"></strong></p>
+                <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Semua jawaban dan nilai dihapus dan dikembalikan ke nol. Siswa tetap dapat mengerjakan lagi sesuai jadwal. Tidak dapat dibatalkan.</div>
+                <div class="field mb-0">
+                    <label class="field-label" for="hardResetReason">Alasan <span style="color:var(--danger)">*</span></label>
+                    <textarea id="hardResetReason" class="form-control" rows="2" placeholder="Misal: soal bocor atau ujian error" required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModalById('hardResetModal')">Batal</button>
+                <button type="submit" class="btn btn-danger">Reset ke Nol</button>
             </div>
         </form>
     </div>
@@ -572,6 +630,58 @@ async function submitReset(e) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Gagal mereset sesi.');
+        window.showToast({ variant: 'success', message: data.message });
+        setTimeout(() => location.reload(), 700);
+    } catch (err) {
+        setModalBusy(e, false);
+        window.showToast({ variant: 'danger', message: err.message });
+    }
+}
+
+function closeModalById(id) { document.getElementById(id).classList.remove('open'); }
+function openResetLoginModal(sessionId, name) {
+    document.getElementById('resetLoginSessionId').value = sessionId;
+    document.getElementById('resetLoginStudentName').textContent = name;
+    document.getElementById('resetLoginModal').classList.add('open');
+}
+function openHardResetModal(sessionId, name) {
+    document.getElementById('hardResetSessionId').value = sessionId;
+    document.getElementById('hardResetStudentName').textContent = name;
+    document.getElementById('hardResetModal').classList.add('open');
+}
+async function submitResetLogin(e) {
+    e.preventDefault();
+    setModalBusy(e, true);
+    const sid = document.getElementById('resetLoginSessionId').value;
+    const reason = document.getElementById('resetLoginReason').value;
+    try {
+        const res = await fetch(`/api/monitoring/sessions/${sid}/reset-login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+            body: JSON.stringify({ reason: reason })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Gagal mereset login siswa.');
+        window.showToast({ variant: 'success', message: data.message });
+        setTimeout(() => location.reload(), 700);
+    } catch (err) {
+        setModalBusy(e, false);
+        window.showToast({ variant: 'danger', message: err.message });
+    }
+}
+async function submitHardReset(e) {
+    e.preventDefault();
+    setModalBusy(e, true);
+    const sid = document.getElementById('hardResetSessionId').value;
+    const reason = document.getElementById('hardResetReason').value;
+    try {
+        const res = await fetch(`/api/monitoring/sessions/${sid}/reset-hard`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+            body: JSON.stringify({ reason: reason })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Gagal mereset paksa ujian.');
         window.showToast({ variant: 'success', message: data.message });
         setTimeout(() => location.reload(), 700);
     } catch (err) {

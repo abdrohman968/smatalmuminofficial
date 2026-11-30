@@ -33,7 +33,22 @@ final class Auth
         if (!$user) {
             throw new HttpException(401, 'Silakan login terlebih dahulu.');
         }
-        return $user;
+
+        if (($user['role'] ?? '') === 'student' && isset($user['id'])) {
+            $stmt = Database::connection()->prepare('SELECT last_login_at FROM users WHERE id = ?');
+            $stmt->execute([(int)$user['id']]);
+            $current = $stmt->fetchColumn();
+            $marker = $user['login_marker'] ?? null;
+
+            if ($marker === null) {
+                $_SESSION['user']['login_marker'] = ($current === false || $current === null) ? null : (string)$current;
+            } elseif ($current === false || $current === null || !hash_equals((string)$marker, (string)$current)) {
+                self::logout();
+                throw new HttpException(401, 'Sesi login diakhiri pengawas. Silakan masuk kembali untuk melanjutkan ujian.');
+            }
+        }
+
+        return self::user();
     }
 
     public static function requireRole(string ...$roles): array
@@ -62,6 +77,7 @@ final class Auth
             'role' => $user['role'] ?? '',
             'photo_path' => $user['photo_path'] ?? null,
             'bio' => $user['bio'] ?? null,
+            'login_marker' => $user['last_login_at'] ?? null,
         ];
         $_SESSION['_csrf'] = bin2hex(random_bytes(32));
         $_SESSION['last_activity'] = time();

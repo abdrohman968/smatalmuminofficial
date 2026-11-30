@@ -196,11 +196,13 @@ final class AuthController
 
     private function completeLogin(array $user): void
     {
+        $loginAt = date('Y-m-d H:i:s');
+        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([$loginAt, $user['id']]);
+        $user['last_login_at'] = $loginAt;
+
         Auth::login($user);
 
         $this->audit->log('login', 'users', (int)$user['id'], ['role' => $user['role'] ?? '']);
-
-        $this->db->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
 
         $_SESSION['toast'] = GreetingService::login($user);
     }

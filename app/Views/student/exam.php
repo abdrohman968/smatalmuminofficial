@@ -26,6 +26,7 @@ ob_start();
      data-session-id="<?= (int)$sessionId ?>"
      data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"
      data-remaining="<?= (int)$state['remaining_seconds'] ?>"
+      data-reset-marker="<?= htmlspecialchars((string)($state['reset_marker'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
      data-max-warnings="<?= (int)($state['max_tab_warnings'] ?? 3) ?>"
      data-camera="<?= (int)($state['proctor_camera'] ?? 0) ?>">
 
@@ -320,6 +321,11 @@ ob_start();
     const appEl = document.getElementById('examContainer');
     const sessionId = appEl.dataset.sessionId;
     const csrfToken = appEl.dataset.csrf;
+    function redirectAfterForcedLogout(res) {
+        if (res.status !== 401) return false;
+        window.location.href = '/login?next=' + encodeURIComponent('/student/exam/' + sessionId);
+        return true;
+    }
     let remainingSeconds = parseInt(appEl.dataset.remaining, 10);
     let serverSyncEpoch = Date.now();
     let currentIndex = 0;
@@ -329,9 +335,20 @@ ob_start();
 
     // Offline queue (tahan koneksi putus): jawaban tertahan disimpan di localStorage
     // agar selamat dari reload/tab tertutup, lalu dikirim ulang otomatis.
-    const storageKey = `cbt_exam_${sessionId}`;
+    const storageKey = `cbt_exam_${sessionId}_${appEl.dataset.resetMarker || 'none'}`;
+    const indexKey = `${storageKey}:index`;
     let buffer = {};
     try { buffer = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (_) { buffer = {}; }
+    try {
+        const savedIndex = parseInt(localStorage.getItem(indexKey) || '0', 10);
+        if (savedIndex > 0 && savedIndex < totalQuestions) {
+            document.getElementById('pane-0').style.display = 'none';
+            document.getElementById('nav-cell-0').classList.remove('current');
+            document.getElementById(`pane-${savedIndex}`).style.display = 'block';
+            document.getElementById(`nav-cell-${savedIndex}`).classList.add('current');
+            currentIndex = savedIndex;
+        }
+    } catch (_) {}
     function persistBuffer() {
         try { localStorage.setItem(storageKey, JSON.stringify(buffer)); } catch (_) {}
     }
@@ -371,6 +388,7 @@ ob_start();
                 headers: { 'Cache-Control': 'no-store' }
             });
             const data = await res.json();
+            if (redirectAfterForcedLogout(res)) return;
             if (data.ok && data.state) {
                 remainingSeconds = parseInt(data.state.remaining_seconds, 10);
                 serverSyncEpoch = Date.now();
@@ -395,6 +413,7 @@ ob_start();
         currentIndex = idx;
         document.getElementById(`pane-${currentIndex}`).style.display = 'block';
         document.getElementById(`nav-cell-${currentIndex}`).classList.add('current');
+        try { localStorage.setItem(indexKey, String(idx)); } catch (_) {}
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -429,6 +448,7 @@ ob_start();
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
+            if (redirectAfterForcedLogout(res)) return null;
             if (!res.ok) {
                 throw new Error(data.message || 'Gagal menyimpan.');
             }
@@ -888,6 +908,7 @@ ob_start();
                 }
             });
             const data = await res.json();
+            if (redirectAfterForcedLogout(res)) return;
             if (!res.ok) throw new Error(data.message || 'Gagal mengirim ujian.');
             try { localStorage.removeItem(storageKey); } catch (_) {}
             window.location.href = data.redirect || `/student/exam/${sessionId}/result`;
@@ -920,6 +941,7 @@ ob_start();
                 }
             });
             const data = await res.json();
+            if (redirectAfterForcedLogout(res)) return;
             try { localStorage.removeItem(storageKey); } catch (_) {}
             window.location.href = data.redirect || `/student/exam/${sessionId}/result`;
         } catch (_) {

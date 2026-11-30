@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use PDO;
+use App\Core\Database;
 use App\Core\HttpException;
 
 final class MonitoringService
@@ -321,6 +322,122 @@ final class MonitoringService
             'reason' => $reason,
             'mode' => 'resume_last_answers',
         ]);
+    }
+
+    public function resetLogin(int $sessionId, int $proctorUserId, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw new HttpException(422, 'Alasan reset login wajib diisi.');
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes, e.closes_at,
+                    st.user_id, (e.closes_at > NOW()) AS window_open
+             FROM exam_sessions s
+             JOIN exams e ON e.id = s.exam_id
+             JOIN students st ON st.id = s.student_id
+             WHERE s.id = ?"
+        );
+        $stmt->execute([$sessionId]);
+        $session = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$session) {
+            throw new HttpException(404, 'Sesi tidak ditemukan.');
+        }
+        if ($session['status'] === 'submitted') {
+            throw new HttpException(409, 'Ujian sudah selesai disubmit dan tidak perlu reset login.');
+        }
+        if ((int)$session['window_open'] !== 1) {
+            throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
+        }
+
+        Database::transaction(function (PDO $db) use ($session, $sessionId, $reason): void {
+            $db->prepare('UPDATE users SET last_login_at = NULL WHERE id = ?')
+                ->execute([(int)$session['user_id']]);
+            $db->prepare(
+                "UPDATE exam_sessions
+                 SET status = 'in_progress',
+                     device_hash = NULL,
+                     ends_at = CASE
+                         WHEN ends_at > NOW() THEN ends_at
+                         ELSE LEAST(DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)
+                     END,
+                     last_heartbeat_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = ?"
+            )->execute([(int)$session['duration_minutes'], $session['closes_at'], $sessionId]);
+
+            $this->audit->log('monitoring.reset_login', 'exam_sessions', $sessionId, [
+                'exam_id' => (int)$session['exam_id'],
+                'student_id' => (int)$session['student_id'],
+                'reason' => $reason,
+                'mode' => 'logout_keep_progress',
+            ]);
+        });
+    }
+
+    public function resetHard(int $sessionId, int $proctorUserId, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw new HttpException(422, 'Alasan reset paksa wajib diisi.');
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT s.id, s.exam_id, s.student_id, e.duration_minutes, e.closes_at,
+                    st.user_id, (e.closes_at > NOW()) AS window_open
+             FROM exam_sessions s
+             JOIN exams e ON e.id = s.exam_id
+             JOIN students st ON st.id = s.student_id
+             WHERE s.id = ?"
+        );
+        $stmt->execute([$sessionId]);
+        $session = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$session) {
+            throw new HttpException(404, 'Sesi tidak ditemukan.');
+        }
+        if ((int)$session['window_open'] !== 1) {
+            throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
+        }
+
+        Database::transaction(function (PDO $db) use ($session, $sessionId, $reason): void {
+            $db->prepare('UPDATE users SET last_login_at = NULL WHERE id = ?')
+                ->execute([(int)$session['user_id']]);
+            $db->prepare(
+                'DELETE a FROM answers a
+                 JOIN exam_session_questions sq ON sq.id = a.session_question_id
+                 WHERE sq.session_id = ?'
+            )->execute([$sessionId]);
+            $db->prepare('DELETE FROM cheat_events WHERE session_id = ?')->execute([$sessionId]);
+            $db->prepare('DELETE FROM proctor_shots WHERE session_id = ?')->execute([$sessionId]);
+
+            $db->prepare(
+                "UPDATE exam_sessions
+                 SET status = 'in_progress',
+                     submitted_at = NULL,
+                     score = NULL,
+                     correct_count = 0,
+                     answered_count = 0,
+                     warning_count = 0,
+                     flagged_for_review = 0,
+                     device_hash = NULL,
+                     proctor_notes = NULL,
+                     ends_at = CASE
+                         WHEN ends_at > NOW() THEN ends_at
+                         ELSE LEAST(DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)
+                     END,
+                     last_heartbeat_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = ?"
+            )->execute([(int)$session['duration_minutes'], $session['closes_at'], $sessionId]);
+
+            $this->audit->log('monitoring.reset_hard', 'exam_sessions', $sessionId, [
+                'exam_id' => (int)$session['exam_id'],
+                'student_id' => (int)$session['student_id'],
+                'reason' => $reason,
+                'mode' => 'wipe_answers_scores_keep_session',
+            ]);
+        });
     }
 
     public function updateAttendance(int $examId, int $studentId, string $status, ?string $notes = null): void

@@ -694,4 +694,46 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString($className . ' (nonaktif)', $output);
         $this->assertStringContainsString('value="' . $inactiveClassId . '" checked', $output);
     }
+
+    public function testForceDeleteRemovesActiveExamWithSessionsAndAnswers(): void
+    {
+        $classId = (int)$this->db->query("SELECT class_id FROM exam_classes WHERE exam_id = {$this->examId} LIMIT 1")->fetchColumn();
+        $studentId = (int)$this->db->query("SELECT id FROM students WHERE class_id = {$classId} LIMIT 1")->fetchColumn();
+        $this->db->prepare(
+            "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, device_hash)
+             VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 30 MINUTE), 'device-force')"
+        )->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+        $this->db->prepare(
+            "INSERT INTO exam_session_questions (session_id, question_id, display_order, points, question_type_snapshot, question_text_snapshot)
+             VALUES (?, ?, 1, 1.00, 'essay', 'Soal uji hapus paksa')"
+        )->execute([$sessionId, $this->questionId]);
+        $sessionQuestionId = (int)$this->db->lastInsertId();
+        $this->db->prepare(
+            "INSERT INTO answers (session_question_id, answer_text, is_correct, awarded_points)
+             VALUES (?, 'Jawaban uji hapus paksa', 1, 1.00)"
+        )->execute([$sessionQuestionId]);
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}/delete", ['force' => '1']));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $this->assertStringContainsString('dihapus permanen', (string)($_SESSION['flash_success'] ?? ''));
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM exams WHERE id = {$this->examId}")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM exam_sessions WHERE exam_id = {$this->examId}")->fetchColumn());
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM answers WHERE session_question_id = {$sessionQuestionId}")->fetchColumn());
+    }
+
+    public function testForceDeleteIsAdminOnly(): void
+    {
+        $subjectId = (int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn();
+        $this->actAsTeacherWithSubject($subjectId);
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/delete", ['force' => '1']));
+            $this->fail('Hapus paksa harus ditolak untuk guru.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->statusCode);
+        }
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
 }

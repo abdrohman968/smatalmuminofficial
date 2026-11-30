@@ -135,6 +135,39 @@ final class MonitoringWebRoutesTest extends TestCase
         }
     }
 
+    private function hardResetMarker(): int
+    {
+        return (int)$this->db->query(
+            "SELECT COALESCE(MAX(id), 0) FROM activity_logs
+             WHERE action = 'monitoring.reset_hard'
+               AND entity_type = 'exam_sessions'
+               AND entity_id = {$this->sessionId}"
+        )->fetchColumn();
+    }
+
+    private function sessionUserId(): int
+    {
+        $stmt = $this->db->prepare(
+            'SELECT st.user_id FROM exam_sessions s JOIN students st ON st.id = s.student_id WHERE s.id = ?'
+        );
+        $stmt->execute([$this->sessionId]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    private function addAnsweredSnapshot(int $sessionId): void
+    {
+        $questionId = (int)$this->db->query('SELECT id FROM questions LIMIT 1')->fetchColumn();
+        $this->db->prepare(
+            "INSERT INTO exam_session_questions (session_id, question_id, display_order, points, question_type_snapshot, question_text_snapshot)
+             VALUES (?, ?, 1, 10.00, 'essay', 'Soal uji reset Monitoring')"
+        )->execute([$sessionId, $questionId]);
+        $sessionQuestionId = (int)$this->db->lastInsertId();
+        $this->db->prepare(
+            "INSERT INTO answers (session_question_id, answer_text, is_correct, awarded_points)
+             VALUES (?, 'Jawaban uji reset', 1, 10.00)"
+        )->execute([$sessionQuestionId]);
+    }
+
     private function getJson(string $path): array
     {
         Response::$lastJsonData = null;
@@ -355,6 +388,106 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringContainsString($fullName, $output);
     }
 
+    public function testResetLoginForcesLogoutButKeepsAnswersAndScore(): void
+    {
+        $userId = $this->sessionUserId();
+        $marker = '2026-11-30 09:00:00';
+        $hardResetMarker = $this->hardResetMarker();
+        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([$marker, $userId]);
+        $this->addAnsweredSnapshot($this->sessionId);
+        $this->db->prepare(
+            "UPDATE exam_sessions SET answered_count = 1, score = 80.00, max_score = 100.00, device_hash = 'device-lama'
+             WHERE id = ?"
+        )->execute([$this->sessionId]);
+
+        Response::$lastJsonData = null;
+        $this->post("/api/monitoring/sessions/{$this->sessionId}/reset-login", ['reason' => 'Uji logout paksa']);
+
+        $this->assertTrue((bool)(Response::$lastJsonData['ok'] ?? false));
+        $this->assertNull($this->db->query("SELECT last_login_at FROM users WHERE id = {$userId}")->fetchColumn());
+        $session = $this->db->query("SELECT status, device_hash, score, answered_count FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertNull($session['device_hash']);
+        $this->assertEquals(80, (float)$session['score']);
+        $this->assertSame(1, (int)$session['answered_count']);
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM answers a JOIN exam_session_questions sq ON sq.id = a.session_question_id WHERE sq.session_id = {$this->sessionId}")->fetchColumn());
+        $this->assertSame($hardResetMarker, $this->hardResetMarker(), 'Reset login tidak boleh mengganti penanda reset paksa.');
+
+        $_SESSION['user'] = [
+            'id' => $userId,
+            'username' => 'siswa-reset-login',
+            'name' => 'Siswa Reset Login',
+            'role' => 'student',
+            'login_marker' => $marker,
+        ];
+        $_SESSION['last_activity'] = time();
+
+        try {
+            $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/student/dashboard']));
+            $this->fail('Marker login yang berubah harus mengeluarkan siswa.');
+        } catch (HttpException $e) {
+            $this->assertSame(401, $e->statusCode);
+            $this->assertStringContainsString('Sesi login diakhiri pengawas', $e->getMessage());
+        }
+    }
+
+    public function testResetHardWipesAnswersAndScoreButKeepsSession(): void
+    {
+        $userId = $this->sessionUserId();
+        $hardResetMarker = $this->hardResetMarker();
+        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute(['2026-11-30 09:10:00', $userId]);
+        $this->addAnsweredSnapshot($this->sessionId);
+        $this->db->prepare(
+            "UPDATE exam_sessions
+             SET status = 'submitted', submitted_at = NOW(), score = 80.00, max_score = 100.00,
+                 answered_count = 1, correct_count = 1, flagged_for_review = 1
+             WHERE id = ?"
+        )->execute([$this->sessionId]);
+
+        Response::$lastJsonData = null;
+        $this->post("/api/monitoring/sessions/{$this->sessionId}/reset-hard", ['reason' => 'Soal bocor']);
+
+        $this->assertTrue((bool)(Response::$lastJsonData['ok'] ?? false));
+        $this->assertNull($this->db->query("SELECT last_login_at FROM users WHERE id = {$userId}")->fetchColumn());
+        $session = $this->db->query(
+            "SELECT status, score, correct_count, answered_count, flagged_for_review, submitted_at
+             FROM exam_sessions WHERE id = {$this->sessionId}"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertNull($session['score']);
+        $this->assertSame(0, (int)$session['correct_count']);
+        $this->assertSame(0, (int)$session['answered_count']);
+        $this->assertSame(0, (int)$session['flagged_for_review']);
+        $this->assertNull($session['submitted_at']);
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM answers a JOIN exam_session_questions sq ON sq.id = a.session_question_id WHERE sq.session_id = {$this->sessionId}")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exam_session_questions WHERE session_id = {$this->sessionId}")->fetchColumn());
+        $this->assertGreaterThan($hardResetMarker, $this->hardResetMarker(), 'Reset paksa harus mengganti penanda reset paksa.');
+    }
+
+    public function testBulkResetLoginAndHardRespectSelectedSessions(): void
+    {
+        $userId = $this->sessionUserId();
+        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute(['2026-11-30 09:20:00', $userId]);
+        $this->db->prepare("UPDATE exam_sessions SET status = 'expired' WHERE id = ?")->execute([$this->sessionId]);
+
+        $this->post('/admin/monitoring/reset-login-selected', ['session_ids' => (string)$this->sessionId]);
+
+        $this->assertSame('/admin/monitoring', Response::$lastRedirect);
+        $this->assertSame('in_progress', $this->db->query("SELECT status FROM exam_sessions WHERE id = {$this->sessionId}")->fetchColumn());
+        $this->assertNull($this->db->query("SELECT last_login_at FROM users WHERE id = {$userId}")->fetchColumn());
+
+        $this->addAnsweredSnapshot($this->sessionId);
+        $this->db->prepare('UPDATE exam_sessions SET score = 95.00, answered_count = 1 WHERE id = ?')->execute([$this->sessionId]);
+
+        $this->post('/admin/monitoring/reset-hard-selected', ['session_ids' => (string)$this->sessionId]);
+
+        $this->assertSame('/admin/monitoring', Response::$lastRedirect);
+        $session = $this->db->query("SELECT status, score, answered_count FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertNull($session['score']);
+        $this->assertSame(0, (int)$session['answered_count']);
+    }
+
     public function testSubjectFilterUsesSessionFromThatSubject(): void
     {
         $subjectId = (int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn();
@@ -390,19 +523,17 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('Monitoring Other Subject Exam', $output);
     }
 
-    public function testBulkResetCheckboxOnlyForExpiredOrCancelledSessions(): void
+    public function testBulkResetCheckboxCoversActiveAndClosedSessions(): void
     {
-        ob_start();
-        $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring']));
-        $output = (string)ob_get_clean();
-        $this->assertStringNotContainsString('class="row-check" value="' . $this->sessionId . '"', $output);
+        foreach (['in_progress', 'submitted', 'expired', 'cancelled'] as $status) {
+            $this->db->prepare('UPDATE exam_sessions SET status = ? WHERE id = ?')
+                ->execute([$status, $this->sessionId]);
 
-        $this->db->prepare("UPDATE exam_sessions SET status = 'expired' WHERE id = ?")->execute([$this->sessionId]);
-
-        ob_start();
-        $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring']));
-        $output = (string)ob_get_clean();
-        $this->assertStringContainsString('class="row-check" value="' . $this->sessionId . '"', $output);
+            ob_start();
+            $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring']));
+            $output = (string)ob_get_clean();
+            $this->assertStringContainsString('class="row-check" value="' . $this->sessionId . '"', $output, "Status {$status} harus bisa dicentang.");
+        }
     }
 }
 

@@ -102,7 +102,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `2026_11_29_000072_store_local_timezone.php`, dan
   `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (324 tests, 1873 assertions)`);
+- `php vendor/bin/phpunit` lulus (`OK (333 tests, 1932 assertions)`);
 - cache-buster aset `app.css?v=20261130d` dan `app.js?v=20261129a` sudah
   terpasang di layout admin dan siswa mengikuti perubahan pada catatan
   `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`; catatan
@@ -155,6 +155,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Soal berarah `Pernyataan yang paling tepat` atau `Pernyataan tersebut kurang tepat karena` dengan opsi A-E dan kunci B terbaca sebagai PG, bukan Benar/Salah, di Word dan Excel (catatan `80`)
 - [ ] Create jadwal diarahkan ke daftar kartu, token 6-8 karakter tampil di flash dan kartu, soal Bank Soal per kelas tersinkron, dan label tombol berbunyi `Simpan Jadwal & Token` (catatan `81`)
 - [ ] Jadwal kelas 12 yang mencentang XII A dan XII B hanya memuat satu set 45 butir, bukan 90 butir berlipat, sedangkan jadwal lama yang sudah dipakai siswa tidak diubah (catatan `82`)
+- [ ] Sesi baru hanya memuat soal kelas siswa dan soal bersama hasil penggabungan, jadwal aktif memiliki tombol `Hapus Paksa` dengan konfirmasi, dan Monitoring menyediakan `Reset Login` serta `Reset Paksa` yang tetap mengembalikan siswa ke jadwal yang sama (catatan `83`)
 - [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
 - [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
 - [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai

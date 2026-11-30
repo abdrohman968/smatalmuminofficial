@@ -216,4 +216,65 @@ final class StudentExamEngineTest extends TestCase
         $again = $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'Device-A');
         $this->assertSame($sessionId, (int)$again['id']);
     }
+
+    public function testPoolKeepsOnlyStudentClassQuestionsButAllowsIdenticalSharedQuestion(): void
+    {
+        $suffix = strtoupper(substr(uniqid(), -8));
+        $adminId = (int)$this->db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn();
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $majorId = (int)$this->db->query('SELECT id FROM majors LIMIT 1')->fetchColumn();
+        $classA = (int)$this->db->query("SELECT class_id FROM students WHERE id = {$this->studentId}")->fetchColumn();
+
+        $this->db->prepare("INSERT INTO classes (major_id, name, academic_year, grade_level, is_active) VALUES (?, ?, '2026/2027', 11, 1)")
+            ->execute([$majorId, 'Kelas Fix83 B ' . $suffix]);
+        $classB = (int)$this->db->lastInsertId();
+
+        $this->db->prepare("INSERT INTO users (username, full_name, password_hash, role, is_active) VALUES (?, ?, ?, 'student', 1)")
+            ->execute(['fix83_b_' . strtolower($suffix), 'Siswa Kelas B ' . $suffix, password_hash('Pass123!', PASSWORD_DEFAULT)]);
+        $userB = (int)$this->db->lastInsertId();
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([$userB, $classB, 'F83B' . $suffix]);
+        $studentB = (int)$this->db->lastInsertId();
+
+        $sharedText = 'Soal bersama Fix83 ' . $suffix;
+        $uniqueText = 'Soal khusus kelas A Fix83 ' . $suffix;
+
+        $insertQuestion = $this->db->prepare(
+            "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, ?, 'single_choice', ?, 2.00, 1)"
+        );
+        $insertQuestion->execute([$subjectId, $classA, $adminId, $sharedText]);
+        $sharedA = (int)$this->db->lastInsertId();
+        $insertQuestion->execute([$subjectId, $classB, $adminId, $sharedText]);
+        $sharedB = (int)$this->db->lastInsertId();
+        $insertQuestion->execute([$subjectId, $classA, $adminId, $uniqueText]);
+        $onlyA = (int)$this->db->lastInsertId();
+
+        $insertOption = $this->db->prepare(
+            "INSERT INTO question_options (question_id, option_key, option_text, is_correct) VALUES (?, 'A', ?, 1)"
+        );
+        $insertOption->execute([$sharedA, 'Jawaban bersama']);
+        $insertOption->execute([$sharedB, 'Jawaban bersama']);
+        $insertOption->execute([$onlyA, 'Jawaban khusus A']);
+
+        $this->db->prepare(
+            "INSERT INTO exams (subject_id, created_by, title, duration_minutes, opens_at, closes_at, status)
+             VALUES (?, ?, ?, 60, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 'published')"
+        )->execute([$subjectId, $adminId, 'Ujian Isolasi Kelas Fix83 ' . $suffix]);
+        $examId = (int)$this->db->lastInsertId();
+        $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$examId, $classA]);
+        $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$examId, $classB]);
+
+        // Fix 82 menyimpan satu versi soal identik, yaitu milik kelas A.
+        $insertPool = $this->db->prepare('INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 2.00)');
+        $insertPool->execute([$examId, $sharedA]);
+        $insertPool->execute([$examId, $onlyA]);
+
+        $token = $this->tokenService->issue($examId, $adminId);
+        $session = $this->examService->startOrResume($studentB, $examId, $token, '127.0.0.1', 'PHPUnit Fix83');
+        $questions = $this->examService->questionsForStudent((int)$session['id'], $studentB);
+        $texts = array_map(static fn (array $q): string => (string)$q['question_text'], $questions);
+
+        $this->assertSame([$sharedText], $texts);
+    }
 }

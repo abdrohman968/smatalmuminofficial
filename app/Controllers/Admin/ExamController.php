@@ -17,6 +17,7 @@ use App\Repositories\ClassRepository;
 use App\Services\TokenService;
 use App\Services\AuditService;
 use App\Services\TeacherScope;
+use App\Services\QuestionFingerprint;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -196,7 +197,7 @@ final class ExamController
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $optionsByQuestion = $this->optionsByQuestion(array_map(
+        $optionsByQuestion = QuestionFingerprint::optionsByQuestion($this->db, array_map(
             static fn (array $row): int => (int)$row['id'],
             $rows
         ));
@@ -204,7 +205,7 @@ final class ExamController
         $pool = [];
         $seen = [];
         foreach ($rows as $row) {
-            $fingerprint = $this->questionFingerprint($row, $optionsByQuestion[(int)$row['id']] ?? []);
+            $fingerprint = QuestionFingerprint::of($row, $optionsByQuestion[(int)$row['id']] ?? []);
             if (isset($seen[$fingerprint])) {
                 continue;
             }
@@ -215,56 +216,6 @@ final class ExamController
         }
 
         return $pool;
-    }
-
-    /**
-     * @param array<int, int> $questionIds
-     * @return array<int, array<int, array<string, mixed>>>
-     */
-    private function optionsByQuestion(array $questionIds): array
-    {
-        if ($questionIds === []) {
-            return [];
-        }
-
-        $placeholders = implode(',', array_fill(0, count($questionIds), '?'));
-        $stmt = $this->db->prepare(
-            "SELECT question_id, option_key, option_text, match_text, is_correct
-             FROM question_options WHERE question_id IN ({$placeholders})
-             ORDER BY question_id ASC, option_key ASC"
-        );
-        $stmt->execute($questionIds);
-
-        $grouped = [];
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $grouped[(int)$row['question_id']][] = [
-                'key' => (string)$row['option_key'],
-                'text' => (string)$row['option_text'],
-                'match' => $row['match_text'] === null ? null : (string)$row['match_text'],
-                'correct' => (int)$row['is_correct'],
-            ];
-        }
-
-        return $grouped;
-    }
-
-    /**
-     * @param array<string, mixed> $row
-     * @param array<int, array<string, mixed>> $options
-     */
-    private function questionFingerprint(array $row, array $options): string
-    {
-        $text = html_entity_decode((string)$row['question_text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = preg_replace('/\s+/u', ' ', trim($text)) ?? '';
-
-        $payload = [
-            'type' => (string)$row['question_type'],
-            'text' => $text,
-            'points' => round((float)($row['default_points'] ?? 0), 2),
-            'options' => $options,
-        ];
-
-        return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     private function activeToken(int $examId): ?string
@@ -679,11 +630,24 @@ final class ExamController
 
         TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
 
-        $result = $this->exams->deleteOrArchive((int)$id);
+        $force = (string)$request->input('force') === '1';
+        if ($force && (string)$user['role'] !== 'admin') {
+            throw new HttpException(403, 'Hapus paksa hanya untuk administrator.');
+        }
 
-        $this->audit->log('exams.delete', 'exams', (int)$id, ['action' => $result]);
+        $result = $force
+            ? $this->exams->forceDelete((int)$id)
+            : $this->exams->deleteOrArchive((int)$id);
 
-        if ($result === 'archived') {
+        $this->audit->log('exams.delete', 'exams', (int)$id, [
+            'action' => $result,
+            'force' => $force,
+            'title' => (string)$exam['title'],
+        ]);
+
+        if ($result === 'force_deleted') {
+            $_SESSION['flash_success'] = 'Jadwal beserta seluruh sesi, jawaban, nilai, dan token peserta dihapus permanen.';
+        } elseif ($result === 'archived') {
             $_SESSION['flash_success'] = 'Ujian memiliki riwayat peserta; status diubah ke arsip demi integritas data.';
         } else {
             $_SESSION['flash_success'] = 'Ujian dihapus permanen.';
