@@ -924,6 +924,56 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
     }
 
+    public function testLowercaseLetterPairListStaysInsideOneQuestion(): void
+    {
+        $path = $this->createParagraphDocx('pasangan_huruf.docx', [
+            'Perhatikan pasangan organisasi berikut !',
+            'a) FIBA - bola voli indonesia',
+            'b) FIFA - Bola voli dunia',
+            'c) FIVB - Bola voli dunia',
+            'd) PBVSI - Bola basket indonesia',
+            'e) PERBASI - Sepak bola Indonesia',
+            'Pasangan yang tepat adalah...',
+            'A. a',
+            'B. b',
+            'C. c',
+            'D. d',
+            'E. e',
+            'Kunci: C',
+        ], 'SOAL PJOK URUTAN.docx');
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK URUTAN.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(1, $preview['total_rows']);
+        $this->assertSame(1, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+
+        $row = $preview['valid_rows'][0];
+        $stem = strip_tags((string)$row['question_text']);
+        foreach ([
+            'FIBA - bola voli indonesia',
+            'FIFA - Bola voli dunia',
+            'FIVB - Bola voli dunia',
+            'PBVSI - Bola basket indonesia',
+            'PERBASI - Sepak bola Indonesia',
+            'Pasangan yang tepat adalah',
+        ] as $fragment) {
+            $this->assertStringContainsString($fragment, $stem);
+        }
+        $this->assertSame('single_choice', $row['question_type']);
+        $this->assertSame(['A', 'B', 'C', 'D', 'E'], array_column($row['options'], 'option_key'));
+        $this->assertSame('C', $row['correct_answer']);
+
+        foreach ($preview['warnings'] as $warning) {
+            $this->assertStringNotContainsString('Tidak ada kunci jawaban', $warning);
+        }
+    }
+
     public function testUploadErrorMentionsPhpLimit(): void
     {
         $this->expectException(HttpException::class);

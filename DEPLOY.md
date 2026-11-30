@@ -102,11 +102,11 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `2026_11_29_000072_store_local_timezone.php`, dan
   `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (321 tests, 1839 assertions)`);
+- `php vendor/bin/phpunit` lulus (`OK (322 tests, 1852 assertions)`);
 - cache-buster aset `app.css?v=20261130d` dan `app.js?v=20261129a` sudah
   terpasang di layout admin dan siswa mengikuti perubahan pada catatan
   `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`; catatan
-  `36`, `39`, `75`, `76`, dan `78` tidak mengubah aset;
+  `36`, `39`, `75`, `76`, `78`, dan `79` tidak mengubah aset;
 - tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
   tetap menempel ke kanan tanpa overflow pada layar 390 px (catatan `33` dan `35`);
 - route `GET /admin/questions/import/template/word` ikut terdeploy dan tombol
@@ -151,6 +151,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Impor soal berhasil diarahkan ke daftar soal kelas tujuan, atau ke sub folder mapel bila tidak memilih kelas, bukan ke dashboard Bank Soal
 - [ ] Impor Word dengan daftar pernyataan bernomor setelah `Perhatikan Pernyataan berikut!` terbaca sebagai satu soal, bukan beberapa soal baru
 - [ ] Impor Word dengan daftar bernomor, pertanyaan, opsi, dan kunci terbaca sebagai satu soal walaupun pembukanya bukan kata `Pernyataan` (catatan `78`)
+- [ ] Impor Word dengan butir `a)` sampai `e)` terbaca sebagai isi soal, bukan opsi; opsi A-E dan kunci tetap terbaca (catatan `79`)
 - [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
 - [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
 - [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai

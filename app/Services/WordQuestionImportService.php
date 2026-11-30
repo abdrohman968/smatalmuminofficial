@@ -709,10 +709,10 @@ final class WordQuestionImportService
     /**
      * Tandai daftar bernomor yang menjadi isi satu soal.
      *
-     * Pola yang dicari: kalimat pembuka, butir 1), 2), 3) berurutan tanpa
-     * diselingi opsi, lalu area pertanyaan atau kunci. Pola ini berlaku untuk
-     * pernyataan, tindakan, pasangan, urutan, dan daftar sejenisnya sehingga
-     * deteksi tidak bergantung pada kata pembuka tertentu.
+     * Pola yang dicari: kalimat pembuka, butir 1), 2), 3) atau a), b), c)
+     * berurutan tanpa diselingi nomor soal, lalu area pertanyaan atau kunci.
+     * Pola ini berlaku untuk pernyataan, tindakan, pasangan, urutan, dan daftar
+     * sejenisnya sehingga deteksi tidak bergantung pada kata pembuka tertentu.
      *
      * @param array<int, array<string, mixed>> $blocks
      * @return array<int, string>
@@ -810,6 +810,12 @@ final class WordQuestionImportService
         if (preg_match('/^\s*\(\s*(\d{1,3})\s*\)\s*(?!\d)/u', $plain, $m) === 1) {
             return (int)$m[1];
         }
+        if (preg_match('/^\s*([a-h])\s*[.):-]\s*/u', $plain, $m) === 1) {
+            return ord($m[1]) - ord('a') + 1;
+        }
+        if (preg_match('/^\s*\(\s*([a-h])\s*\)\s*/u', $plain, $m) === 1) {
+            return ord($m[1]) - ord('a') + 1;
+        }
 
         return null;
     }
@@ -858,8 +864,11 @@ final class WordQuestionImportService
                 $statementMode = false;
             }
             if (($isStatementItem || ($statementMode && $start !== null)) && $current !== null) {
-                // Nomor pada daftar di dalam soal bukan nomor soal baru.
-                $current['items'][] = $block;
+                // Nomor atau huruf pada daftar di dalam soal bukan nomor soal
+                // baru dan bukan opsi jawaban.
+                $statementBlock = $block;
+                $statementBlock['_statement_item'] = true;
+                $current['items'][] = $statementBlock;
                 $current['images'] = array_merge($current['images'], (array)($block['images'] ?? []));
                 continue;
             }
@@ -988,6 +997,7 @@ final class WordQuestionImportService
             . '(?:pernyataan|data|informasi|tabel|grafik|diagram|teks|bacaan|gambar|'
             . 'tindakan|pasangan|urutan|langkah|proses|kegiatan|peristiwa|situasi|'
             . 'contoh|bagian|unsur|fakta|kriteria|indikator|daftar|keterangan)\s+'
+            . '(?:\p{L}[\p{L}\p{N}\s-]{0,30}\s+)?'
             . '(?:berikut|di\s+bawah|di\s+atas)(?:\s+ini)?\b/iu',
             $plain
         ) === 1;
@@ -1260,7 +1270,9 @@ final class WordQuestionImportService
                 continue;
             }
 
-            $option = $this->matchOptionStart($blockText, $blockInner);
+            $option = empty($block['_statement_item'])
+                ? $this->matchOptionStart($blockText, $blockInner)
+                : null;
             if ($option !== null) {
                 $optionCandidates[] = [
                     'letter' => $option['letter'],
