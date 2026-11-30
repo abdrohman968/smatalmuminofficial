@@ -28,14 +28,18 @@ final class ExamService
     {
         $this->db->beginTransaction();
         try {
-            // Kunci ujian lebih dulu agar urutan lock sama dengan perubahan
-            // konfigurasi/status di ExamRepository (ujian -> sesi aktif).
-            $examLock = $this->db->prepare('SELECT id FROM exams WHERE id = ? FOR UPDATE');
-            $examLock->execute([$examId]);
-            if (!$examLock->fetchColumn()) {
-                throw new HttpException(403, 'Ujian tidak tersedia untuk kelas Anda.');
+            // Guard konkurensi per siswa: dua request start bersamaan (klik ganda/
+            // refresh/retry/perangkat berbeda) harus menunggu lock yang sama.
+            // Lock baris siswa memserialisasi start/resume untuk siswa ini saja;
+            // siswa lain pada ujian yang sama tidak terblokir.
+            $studentLock = $this->db->prepare('SELECT id, class_id FROM students WHERE id = ? FOR UPDATE');
+            $studentLock->execute([$studentId]);
+            $studentRow = $studentLock->fetch();
+            if (!$studentRow) {
+                throw new HttpException(404, 'Data siswa tidak ditemukan.');
             }
 
+            // Setelah lock siswa, periksa ulang sesi berdasarkan exam_id + student_id.
             $existing = $this->db->prepare("SELECT id, status FROM exam_sessions WHERE exam_id = ? AND student_id = ? FOR UPDATE");
             $existing->execute([$examId, $studentId]);
             $sessions = $existing->fetchAll();
@@ -53,6 +57,14 @@ final class ExamService
                     $this->db->commit();
                     return $this->sessionState((int)$session['id'], $studentId);
                 }
+            }
+
+            // Lock ujian hanya pada jalur pembuatan sesi baru. Resume in_progress
+            // tidak mengunci ujian sehingga siswa lain tidak terserialisasi.
+            $examLock = $this->db->prepare('SELECT id FROM exams WHERE id = ? FOR UPDATE');
+            $examLock->execute([$examId]);
+            if (!$examLock->fetchColumn()) {
+                throw new HttpException(403, 'Ujian tidak tersedia untuk kelas Anda.');
             }
 
             $examStmt = $this->db->prepare("SELECT e.* FROM exams e JOIN students s ON s.class_id IS NOT NULL JOIN exam_classes ec ON ec.exam_id=e.id AND ec.class_id=s.class_id WHERE e.id=? AND s.id=? AND e.status='published' LIMIT 1");
