@@ -83,14 +83,10 @@ final class ExamWebRoutesTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->db->prepare("DELETE FROM exam_tokens WHERE exam_id = ?")->execute([$this->examId]);
-        $this->db->prepare("DELETE FROM exam_question_pool WHERE exam_id = ?")->execute([$this->examId]);
-        $this->db->prepare("DELETE FROM exam_classes WHERE exam_id = ?")->execute([$this->examId]);
+        $this->cleanupExamArtifacts($this->examId);
         $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->examId]);
         if ($this->createdExamId !== null) {
-            $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$this->createdExamId]);
-            $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$this->createdExamId]);
-            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$this->createdExamId]);
+            $this->cleanupExamArtifacts($this->createdExamId);
             $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->createdExamId]);
         }
         $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->questionId]);
@@ -131,6 +127,36 @@ final class ExamWebRoutesTest extends TestCase
             [],
             array_merge(['_csrf' => $this->csrf], $body)
         );
+    }
+
+    private function cleanupExamArtifacts(int $examId): void
+    {
+        $sessionIds = $this->db->prepare('SELECT id FROM exam_sessions WHERE exam_id = ?');
+        $sessionIds->execute([$examId]);
+        $ids = array_map('intval', $sessionIds->fetchAll(PDO::FETCH_COLUMN));
+
+        if ($ids !== []) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $sqIdsStmt = $this->db->prepare("SELECT id FROM exam_session_questions WHERE session_id IN ({$in})");
+            $sqIdsStmt->execute($ids);
+            $sqIds = array_map('intval', $sqIdsStmt->fetchAll(PDO::FETCH_COLUMN));
+
+            if ($sqIds !== []) {
+                $sqIn = implode(',', array_fill(0, count($sqIds), '?'));
+                $this->db->prepare("DELETE FROM answers WHERE session_question_id IN ({$sqIn})")->execute($sqIds);
+                $this->db->prepare("DELETE FROM exam_session_options WHERE session_question_id IN ({$sqIn})")->execute($sqIds);
+            }
+
+            $this->db->prepare("DELETE FROM exam_session_questions WHERE session_id IN ({$in})")->execute($ids);
+            $this->db->prepare("DELETE FROM cheat_events WHERE session_id IN ({$in})")->execute($ids);
+            $this->db->prepare("DELETE FROM proctor_shots WHERE session_id IN ({$in})")->execute($ids);
+            $this->db->prepare("DELETE FROM exam_sessions WHERE id IN ({$in})")->execute($ids);
+        }
+
+        $this->db->prepare('DELETE FROM attendance WHERE exam_id = ?')->execute([$examId]);
+        $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$examId]);
+        $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$examId]);
+        $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$examId]);
     }
 
     private function dispatch(Request $request): string
@@ -218,9 +244,12 @@ final class ExamWebRoutesTest extends TestCase
     public function testCreateModalIgnoresLockedStateFromLastExam(): void
     {
         $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
-        $studentStmt = $this->db->prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1');
+        $studentStmt = $this->db->prepare('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE s.class_id = ? AND u.is_active = 1 LIMIT 1');
         $studentStmt->execute([$classId]);
         $studentId = (int)$studentStmt->fetchColumn();
+        if ($studentId <= 0) {
+            $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+        }
         $this->assertGreaterThan(0, $studentId);
 
         $sessionStmt = $this->db->prepare(
@@ -589,9 +618,12 @@ final class ExamWebRoutesTest extends TestCase
     {
         $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
         $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
-        $studentStmt = $this->db->prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1');
+        $studentStmt = $this->db->prepare('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE s.class_id = ? AND u.is_active = 1 LIMIT 1');
         $studentStmt->execute([$classId]);
         $studentId = (int)$studentStmt->fetchColumn();
+        if ($studentId <= 0) {
+            $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+        }
         $this->assertGreaterThan(0, $studentId);
 
         $sessionStmt = $this->db->prepare(
@@ -695,10 +727,21 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString('value="' . $inactiveClassId . '" checked', $output);
     }
 
-    public function testForceDeleteRemovesActiveExamWithSessionsAndAnswers(): void
+    public function testForceDeleteIsBlockedWhenExamHasExecutionHistory(): void
     {
         $classId = (int)$this->db->query("SELECT class_id FROM exam_classes WHERE exam_id = {$this->examId} LIMIT 1")->fetchColumn();
-        $studentId = (int)$this->db->query("SELECT id FROM students WHERE class_id = {$classId} LIMIT 1")->fetchColumn();
+        $studentId = (int)$this->db->query(
+            "SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE s.class_id = {$classId} AND u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+        if ($studentId <= 0) {
+            $studentId = (int)$this->db->query(
+                'SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1'
+            )->fetchColumn();
+            $sidClass = (int)$this->db->query("SELECT class_id FROM students WHERE id = {$studentId}")->fetchColumn();
+            if ($sidClass > 0) {
+                $this->db->prepare('INSERT IGNORE INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$this->examId, $sidClass]);
+            }
+        }
         $this->db->prepare(
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at, device_hash)
              VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 30 MINUTE), 'device-force')"
@@ -714,13 +757,68 @@ final class ExamWebRoutesTest extends TestCase
              VALUES (?, 'Jawaban uji hapus paksa', 1, 1.00)"
         )->execute([$sessionQuestionId]);
 
-        $this->dispatch($this->post("/admin/exams/{$this->examId}/delete", ['force' => '1']));
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/delete", ['force' => '1']));
+            $this->fail('Force delete harus ditolak untuk ujian yang memiliki riwayat pengerjaan.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('Hapus paksa dinonaktifkan', $e->getMessage());
+            $this->assertStringContainsString('Arsip', $e->getMessage());
+        }
 
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exams WHERE id = {$this->examId}")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exam_sessions WHERE exam_id = {$this->examId}")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM answers WHERE session_question_id = {$sessionQuestionId}")->fetchColumn());
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}/delete"));
         $this->assertSame('/admin/exams', Response::$lastRedirect);
-        $this->assertStringContainsString('dihapus permanen', (string)($_SESSION['flash_success'] ?? ''));
-        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM exams WHERE id = {$this->examId}")->fetchColumn());
-        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM exam_sessions WHERE exam_id = {$this->examId}")->fetchColumn());
-        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM answers WHERE session_question_id = {$sessionQuestionId}")->fetchColumn());
+        $this->assertStringContainsString('arsip', strtolower((string)($_SESSION['flash_success'] ?? '')));
+        $this->assertSame('archived', (string)$this->db->query("SELECT status FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testForceDeleteIsBlockedForPublishedExamWithoutSessions(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/delete", ['force' => '1']));
+            $this->fail('Force delete harus ditolak untuk ujian yang sudah diterbitkan.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('Hapus paksa dinonaktifkan', $e->getMessage());
+        }
+
+        $this->assertSame('published', (string)$this->db->query("SELECT status FROM exams WHERE id = {$this->examId}")->fetchColumn());
+        $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testUpdateQuestionsRejectsEmptyPoolForPublishedExam(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+        $before = (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn();
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/questions", ['question_ids' => []]));
+            $this->fail('Ujian terbit tidak boleh dikosongkan bank soalnya.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('minimal 1 butir soal', $e->getMessage());
+        }
+
+        $after = (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn();
+        $this->assertSame($before, $after);
+        $this->assertSame('published', (string)$this->db->query("SELECT status FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testUpdateQuestionsAllowsEmptyPoolForDraftExam(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'draft' WHERE id = ?")->execute([$this->examId]);
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}/questions", ['question_ids' => []]));
+
+        $this->assertSame("/admin/exams/{$this->examId}/questions", Response::$lastRedirect);
+        $this->assertStringContainsString('Bank soal ujian diperbarui', (string)($_SESSION['flash_success'] ?? ''));
+        $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn());
     }
 
     public function testForceDeleteIsAdminOnly(): void

@@ -214,19 +214,8 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                             Hapus
                         </button>
                     </form>
-                    <?php if ($isAdmin && $sessionsCount > 0): ?>
-                        <form method="post" action="/admin/exams/<?= $examId ?>/delete" class="exam-card-delete-form"
-                              data-confirm="HAPUS PAKSA jadwal ini dan seluruh <?= (int)$sessionsCount ?> sesi peserta? Semua jawaban, nilai, presensi, token, dan log pengawasan akan hilang permanen dan tidak dapat dibatalkan."
-                              data-confirm-title="Hapus Paksa Jadwal dan Nilai?"
-                              data-confirm-ok="Ya, Hapus Permanen"
-                              data-ajax-form>
-                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="force" value="1">
-                            <button type="submit" class="exam-card-btn is-delete">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-                                Hapus Paksa
-                            </button>
-                        </form>
+                    <?php if ($isAdmin && !$isPublished && $sessionsCount === 0): ?>
+                        <?php /* Force delete dinonaktifkan untuk ujian diterbitkan/berriwayat demi keamanan data ujian. */ ?>
                     <?php endif; ?>
                 </div>
             </article>

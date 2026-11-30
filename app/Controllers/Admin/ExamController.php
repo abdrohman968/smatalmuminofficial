@@ -425,6 +425,11 @@ final class ExamController
             array_map('intval', (array)($request->input('question_ids') ?? [])),
             static fn (int $qid): bool => $qid > 0
         )));
+
+        if ((string)($exam['status'] ?? '') === 'published' && $selectedIds === []) {
+            throw new HttpException(422, 'Ujian yang sudah diterbitkan harus memiliki minimal 1 butir soal. Tambahkan soal, atau ubah status ujian ke Draft/Arsip terlebih dahulu sebelum mengosongkan bank soal ujian.');
+        }
+
         $customPoints = (array)($request->input('points') ?? []);
 
         // UI hanya menawarkan soal aktif pada mapel ujian; terapkan juga di server
@@ -633,6 +638,12 @@ final class ExamController
         $force = (string)$request->input('force') === '1';
         if ($force && (string)$user['role'] !== 'admin') {
             throw new HttpException(403, 'Hapus paksa hanya untuk administrator.');
+        }
+
+        $hasExecutionHistory = (int)($exam['sessions_count'] ?? 0) > 0;
+        $isPublished = (string)($exam['status'] ?? '') === 'published';
+        if ($force && ($isPublished || $hasExecutionHistory)) {
+            throw new HttpException(422, 'Hapus paksa dinonaktifkan untuk ujian yang sudah diterbitkan atau memiliki riwayat pengerjaan. Gunakan fitur Arsip agar data ujian, jawaban, dan nilai tetap aman.');
         }
 
         $result = $force
