@@ -19,6 +19,8 @@ $cancelUrl = '/admin/questions/import' . ($cancelQuery !== [] ? '?' . http_build
 $validCount = (int)($result['valid_count'] ?? 0);
 $invalidCount = (int)($result['invalid_count'] ?? 0);
 $totalCount = (int)($result['total_rows'] ?? 0);
+$duplicateRows = (array)($result['duplicate_rows'] ?? []);
+$duplicateCount = count($duplicateRows);
 $isWord = ($result['source'] ?? '') === 'word';
 $warnings = (array)($result['warnings'] ?? []);
 $renderRich = static fn(string $html): string => \App\Services\HtmlSanitizer::sanitize($html);
@@ -50,7 +52,7 @@ $validWidth = max(0, min(100, $validPercent));
         <div class="import-review__intro">
             <p class="import-review__kicker">Hasil validasi berkas</p>
             <h2 id="importReviewTitle">Ringkasan sebelum disimpan</h2>
-            <p><?= $validCount ?> dari <?= $totalCount ?> baris lolos pemeriksaan.</p>
+            <p><?= $validCount ?> dari <?= $totalCount ?> baris siap disimpan<?= $duplicateCount > 0 ? ', ' . $duplicateCount . ' baris duplikat dilewati' : '' ?>.</p>
         </div>
         <div class="import-review__score">
             <strong><?= $validPercent ?>%</strong>
@@ -70,6 +72,11 @@ $validWidth = max(0, min(100, $validPercent));
             <span class="import-metric__label">Baris Valid</span>
             <strong class="import-metric__value"><?= $validCount ?></strong>
             <span class="import-metric__hint">Siap diimpor ke bank soal</span>
+        </article>
+        <article class="import-metric<?= $duplicateCount > 0 ? ' import-metric--duplicate' : '' ?>">
+            <span class="import-metric__label">Duplikat</span>
+            <strong class="import-metric__value"><?= $duplicateCount ?></strong>
+            <span class="import-metric__hint">Sudah ada atau berulang, dilewati saat simpan</span>
         </article>
         <article class="import-metric<?= $invalidCount > 0 ? ' import-metric--issue' : '' ?>">
             <span class="import-metric__label">Baris Bermasalah</span>
@@ -156,11 +163,47 @@ $validWidth = max(0, min(100, $validPercent));
     </div>
 <?php endif; ?>
 
+<?php if ($duplicateCount > 0): ?>
+    <div class="table-card">
+        <div class="import-section-head">
+            <div>
+                <h2>Baris Duplikat</h2>
+                <p>Soal berikut sudah ada di bank soal atau berulang di berkas ini, sehingga tidak akan disimpan.</p>
+            </div>
+            <span class="badge badge-warning"><?= $duplicateCount ?> Baris</span>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="import-col-row">Baris</th>
+                        <th class="import-col-subject">Mapel</th>
+                        <th class="import-col-type">Tipe</th>
+                        <th>Naskah Soal</th>
+                        <th class="import-col-issue">Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($duplicateRows as $row): ?>
+                        <tr>
+                            <td><span class="row-index">#<?= (int)($row['row_index'] ?? 0) ?></span></td>
+                            <td><code class="mono"><?= htmlspecialchars((string)($row['subject_code'] ?? '') ?: '-', ENT_QUOTES, 'UTF-8') ?></code></td>
+                            <td><span class="badge badge-info"><?= htmlspecialchars((string)($row['question_type'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td class="cell-muted"><?= htmlspecialchars(mb_substr(\App\Services\HtmlSanitizer::toPlainText((string)($row['question_text'] ?? '')) ?: '(Kosong)', 0, 100), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars((string)($row['duplicate_reason'] ?? 'Duplikat.'), ENT_QUOTES, 'UTF-8') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="table-card">
     <div class="import-section-head">
         <div>
             <h2>Baris Valid</h2>
-            <p>Butir soal yang lolos seluruh pemeriksaan.</p>
+            <p>Butir soal yang lolos seluruh pemeriksaan dan tidak terdeteksi duplikat.</p>
         </div>
         <span class="badge badge-success"><?= $validCount ?> Siap Simpan</span>
     </div>
@@ -183,7 +226,7 @@ $validWidth = max(0, min(100, $validPercent));
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
                                 </span>
                                 <h3>Tidak Ada Baris Valid</h3>
-                                <p>Perbaiki file Anda lalu unggah ulang.</p>
+                                <p><?= $duplicateCount > 0 ? 'Semua baris valid sudah ada di bank soal atau berulang di berkas ini.' : 'Perbaiki file Anda lalu unggah ulang.' ?></p>
                             </div>
                         </td>
                     </tr>
@@ -245,7 +288,7 @@ $validWidth = max(0, min(100, $validPercent));
     <section class="import-confirm" aria-labelledby="importConfirmTitle">
         <div>
             <h2 id="importConfirmTitle">Konfirmasi Eksekusi Import</h2>
-            <p>Aksi ini menyimpan <strong><?= $validCount ?> butir soal</strong> ke bank soal. Periksa naskah, opsi, dan kunci jawaban di atas sebelum melanjutkan.</p>
+            <p>Aksi ini menyimpan <strong><?= $validCount ?> butir soal</strong> ke bank soal.<?= $duplicateCount > 0 ? ' ' . $duplicateCount . ' baris duplikat akan dilewati.' : '' ?> Periksa naskah, opsi, dan kunci jawaban di atas sebelum melanjutkan.</p>
         </div>
         <form method="post" action="/admin/questions/import/commit" class="import-confirm__actions">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">

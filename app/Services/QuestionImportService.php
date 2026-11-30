@@ -20,7 +20,12 @@ final class QuestionImportService
 {
     private const BATCH_TTL = 6 * 3600;
 
-    public function __construct(private PDO $db, private AuditService $audit) {}
+    private QuestionImportDuplicateDetector $duplicates;
+
+    public function __construct(private PDO $db, private AuditService $audit)
+    {
+        $this->duplicates = new QuestionImportDuplicateDetector($db);
+    }
 
     /** Penjelasan spesifik untuk setiap kode error unggah PHP. */
     private function uploadErrorMessage(int $error): string
@@ -448,10 +453,14 @@ final class QuestionImportService
             }
         }
 
-        // Store valid rows in session with a unique batch_id
+        // Simpan seluruh baris yang lolos validasi struktur. Deteksi duplikat
+        // dijalankan ulang saat commit agar preview lama tidak menjadi izin
+        // menulis soal ganda.
         if (session_status() !== PHP_SESSION_ACTIVE) {
             session_start();
         }
+
+        $classified = $this->duplicates->classify($validRows);
 
         $batchId = bin2hex(random_bytes(16));
         $_SESSION['question_import_batch_' . $batchId] = [
@@ -462,12 +471,15 @@ final class QuestionImportService
         return [
             'batch_id' => $batchId,
             'total_rows' => count($validRows) + count($invalidRows),
-            'valid_count' => count($validRows),
+            'valid_count' => count($classified['valid_rows']),
+            'duplicate_count' => count($classified['duplicate_rows']),
             'invalid_count' => count($invalidRows),
             'sheet_name' => $sheet->getTitle(),
             'header_row' => $candidate['header_row'],
-            'valid_rows' => $validRows,
+            'valid_rows' => $classified['valid_rows'],
+            'duplicate_rows' => $classified['duplicate_rows'],
             'invalid_rows' => $invalidRows,
+            'warnings' => $classified['warnings'],
         ];
     }
 
@@ -615,8 +627,14 @@ final class QuestionImportService
         }
 
         $imported = 0;
+        $skippedDuplicate = 0;
 
-        Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported): void {
+        Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
+            $detector = new QuestionImportDuplicateDetector($db);
+            $classified = $detector->classify($validRows);
+            $skippedDuplicate = count($classified['duplicate_rows']);
+            $rowsToInsert = $classified['valid_rows'];
+
             $insertQ = $db->prepare(
                 "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, explanation, topic, is_active)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -633,7 +651,7 @@ final class QuestionImportService
                 return HtmlSanitizer::toHtml(trim($text));
             };
 
-            foreach ($validRows as $row) {
+            foreach ($rowsToInsert as $row) {
                 $insertQ->execute([
                     $row['subject_id'],
                     !empty($row['class_id']) ? (int)$row['class_id'] : null,
@@ -670,13 +688,20 @@ final class QuestionImportService
         $this->audit->log('questions.import', 'questions', null, [
             'batch_id' => $batchId,
             'imported_count' => $imported,
+            'skipped_duplicate_count' => $skippedDuplicate,
         ]);
 
         $firstRow = $validRows[array_key_first($validRows)] ?? [];
 
+        $message = "Diimpor {$imported} butir soal.";
+        if ($skippedDuplicate > 0) {
+            $message .= " {$skippedDuplicate} duplikat dilewati.";
+        }
+
         return [
             'imported' => $imported,
-            'message' => "Diimpor {$imported} butir soal.",
+            'skipped_duplicate' => $skippedDuplicate,
+            'message' => $message,
             'subject_id' => (int)($firstRow['subject_id'] ?? 0),
             'class_id' => !empty($firstRow['class_id']) ? (int)$firstRow['class_id'] : 0,
         ];

@@ -5504,7 +5504,7 @@ label.upload-zone { cursor: pointer; }
 }
 .import-review__metrics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 10px;
 }
 .import-metric {
@@ -5545,6 +5545,11 @@ label.upload-zone { cursor: pointer; }
     background: #fff6f6;
 }
 .import-metric--issue .import-metric__value { color: #b42318; }
+.import-metric--duplicate {
+    border-color: #f0dfb8;
+    background: #fffaeb;
+}
+.import-metric--duplicate .import-metric__value { color: #8a5a00; }
 
 .import-note {
     display: flex;

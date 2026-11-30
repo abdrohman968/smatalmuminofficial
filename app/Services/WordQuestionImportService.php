@@ -28,6 +28,7 @@ final class WordQuestionImportService
     private const TEMP_TTL = 6 * 3600;
 
     private MediaService $media;
+    private QuestionImportDuplicateDetector $duplicates;
 
     public function __construct(
         private PDO $db,
@@ -35,6 +36,7 @@ final class WordQuestionImportService
         ?MediaService $media = null
     ) {
         $this->media = $media ?? new MediaService();
+        $this->duplicates = new QuestionImportDuplicateDetector($db, $this->media->storageDir());
     }
 
     /**
@@ -163,6 +165,10 @@ final class WordQuestionImportService
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
+
+        // Simpan kandidat struktural; duplikat diperiksa ulang saat commit.
+        $classified = $this->duplicates->classify($validRows);
+
         $_SESSION['question_import_batch_' . $batchId] = [
             'valid_rows' => $validRows,
             'created_at' => time(),
@@ -175,11 +181,17 @@ final class WordQuestionImportService
             'source' => 'word',
             'subject' => $subject,
             'total_rows' => count($rows),
-            'valid_count' => count($validRows),
+            'valid_count' => count($classified['valid_rows']),
+            'duplicate_count' => count($classified['duplicate_rows']),
             'invalid_count' => count($invalidRows),
-            'valid_rows' => $validRows,
+            'valid_rows' => $classified['valid_rows'],
+            'duplicate_rows' => $classified['duplicate_rows'],
             'invalid_rows' => $invalidRows,
-            'warnings' => array_merge($notices, $this->collectWarnings($rows)),
+            'warnings' => array_merge(
+                $notices,
+                $this->collectWarnings($rows),
+                $classified['warnings']
+            ),
             'fallback' => $fallback,
         ];
     }
@@ -216,10 +228,22 @@ final class WordQuestionImportService
         }
 
         $imported = 0;
+        $skippedDuplicate = 0;
         $storedImages = [];
 
         try {
-            Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$storedImages): void {
+            Database::transaction(function (PDO $db) use (
+                $validRows,
+                $createdBy,
+                &$imported,
+                &$skippedDuplicate,
+                &$storedImages
+            ): void {
+                $detector = new QuestionImportDuplicateDetector($db, $this->media->storageDir());
+                $classified = $detector->classify($validRows);
+                $skippedDuplicate = count($classified['duplicate_rows']);
+                $rowsToInsert = $classified['valid_rows'];
+
                 $insertQ = $db->prepare(
                     "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, image_path, explanation, topic, default_points, is_active)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -229,7 +253,7 @@ final class WordQuestionImportService
                      VALUES (?, ?, ?, ?, ?)"
                 );
 
-                foreach ($validRows as $row) {
+                foreach ($rowsToInsert as $row) {
                     $imagePath = null;
                     $imageTemp = (string)($row['image_temp'] ?? '');
                     if ($imageTemp !== '' && is_file($imageTemp)) {
@@ -283,13 +307,20 @@ final class WordQuestionImportService
             'batch_id' => $batchId,
             'source' => 'word',
             'imported_count' => $imported,
+            'skipped_duplicate_count' => $skippedDuplicate,
         ]);
 
         $firstRow = $validRows[array_key_first($validRows)] ?? [];
 
+        $message = "Diimpor {$imported} butir soal dari dokumen Word.";
+        if ($skippedDuplicate > 0) {
+            $message .= " {$skippedDuplicate} duplikat dilewati.";
+        }
+
         return [
             'imported' => $imported,
-            'message' => "Diimpor {$imported} butir soal dari dokumen Word.",
+            'skipped_duplicate' => $skippedDuplicate,
+            'message' => $message,
             'subject_id' => (int)($firstRow['subject_id'] ?? 0),
             'class_id' => !empty($firstRow['class_id']) ? (int)$firstRow['class_id'] : 0,
         ];

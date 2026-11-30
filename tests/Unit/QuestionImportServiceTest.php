@@ -49,6 +49,7 @@ final class QuestionImportServiceTest extends TestCase
     public function testTwoStageImportPreviewAndCommit(): void
     {
         $uniqueQuestionText = 'Berapakah 5 + 7? (Test ' . bin2hex(random_bytes(4)) . ')';
+        $uniqueEssayText = 'Tuliskan rumus Pythagoras! (Test ' . bin2hex(random_bytes(4)) . ')';
 
         // 1. Create temporary spreadsheet with valid and invalid rows
         $spreadsheet = new Spreadsheet();
@@ -61,7 +62,7 @@ final class QuestionImportServiceTest extends TestCase
             // Row 2: Valid Single Choice
             ['MAT-10', 'single_choice', $uniqueQuestionText, '10', '11', '12', '13', '', 'C', '2.0', 'easy', '5 + 7 = 12'],
             // Row 3: Valid Essay
-            ['MAT-10', 'essay', 'Tuliskan rumus Pythagoras!', '', '', '', '', '', '', '5.0', 'medium', 'a^2 + b^2 = c^2'],
+            ['MAT-10', 'essay', $uniqueEssayText, '', '', '', '', '', '', '5.0', 'medium', 'a^2 + b^2 = c^2'],
             // Row 4: Invalid (Subject not found)
             ['XYZ-99', 'single_choice', 'Soal tanpa mapel valid', 'A', 'B', '', '', '', 'A', '1.0', 'easy', ''],
             // Row 5: Invalid (Key mismatch - correct answer 'D' but only A and B provided)

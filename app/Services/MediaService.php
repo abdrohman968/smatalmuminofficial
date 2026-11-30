@@ -22,6 +22,12 @@ final class MediaService
         $this->storageDir = $storageDir ?? (defined('BASE_PATH') ? BASE_PATH . '/storage/uploads/questions' : dirname(__DIR__, 2) . '/storage/uploads/questions');
     }
 
+    /** Direktori fisik tempat gambar soal disimpan. */
+    public function storageDir(): string
+    {
+        return (string)$this->storageDir;
+    }
+
     /**
      * Store uploaded image file and return relative storage filename (e.g. "q_a1b2c3d4.jpg").
      */
