@@ -44,7 +44,11 @@ final class MonitoringWebRoutesTest extends TestCase
         $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
         $subId = (int)$this->db->query("SELECT id FROM subjects LIMIT 1")->fetchColumn();
         $classId = (int)$this->db->query("SELECT id FROM classes LIMIT 1")->fetchColumn();
-        $studentId = (int)$this->db->query("SELECT id FROM students WHERE class_id = {$classId} LIMIT 1")->fetchColumn();
+        $studentId = (int)$this->db->query("SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE s.class_id = {$classId} AND u.is_active = 1 LIMIT 1")->fetchColumn();
+        if ($studentId <= 0) {
+            $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+            $classId = (int)$this->db->query("SELECT class_id FROM students WHERE id = {$studentId}")->fetchColumn();
+        }
 
         // Create published exam
         $stmt = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, 'Monitoring Web Route Exam', '2026-01-01 00:00:00', '2030-01-01 00:00:00', 60, 'published')");

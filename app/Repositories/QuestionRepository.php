@@ -376,6 +376,61 @@ final class QuestionRepository
     }
 
     /**
+     * Cari soal yang masih terpasang di pool ujian berstatus published.
+     *
+     * @param array<int, int> $ids
+     * @return array<int, array{id:int,question_text:string,exams:array<int, array{id:int,title:string}>}>
+     */
+    public function findPublishedExamConflicts(array $ids, ?int $createdBy = null): array
+    {
+        $cleanIds = array_values(array_filter(array_map('intval', $ids), static fn(int $value): bool => $value > 0));
+        if ($cleanIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+        $params = $cleanIds;
+        $ownerSql = '';
+        if ($createdBy !== null && $createdBy > 0) {
+            $ownerSql = ' AND q.created_by = ?';
+            $params[] = $createdBy;
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT q.id AS question_id, q.question_text, e.id AS exam_id, e.title AS exam_title
+             FROM questions q
+             JOIN exam_question_pool p ON p.question_id = q.id
+             JOIN exams e ON e.id = p.exam_id
+             WHERE q.id IN ({$placeholders}) AND e.status = 'published'{$ownerSql}
+             ORDER BY e.id ASC, q.id ASC"
+        );
+        $stmt->execute($params);
+
+        $conflicts = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $qid = (int)$row['question_id'];
+            if (!isset($conflicts[$qid])) {
+                $conflicts[$qid] = [
+                    'id' => $qid,
+                    'question_text' => mb_substr((string)$row['question_text'], 0, 80),
+                    'exams' => [],
+                ];
+            }
+            $conflicts[$qid]['exams'][(int)$row['exam_id']] = [
+                'id' => (int)$row['exam_id'],
+                'title' => (string)$row['exam_title'],
+            ];
+        }
+
+        foreach ($conflicts as &$conflict) {
+            $conflict['exams'] = array_values($conflict['exams']);
+        }
+        unset($conflict);
+
+        return array_values($conflicts);
+    }
+
+    /**
      * Aktifkan/nonaktifkan banyak soal sekaligus.
      *
      * @param array<int, int> $ids

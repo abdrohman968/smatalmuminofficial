@@ -469,6 +469,16 @@ final class QuestionController
             throw new HttpException(403, 'Akses ditolak.');
         }
 
+        $isActive = (int)($question['is_active'] ?? 0) === 1;
+        if ($isActive) {
+            $conflicts = $this->questions->findPublishedExamConflicts([(int)$id], $user['role'] === 'teacher' ? (int)$user['id'] : null);
+            if ($conflicts !== []) {
+                $titles = array_slice(array_map(static fn(array $e): string => (string)$e['title'], $conflicts[0]['exams']), 0, 3);
+                $examLabel = $titles !== [] ? implode(', ', $titles) : 'ujian terbit';
+                throw new HttpException(422, 'Soal tidak dapat dinonaktifkan karena masih terpasang di ujian berstatus TERBIT: ' . $examLabel . '. Ubah status ujian ke Draft/Arsip atau keluarkan soal dari bank soal ujian terlebih dahulu.');
+            }
+        }
+
         $this->questions->toggleStatus((int)$id);
 
         $this->audit->log('questions.toggle_status', 'questions', (int)$id);
@@ -548,7 +558,25 @@ final class QuestionController
         $ownerId = $user['role'] === 'teacher' ? (int)$user['id'] : null;
 
         if ($action === 'activate' || $action === 'deactivate') {
-            $count = $this->questions->setActiveMany($ids, $action === 'activate' ? 1 : 0, $ownerId);
+            $targetActive = $action === 'activate' ? 1 : 0;
+            if ($targetActive === 0) {
+                $conflicts = $this->questions->findPublishedExamConflicts($ids, $ownerId);
+                if ($conflicts !== []) {
+                    $titles = [];
+                    foreach ($conflicts as $conflict) {
+                        foreach ($conflict['exams'] as $exam) {
+                            $titles[(int)$exam['id']] = (string)$exam['title'];
+                        }
+                    }
+                    $titles = array_slice(array_values($titles), 0, 3);
+                    $more = count($conflicts) > 3 ? ' dan lainnya' : '';
+                    $examLabel = $titles !== [] ? implode(', ', $titles) : 'ujian terbit';
+                    $_SESSION['flash_error'] = count($conflicts) . ' soal tidak dapat dinonaktifkan karena masih terpasang di ujian berstatus TERBIT: ' . $examLabel . '. Ubah status ujian ke Draft/Arsip atau keluarkan soal dari bank soal ujian terlebih dahulu.' . $more;
+                    Response::redirect($this->questionsUrl($returnSubjectId));
+                }
+            }
+
+            $count = $this->questions->setActiveMany($ids, $targetActive, $ownerId);
             $this->audit->log('questions.bulk', 'questions', null, [
                 'action' => $action,
                 'count' => $count,

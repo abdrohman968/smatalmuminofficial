@@ -293,7 +293,7 @@ final class ReportController
         $pagination = null;
 
         if ($classId > 0) {
-            $className = $this->assertLegerClass($classId);
+            $className = $this->assertLegerClass($classId, $user);
             $summary = $this->legerSummary($this->legerMatrix($classId, $user));
             $stats = $this->legerStats($summary);
 
@@ -324,7 +324,7 @@ final class ReportController
         ]);
     }
 
-    private function assertLegerClass(int $classId): string
+    private function assertLegerClass(int $classId, array $user): string
     {
         if ($classId <= 0) {
             throw new HttpException(422, 'Pilih kelas terlebih dahulu.');
@@ -337,7 +337,34 @@ final class ReportController
             throw new HttpException(404, 'Kelas tidak ditemukan.');
         }
 
-        return (string)$name;
+        $role = (string)($user['role'] ?? '');
+        $userId = (int)($user['id'] ?? 0);
+        if ($role === 'admin') {
+            return (string)$name;
+        }
+
+        if (TeacherScope::isHomeroomOf($this->db, $classId, $userId, $role)) {
+            return (string)$name;
+        }
+
+        [$scopeWhere, $scopeParams] = TeacherScope::examWhere($this->db, $userId, $role);
+        if ($scopeWhere === '') {
+            return (string)$name;
+        }
+
+        $accessStmt = $this->db->prepare(
+            "SELECT 1
+             FROM exam_classes ec
+             JOIN exams e ON e.id = ec.exam_id
+             WHERE ec.class_id = ? AND {$scopeWhere}
+             LIMIT 1"
+        );
+        $accessStmt->execute(array_merge([$classId], $scopeParams));
+        if ($accessStmt->fetchColumn() !== false) {
+            return (string)$name;
+        }
+
+        throw new HttpException(403, 'Anda tidak memiliki akses ke leger kelas ini.');
     }
 
     private function legerMatrix(int $classId, array $user): array
@@ -559,7 +586,7 @@ final class ReportController
             Response::redirect('/admin/reports/leger');
         }
 
-        $className = $this->assertLegerClass($classId);
+        $className = $this->assertLegerClass($classId, $user);
 
         $summary = $this->legerSummary($this->legerMatrix($classId, $user));
         $subjects = $summary['subjects'];
@@ -600,7 +627,7 @@ final class ReportController
             Response::redirect('/admin/reports/leger');
         }
 
-        $className = $this->assertLegerClass($classId);
+        $className = $this->assertLegerClass($classId, $user);
         $search = trim((string)$request->query('search', ''));
         $summary = $this->legerSummary($this->legerMatrix($classId, $user));
         $subjects = $summary['subjects'];

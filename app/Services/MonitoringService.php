@@ -400,7 +400,10 @@ final class MonitoringService
             throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
         }
 
-        Database::transaction(function (PDO $db) use ($session, $sessionId, $reason): void {
+        $proctorDir = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2)) . '/storage/proctor';
+        $shotPaths = [];
+
+        Database::transaction(function (PDO $db) use ($session, $sessionId, $reason, &$shotPaths): void {
             $db->prepare('UPDATE users SET last_login_at = NULL WHERE id = ?')
                 ->execute([(int)$session['user_id']]);
             $db->prepare(
@@ -409,6 +412,10 @@ final class MonitoringService
                  WHERE sq.session_id = ?'
             )->execute([$sessionId]);
             $db->prepare('DELETE FROM cheat_events WHERE session_id = ?')->execute([$sessionId]);
+
+            $shotStmt = $db->prepare('SELECT image_path FROM proctor_shots WHERE session_id = ?');
+            $shotStmt->execute([$sessionId]);
+            $shotPaths = $shotStmt->fetchAll(PDO::FETCH_COLUMN);
             $db->prepare('DELETE FROM proctor_shots WHERE session_id = ?')->execute([$sessionId]);
 
             $db->prepare(
@@ -438,6 +445,13 @@ final class MonitoringService
                 'mode' => 'wipe_answers_scores_keep_session',
             ]);
         });
+
+        foreach ($shotPaths as $shotPath) {
+            $path = $proctorDir . '/' . ltrim(str_replace('\\', '/', (string)$shotPath), '/');
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
     }
 
     public function updateAttendance(int $examId, int $studentId, string $status, ?string $notes = null): void
