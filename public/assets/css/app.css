@@ -4359,6 +4359,18 @@ table.data-table thead th,
 .bulk-actions .btn-emerald { background: #0f9f74; }
 .bulk-actions .btn-emerald:hover { background: #0c8a64; }
 .bulk-actions .btn-danger { margin-left: 2px; }
+/* Bilah aksi mengambang: pilihan tetap terlihat tanpa menggeser tabel. */
+.bulk-bar.bulk-bar--floating {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 70;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    transform: translateX(-50%);
+    box-shadow: var(--shadow-lg);
+}
 .question-check {
     width: 16px;
     height: 16px;
@@ -4510,13 +4522,21 @@ table.data-table thead th,
 
 @media (max-width: 640px) {
     .bulk-bar { align-items: stretch; gap: 10px; }
+    .bulk-bar.bulk-bar--floating {
+        left: 16px;
+        right: 16px;
+        bottom: 12px;
+        width: auto;
+        max-width: none;
+        transform: none;
+    }
     .bulk-actions {
         width: 100%;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
-    .bulk-actions .btn { width: 100%; min-height: 38px; }
+    .bulk-actions .btn { width: 100%; min-height: 44px; }
     .bulk-actions .btn-danger { margin-left: 0; }
     .qp-match-row { grid-template-columns: 1fr; gap: 4px; }
     .qp-match-arrow { display: none; }

@@ -133,7 +133,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
     </div>
 </form>
 
-<form method="post" action="/admin/questions/bulk" id="questionBulkForm" class="bulk-bar" hidden>
+<form method="post" action="/admin/questions/bulk" id="questionBulkForm" class="bulk-bar bulk-bar--floating" hidden>
     <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="subject_id" value="<?= $subjectId ?>">
     <input type="hidden" name="action" id="bulkAction" value="">

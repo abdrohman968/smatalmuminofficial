@@ -54,7 +54,7 @@ ob_start();
     <button type="submit" class="sr-only">Terapkan filter</button>
 </form>
 
-<form method="post" action="/admin/monitoring/reset-selected" id="bulkResetBar" class="bulk-bar" hidden>
+<form method="post" action="/admin/monitoring/reset-selected" id="bulkResetBar" class="bulk-bar bulk-bar--floating" hidden>
     <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="session_ids" id="bulkSessionIds">
     <span id="bulkCount">0 dipilih</span>

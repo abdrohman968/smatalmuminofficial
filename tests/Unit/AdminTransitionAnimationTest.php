@@ -38,17 +38,32 @@ final class AdminTransitionAnimationTest extends TestCase
         );
     }
 
+    public function testSelectionBarFloatsAtBottomCenter(): void
+    {
+        $css = $this->css();
+
+        $this->assertMatchesRegularExpression(
+            '/\.bulk-bar\.bulk-bar--floating\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*20px;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/s',
+            $css
+        );
+        $this->assertMatchesRegularExpression(
+            '/@media\s*\(max-width:\s*640px\)\s*\{.*?\.bulk-bar\.bulk-bar--floating\s*\{[^}]*left:\s*16px;[^}]*right:\s*16px;/s',
+            $css
+        );
+    }
+
     public function testLayoutsUseCurrentCssCacheBuster(): void
     {
         $base = dirname(__DIR__, 2);
         foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
             $source = (string)file_get_contents($base . '/' . $file);
-            $this->assertStringContainsString('app.css?v=20261130c', $source, $file);
+            $this->assertStringContainsString('app.css?v=20261130d', $source, $file);
             $this->assertStringContainsString('app.js?v=20261129a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261129i', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261129j', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261130a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261130b', $source, $file);
+            $this->assertStringNotContainsString('app.css?v=20261130c', $source, $file);
         }
     }
 }

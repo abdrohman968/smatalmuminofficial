@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (317 tests, 1803 assertions).
+Status: Selesai, seluruh suite pengujian lulus (319 tests, 1811 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -87,6 +87,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 74 | [74-halaman-mapel-bank-soal-disederhanakan.md](74-halaman-mapel-bank-soal-disederhanakan.md) | Halaman mapel Bank Soal disederhanakan: meta dan deskripsi mapel, ringkasan `Total soal`/`Soal aktif`/`Sub folder terisi`, `Lihat semua soal`, dan `Pilih Kelas` dihapus; `Buat Soal Baru` dan tabel subfolder tetap ada, cache-buster CSS `20261130c` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
 | 75 | [75-pernyataan-bernomor-tidak-jadi-soal-baru.md](75-pernyataan-bernomor-tidak-jadi-soal-baru.md) | Daftar pernyataan bernomor setelah kalimat `Perhatikan Pernyataan berikut!` tidak lagi dipecah menjadi soal baru; seluruh butir masuk satu batang soal beserta opsi dan kuncinya | `WordQuestionImportService.php`, tes import Word |
 | 76 | [76-redirect-import-ke-kelas-tujuan.md](76-redirect-import-ke-kelas-tujuan.md) | Setelah import berhasil, aplikasi diarahkan ke daftar soal kelas tujuan atau ke sub folder mapel, bukan ke dashboard Bank Soal | `QuestionController.php`, dua service import, tes route |
+| 77 | [77-bilah-aksi-pilihan-mengambang.md](77-bilah-aksi-pilihan-mengambang.md) | Bilah aksi saat checkbox dicentang mengambang di tengah bawah layar dan tidak menggeser tabel; cache-buster CSS `20261130d` | `questions/index.php`, `monitoring/index.php`, `app.css`, layout, tes |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -232,7 +233,7 @@ memiliki satu file catatan tersendiri di folder ini.
   dengan numbering otomatis Word tidak kehilangan teks awalnya.
 - `tests/Integration/QuestionWebRoutesTest.php`: struktur ringkasan pratinjau,
   meter validasi, panel peringatan dengan teks mapel, dan CSS komponen scoped.
-- `tests/Unit/AdminTransitionAnimationTest.php`: cache-buster CSS `20261130c`
+- `tests/Unit/AdminTransitionAnimationTest.php`: cache-buster CSS `20261130d`
   wajib dipakai layout admin dan siswa.
 - `tests/Integration/QuestionWebRoutesTest.php`: halaman mapel Bank Soal memuat
   tombol `Buat Soal Baru` dan tabel subfolder, serta tidak memuat meta mapel,
@@ -246,10 +247,14 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Integration/QuestionWebRoutesTest.php`: commit import Word dan Excel
   diarahkan ke `class_id` bila ada, dan ke halaman sub folder mapel bila tidak
   ada kelas.
+- `tests/Unit/AdminTransitionAnimationTest.php`: bilah pilihan memakai posisi
+  `fixed` di tengah bawah layar dan melebar rapi pada layar 640 px.
+- `tests/Integration/QuestionWebRoutesTest.php`: daftar soal merender bilah
+  dengan kelas `bulk-bar--floating`.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (317 tests, 1803 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (319 tests, 1811 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

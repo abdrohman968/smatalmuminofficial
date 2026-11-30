@@ -213,6 +213,25 @@ final class QuestionWebRoutesTest extends TestCase
         }
     }
 
+    public function testQuestionListUsesFloatingSelectionBar(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $classId = (int)$this->db->query('SELECT id FROM classes WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+        $this->assertGreaterThan(0, $classId);
+
+        ob_start();
+        $request = new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions'],
+            ['subject_id' => (string)$subjectId, 'class_id' => (string)$classId]
+        );
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('class="bulk-bar bulk-bar--floating"', $output);
+        $this->assertStringContainsString('id="checkAllQuestions"', $output);
+    }
+
     public function testImportPagePreselectsSubjectFromQuery(): void
     {
         $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
