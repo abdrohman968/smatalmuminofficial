@@ -77,7 +77,7 @@ $validWidth = max(0, min(100, $validPercent));
     </div>
     <div class="import-review__metrics">
         <article class="import-metric">
-            <span class="import-metric__label">Total Baris Sumber</span>
+            <span class="import-metric__label">Total Baris Terbaca</span>
             <strong class="import-metric__value" id="statSourceCount"><?= $sourceCount ?></strong>
             <span class="import-metric__hint">Nomor &amp; urutan dokumen utuh terjaga</span>
         </article>
@@ -92,9 +92,9 @@ $validWidth = max(0, min(100, $validPercent));
             <span class="import-metric__hint">Sudah ada di bank soal / berulang</span>
         </article>
         <article class="import-metric<?= $needsFixCount > 0 ? ' import-metric--issue' : '' ?>">
-            <span class="import-metric__label">Perlu Perbaikan</span>
+            <span class="import-metric__label">Baris Bermasalah</span>
             <strong class="import-metric__value" id="statNeedsFixCount"><?= $needsFixCount ?></strong>
-            <span class="import-metric__hint">Dapat diperbaiki langsung tanpa upload ulang</span>
+            <span class="import-metric__hint">Perlu perbaikan, dapat diedit langsung</span>
         </article>
     </div>
 </section>
@@ -134,9 +134,10 @@ $validWidth = max(0, min(100, $validPercent));
         </span>
         <div class="import-note__body">
             <div class="import-note__head">
-                <h2 id="importWarningTitle">Catatan Import</h2>
+                <h2 id="importWarningTitle">Perlu Diperiksa</h2>
                 <span class="import-note__count"><?= count($warnings) ?> Catatan</span>
             </div>
+            <p>Soal tetap dapat disimpan, tetapi bagian berikut sebaiknya dicek ulang. Periksa pratinjau sebelum menyimpan.</p>
             <ul class="import-note__list">
                 <?php foreach ($warnings as $warning): ?>
                     <li><?= htmlspecialchars((string)$warning, ENT_QUOTES, 'UTF-8') ?></li>

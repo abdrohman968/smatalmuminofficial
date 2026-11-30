@@ -18,7 +18,7 @@ final class QuestionImportBatchHelperTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->db = Database::pdo();
+        $this->db = Database::connection();
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }

@@ -810,6 +810,102 @@ final class QuestionWebRoutesTest extends TestCase
         $this->trackQuestionsAfter($maxBefore);
     }
 
+    public function testImportUpdateRowRouteUpdatesRowInBatch(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->assertIsArray($admin);
+        $_SESSION['user'] = $admin;
+
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $batchId = 'batch_route_test_' . bin2hex(random_bytes(4));
+
+        $_SESSION['question_import_batch_' . $batchId] = [
+            'user_id' => (int)$admin['id'],
+            'source' => 'excel',
+            'rows' => [
+                [
+                    'row_index' => 1,
+                    'subject_id' => $subjectId,
+                    'class_id' => null,
+                    'question_type' => 'single_choice',
+                    'question_text' => 'Teks awal sebelum edit',
+                    'options' => [],
+                    'correct_answer' => '',
+                    'explanation' => '',
+                    'topic' => null,
+                    'status' => 'needs_fix',
+                    'errors' => ['Kunci kosong'],
+                ],
+            ],
+            'valid_rows' => [],
+            'created_at' => time(),
+        ];
+
+        $request = $this->post('/admin/questions/import/row', [
+            'batch_id' => $batchId,
+            'row_index' => 1,
+            'question_type' => 'single_choice',
+            'question_text' => 'Teks setelah berhasil diedit',
+            'options_text' => "A. Pilihan Satu\nB. Pilihan Dua",
+            'correct_answer' => 'A',
+            'topic' => 'Bab Baru',
+            'explanation' => 'Pembahasan lengkap',
+            '_format' => 'json',
+        ]);
+
+        ob_start();
+        try {
+            $this->dispatch($request);
+        } finally {
+            ob_end_clean();
+        }
+
+        $sessionBatch = $_SESSION['question_import_batch_' . $batchId];
+        $this->assertSame('valid', $sessionBatch['rows'][0]['status']);
+        $this->assertSame('Teks setelah berhasil diedit', $sessionBatch['rows'][0]['question_text']);
+        $this->assertSame('A', $sessionBatch['rows'][0]['correct_answer']);
+        $this->assertCount(1, $sessionBatch['valid_rows']);
+    }
+
+    public function testImportUpdateRowRouteForbiddenForOtherUser(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->assertIsArray($admin);
+        $_SESSION['user'] = $admin;
+
+        $batchId = 'batch_route_forbidden_' . bin2hex(random_bytes(4));
+        $_SESSION['question_import_batch_' . $batchId] = [
+            'user_id' => (int)$admin['id'] + 9999,
+            'source' => 'excel',
+            'rows' => [
+                [
+                    'row_index' => 1,
+                    'status' => 'needs_fix',
+                ],
+            ],
+            'created_at' => time(),
+        ];
+
+        $this->expectException(\App\Core\HttpException::class);
+        $this->expectExceptionCode(403);
+
+        $request = $this->post('/admin/questions/import/row', [
+            'batch_id' => $batchId,
+            'row_index' => 1,
+            'question_type' => 'single_choice',
+            'question_text' => 'Percobaan edit tidak sah',
+            'options_text' => "A. 1\nB. 2",
+            'correct_answer' => 'A',
+        ]);
+
+        ob_start();
+        try {
+            $this->dispatch($request);
+        } finally {
+            ob_end_clean();
+        }
+    }
+
     private function seedImportBatch(string $batchId, int $subjectId, ?int $classId, string $type): void
     {
         $_SESSION['question_import_batch_' . $batchId] = [
