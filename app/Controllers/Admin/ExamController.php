@@ -302,16 +302,57 @@ final class ExamController
 
         TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
 
-        // Configuration change protection for active attempts
-        if ((int)$exam['active_sessions_count'] > 0) {
+        $activeSessions = (int)($exam['active_sessions_count'] ?? 0);
+        $finishedSessions = (int)($exam['finished_sessions_count'] ?? 0);
+        $isPublished = (string)($exam['status'] ?? '') === 'published';
+
+        $closesAtRaw = trim((string)$request->input('closes_at'));
+        if ($closesAtRaw === '') {
+            throw new HttpException(422, 'Waktu selesai ujian wajib diisi.');
+        }
+        $closesAt = $this->parseExamTime($closesAtRaw, 'waktu selesai ujian');
+
+        if ($isPublished) {
+            $currentCloses = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
+            if ($closesAt < $currentCloses) {
+                throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
+            }
+
+            $structuralChanges = $this->publishedStructuralChanges($request, $exam);
+            if ($structuralChanges !== []) {
+                if ($activeSessions > 0) {
+                    throw new HttpException(409, 'Konfigurasi struktural ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif). Hanya waktu selesai yang boleh diperpanjang.');
+                }
+                throw new HttpException(422, 'Ujian yang sudah diterbitkan terkunci untuk perubahan struktural (' . implode(', ', $structuralChanges) . '). Ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali. Jika ujian sudah memiliki riwayat sesi selesai, buat salinan ujian baru.');
+            }
+
+            if ($closesAt == $currentCloses) {
+                $_SESSION['flash_success'] = 'Tidak ada perubahan waktu selesai ujian.';
+                Response::redirect('/admin/exams');
+            }
+
+            $this->exams->update((int)$id, ['closes_at' => $closesAt->format('Y-m-d H:i:s')]);
+            $this->audit->log('exams.extend_close', 'exams', (int)$id, [
+                'from_closes_at' => $currentCloses->format('Y-m-d H:i:s'),
+                'to_closes_at' => $closesAt->format('Y-m-d H:i:s'),
+                'active_sessions_count' => $activeSessions,
+            ]);
+
+            $_SESSION['flash_success'] = 'Waktu selesai ujian diperpanjang. Konfigurasi struktural ujian terbit tetap terkunci.';
+            Response::redirect('/admin/exams');
+        }
+
+        if ($activeSessions > 0) {
             throw new HttpException(409, 'Konfigurasi ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif).');
+        }
+        if ($finishedSessions > 0) {
+            throw new HttpException(422, 'Ujian ini sudah memiliki riwayat sesi selesai sehingga konfigurasi struktural tidak dapat diubah. Buat salinan ujian baru jika Anda perlu membuat versi berbeda.');
         }
 
         $subjectId = (int)$request->input('subject_id');
         $title = trim((string)$request->input('title'));
         $durationMinutes = (int)$request->input('duration_minutes');
         $opensAtRaw = trim((string)$request->input('opens_at'));
-        $closesAtRaw = trim((string)$request->input('closes_at'));
         $randomizeQuestions = $request->input('randomize_questions') !== null ? 1 : 0;
         $randomizeOptions = $request->input('randomize_options') !== null ? 1 : 0;
         $showResult = $request->input('show_result') !== null ? 1 : 0;
@@ -321,7 +362,7 @@ final class ExamController
         $maxAttempts = max(1, (int)($request->input('max_attempts') ?: 1));
         $classIds = $this->sanitizeClassIds((array)($request->input('class_ids') ?? []), (int)$id);
 
-        if ($subjectId <= 0 || $title === '' || $durationMinutes <= 0 || $opensAtRaw === '' || $closesAtRaw === '') {
+        if ($subjectId <= 0 || $title === '' || $durationMinutes <= 0 || $opensAtRaw === '') {
             throw new HttpException(422, 'Data ujian tidak lengkap atau format tidak valid.');
         }
         $this->assertExamLimits($title, $durationMinutes, $maxTabWarnings, $maxAttempts);
@@ -333,7 +374,6 @@ final class ExamController
         $this->assertSubjectUsable($subjectId, (int)$exam['subject_id']);
 
         $opensAt = $this->parseExamTime($opensAtRaw, 'waktu buka ujian');
-        $closesAt = $this->parseExamTime($closesAtRaw, 'waktu selesai ujian');
         if ($closesAt <= $opensAt) {
             throw new HttpException(422, 'Waktu selesai ujian (closes_at) harus lebih besar daripada waktu buka (opens_at).');
         }
@@ -417,8 +457,18 @@ final class ExamController
 
         TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
 
-        if ((int)$exam['active_sessions_count'] > 0) {
+        $activeSessions = (int)($exam['active_sessions_count'] ?? 0);
+        $finishedSessions = (int)($exam['finished_sessions_count'] ?? 0);
+        $status = (string)($exam['status'] ?? 'draft');
+
+        if ($activeSessions > 0) {
             throw new HttpException(409, 'Kumpulan soal ujian tidak dapat diubah karena sedang ada peserta yang aktif mengerjakan.');
+        }
+        if ($finishedSessions > 0) {
+            throw new HttpException(422, 'Ujian ini sudah memiliki riwayat sesi selesai sehingga kumpulan soal tidak dapat diubah. Buat salinan ujian baru jika Anda perlu versi soal berbeda.');
+        }
+        if ($status === 'published') {
+            throw new HttpException(422, 'Kumpulan soal ujian yang sudah diterbitkan tidak dapat diubah langsung. Ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali.');
         }
 
         $selectedIds = array_values(array_unique(array_filter(
@@ -590,8 +640,16 @@ final class ExamController
             throw new HttpException(422, 'Status tujuan tidak valid.');
         }
 
-        if (in_array($targetStatus, ['archived', 'draft'], true) && (int)($exam['active_sessions_count'] ?? 0) > 0) {
+        $activeSessions = (int)($exam['active_sessions_count'] ?? 0);
+        $finishedSessions = (int)($exam['finished_sessions_count'] ?? 0);
+        $currentStatus = (string)($exam['status'] ?? 'draft');
+
+        if (in_array($targetStatus, ['archived', 'draft'], true) && $activeSessions > 0) {
             throw new HttpException(422, 'Status ujian tidak dapat diubah karena masih ada peserta yang sedang mengerjakan.');
+        }
+
+        if ($targetStatus === 'draft' && $currentStatus === 'published' && $finishedSessions > 0) {
+            throw new HttpException(422, 'Ujian yang sudah memiliki riwayat sesi selesai tidak boleh dikembalikan ke Draft karena dapat merusak integritas riwayat. Gunakan fitur Arsip atau buat salinan ujian baru.');
         }
 
         // Pre-publication business checks
@@ -736,6 +794,82 @@ final class ExamController
         }
 
         return (int)$raw;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function publishedStructuralChanges(Request $request, array $exam): array
+    {
+        $changes = [];
+
+        $map = [
+            'title' => trim((string)($exam['title'] ?? '')),
+            'subject_id' => (int)($exam['subject_id'] ?? 0),
+            'duration_minutes' => (int)($exam['duration_minutes'] ?? 0),
+            'opens_at' => (new DateTimeImmutable((string)$exam['opens_at'], new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s'),
+            'randomize_questions' => (int)($exam['randomize_questions'] ?? 0),
+            'randomize_options' => (int)($exam['randomize_options'] ?? 0),
+            'show_result' => (int)($exam['show_result'] ?? 0),
+            'proctor_camera' => (int)($exam['proctor_camera'] ?? 0),
+            'is_practice' => (int)($exam['is_practice'] ?? 0),
+            'max_tab_warnings' => (int)($exam['max_tab_warnings'] ?? 0),
+            'max_attempts' => (int)($exam['max_attempts'] ?? 1),
+        ];
+
+        $hasAnyStructuralField = false;
+        foreach (['title','subject_id','duration_minutes','opens_at','randomize_questions','randomize_options','show_result','proctor_camera','is_practice','max_tab_warnings','max_attempts','class_ids'] as $field) {
+            if ($request->input($field) !== null || $request->has($field)) {
+                $hasAnyStructuralField = true;
+                break;
+            }
+        }
+
+        $incoming = [
+            'title' => $request->input('title') !== null ? trim((string)$request->input('title')) : $map['title'],
+            'subject_id' => $request->input('subject_id') !== null ? (int)$request->input('subject_id') : $map['subject_id'],
+            'duration_minutes' => $request->input('duration_minutes') !== null ? (int)$request->input('duration_minutes') : $map['duration_minutes'],
+            'opens_at' => $request->input('opens_at') !== null
+                ? $this->parseExamTime(trim((string)$request->input('opens_at')), 'waktu buka ujian')->format('Y-m-d H:i:s')
+                : $map['opens_at'],
+            'randomize_questions' => $request->has('randomize_questions') ? 1 : ($request->input('randomize_questions') !== null || $hasAnyStructuralField ? 0 : $map['randomize_questions']),
+            'randomize_options' => $request->has('randomize_options') ? 1 : ($request->input('randomize_options') !== null || $hasAnyStructuralField ? 0 : $map['randomize_options']),
+            'show_result' => $request->has('show_result') ? 1 : ($request->input('show_result') !== null || $hasAnyStructuralField ? 0 : $map['show_result']),
+            'proctor_camera' => $request->has('proctor_camera') ? 1 : ($request->input('proctor_camera') !== null || $hasAnyStructuralField ? 0 : $map['proctor_camera']),
+            'is_practice' => $request->has('is_practice') ? 1 : ($request->input('is_practice') !== null || $hasAnyStructuralField ? 0 : $map['is_practice']),
+            'max_tab_warnings' => $request->input('max_tab_warnings') !== null ? max(1, (int)$request->input('max_tab_warnings')) : $map['max_tab_warnings'],
+            'max_attempts' => $request->input('max_attempts') !== null ? max(1, (int)$request->input('max_attempts')) : $map['max_attempts'],
+        ];
+
+        $labels = [
+            'title' => 'nama ujian',
+            'subject_id' => 'mata pelajaran',
+            'duration_minutes' => 'durasi',
+            'opens_at' => 'waktu buka',
+            'randomize_questions' => 'pengacakan soal',
+            'randomize_options' => 'pengacakan jawaban',
+            'show_result' => 'pengaturan tampil nilai',
+            'proctor_camera' => 'pengaturan proktor kamera',
+            'is_practice' => 'mode latihan',
+            'max_tab_warnings' => 'batas peringatan pindah tab',
+            'max_attempts' => 'batas percobaan',
+        ];
+
+        foreach ($labels as $field => $label) {
+            if (($incoming[$field] ?? null) !== ($map[$field] ?? null)) {
+                $changes[] = $label;
+            }
+        }
+
+        $currentClasses = array_values(array_unique(array_map('intval', (array)($exam['class_ids'] ?? []))));
+        sort($currentClasses);
+        $incomingClasses = array_values(array_unique(array_filter(array_map('intval', (array)($request->input('class_ids') ?? $currentClasses)), static fn(int $v): bool => $v > 0)));
+        sort($incomingClasses);
+        if ($currentClasses !== $incomingClasses) {
+            $changes[] = 'kelas peserta';
+        }
+
+        return array_values(array_unique($changes));
     }
 
     private function subjectForEdit(int $subjectId): ?array

@@ -802,7 +802,7 @@ final class ExamWebRoutesTest extends TestCase
             $this->fail('Ujian terbit tidak boleh dikosongkan bank soalnya.');
         } catch (HttpException $e) {
             $this->assertSame(422, $e->statusCode);
-            $this->assertStringContainsString('minimal 1 butir soal', $e->getMessage());
+            $this->assertStringContainsString('Draft', $e->getMessage());
         }
 
         $after = (int)$this->db->query("SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = {$this->examId}")->fetchColumn();
@@ -834,4 +834,139 @@ final class ExamWebRoutesTest extends TestCase
         }
         $this->assertSame(1, (int)$this->db->query("SELECT COUNT(*) FROM exams WHERE id = {$this->examId}")->fetchColumn());
     }
+
+    public function testPublishedExamCanOnlyExtendClosesAt(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published', closes_at = '2030-01-02 00:00:00' WHERE id = ?")->execute([$this->examId]);
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}", [
+            'closes_at' => '2030-01-03 00:00',
+        ]));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $this->assertStringContainsString('diperpanjang', (string)($_SESSION['flash_success'] ?? ''));
+        $this->assertSame('2030-01-03 00:00:00', (string)$this->db->query("SELECT closes_at FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testPublishedExamRejectsShortenedClosesAt(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published', closes_at = '2030-01-02 00:00:00' WHERE id = ?")->execute([$this->examId]);
+        $body = $this->examStoreBody((int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn(), 'Integration Web Exam Test');
+        $body['closes_at'] = '2030-01-01 12:00';
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+            $this->fail('Perpendekan closes_at ujian terbit harus ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('diperpanjang', $e->getMessage());
+        }
+    }
+
+    public function testPublishedExamRejectsStructuralChanges(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+        $body = $this->examStoreBody((int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn(), 'Judul Diubah Saat Terbit');
+        $body['closes_at'] = '2030-01-03 00:00';
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+            $this->fail('Perubahan struktural ujian terbit harus ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('Draft', $e->getMessage());
+        }
+        $this->assertSame('Integration Web Exam Test', (string)$this->db->query("SELECT title FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testPublishedExamWithFinishedSessionCannotReturnToDraft(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+        $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))")->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/status", ['status' => 'draft']));
+            $this->fail('Ujian dengan riwayat selesai tidak boleh kembali ke Draft.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('salinan ujian baru', $e->getMessage());
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
+        }
+        $this->assertSame('published', (string)$this->db->query("SELECT status FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testFinishedSessionBlocksStructuralEditEvenInDraft(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'draft' WHERE id = ?")->execute([$this->examId]);
+        $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'submitted', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))")->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+        $body = $this->examStoreBody((int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn(), 'Judul Berubah');
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+            $this->fail('Edit struktural harus ditolak saat ada riwayat sesi selesai.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('riwayat sesi selesai', $e->getMessage());
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
+        }
+        $this->assertSame('Integration Web Exam Test', (string)$this->db->query("SELECT title FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testPublishedExamCannotChangeQuestionPoolDirectly(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$this->examId]);
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}/questions", ['question_ids' => [1]]));
+            $this->fail('Pool ujian terbit tidak boleh diubah langsung.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('Draft', $e->getMessage());
+        }
+    }
+
+    public function testPublishedExamWithActiveSessionCanExtendClosesAtOnly(): void
+    {
+        $this->db->prepare("UPDATE exams SET status = 'published', closes_at = '2030-01-02 00:00:00' WHERE id = ?")->execute([$this->examId]);
+        $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
+        $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))")
+            ->execute([$this->examId, $studentId]);
+        $sessionId = (int)$this->db->lastInsertId();
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}", ['closes_at' => '2030-01-03 00:00']));
+            $this->assertSame('/admin/exams', Response::$lastRedirect);
+            $this->assertSame('2030-01-03 00:00:00', (string)$this->db->query("SELECT closes_at FROM exams WHERE id = {$this->examId}")->fetchColumn());
+            $this->assertStringContainsString('diperpanjang', (string)($_SESSION['flash_success'] ?? ''));
+
+            $auditCount = (int)$this->db->query("SELECT COUNT(*) FROM activity_logs WHERE action = 'exams.extend_close' AND entity_type = 'exams' AND entity_id = {$this->examId}")->fetchColumn();
+            $this->assertGreaterThan(0, $auditCount);
+
+            $body = $this->examStoreBody((int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn(), 'Judul Saat Ada Sesi Aktif');
+            $body['closes_at'] = '2030-01-04 00:00';
+            try {
+                $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+                $this->fail('Perubahan struktural harus tetap terkunci saat sesi aktif.');
+            } catch (HttpException $e) {
+                $this->assertSame(409, $e->statusCode);
+                $this->assertStringContainsString('sesi aktif', $e->getMessage());
+            }
+
+            $this->db->prepare("UPDATE exams SET closes_at = '2030-01-03 00:00:00' WHERE id = ?")->execute([$this->examId]);
+            try {
+                $this->dispatch($this->post("/admin/exams/{$this->examId}", ['closes_at' => '2030-01-02 00:00']));
+                $this->fail('Percepatan closes_at harus ditolak saat sesi aktif.');
+            } catch (HttpException $e) {
+                $this->assertSame(422, $e->statusCode);
+                $this->assertStringContainsString('diperpanjang', $e->getMessage());
+            }
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
+        }
+    }
 }
+
+

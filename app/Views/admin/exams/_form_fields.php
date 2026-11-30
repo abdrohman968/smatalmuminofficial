@@ -9,12 +9,15 @@
  */
 $exam = $exam ?? null;
 $locked = $locked ?? false;
+$publishedLocked = $publishedLocked ?? false;
+$hardLocked = $hardLocked ?? $locked;
 $prefix = (string)($fieldPrefix ?? 'exam');
 $isEdit = is_array($exam);
 $defaultOpens = $defaultOpens ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['opens_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00'));
 $defaultCloses = $defaultCloses ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['closes_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00', strtotime('+7 days')));
 $activeClassIds = $isEdit ? array_map('intval', (array)($exam['class_ids'] ?? [])) : [];
-$disabled = $locked ? 'disabled' : '';
+$disabled = $hardLocked ? 'disabled' : '';
+$structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
 ?>
 <div class="exam-form-grid">
 <div class="form-section">
@@ -26,11 +29,11 @@ $disabled = $locked ? 'disabled' : '';
         <div class="grid-2">
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_title">Judul Ujian <span style="color:var(--danger)">*</span></label>
-                <input type="text" id="<?= $prefix ?>_title" name="title" class="form-control" value="<?= $isEdit ? htmlspecialchars((string)$exam['title'], ENT_QUOTES, 'UTF-8') : '' ?>" placeholder="Misal: Penilaian Akhir Semester Matematika X" required <?= $disabled ?>>
+                <input type="text" id="<?= $prefix ?>_title" name="title" class="form-control" value="<?= $isEdit ? htmlspecialchars((string)$exam['title'], ENT_QUOTES, 'UTF-8') : '' ?>" placeholder="Misal: Penilaian Akhir Semester Matematika X" required <?= $structuralDisabled ?>>
             </div>
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_subject_id">Mata Pelajaran <span style="color:var(--danger)">*</span></label>
-                <select id="<?= $prefix ?>_subject_id" name="subject_id" class="form-control" required <?= $disabled ?>>
+                <select id="<?= $prefix ?>_subject_id" name="subject_id" class="form-control" required <?= $structuralDisabled ?>>
                     <?php if (!$isEdit): ?>
                         <option value="">-- Pilih Mata Pelajaran --</option>
                     <?php endif; ?>
@@ -53,15 +56,15 @@ $disabled = $locked ? 'disabled' : '';
         <div class="grid-3">
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_opens_at">Waktu Buka <span style="color:var(--danger)">*</span></label>
-                <input type="datetime-local" id="<?= $prefix ?>_opens_at" name="opens_at" class="form-control" value="<?= htmlspecialchars($defaultOpens, ENT_QUOTES, 'UTF-8') ?>" required <?= $disabled ?>>
+                <input type="datetime-local" id="<?= $prefix ?>_opens_at" name="opens_at" class="form-control" value="<?= htmlspecialchars($defaultOpens, ENT_QUOTES, 'UTF-8') ?>" required <?= $structuralDisabled ?>>
             </div>
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_closes_at">Waktu Tutup <span style="color:var(--danger)">*</span></label>
-                <input type="datetime-local" id="<?= $prefix ?>_closes_at" name="closes_at" class="form-control" value="<?= htmlspecialchars($defaultCloses, ENT_QUOTES, 'UTF-8') ?>" required <?= $disabled ?>>
+                <input type="datetime-local" id="<?= $prefix ?>_closes_at" name="closes_at" class="form-control" value="<?= htmlspecialchars($defaultCloses, ENT_QUOTES, 'UTF-8') ?>" min="<?= $publishedLocked ? htmlspecialchars($defaultCloses, ENT_QUOTES, 'UTF-8') : '' ?>" required <?= $hardLocked ? 'disabled' : '' ?>>
             </div>
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_duration_minutes">Durasi (Menit) <span style="color:var(--danger)">*</span></label>
-                <input type="number" id="<?= $prefix ?>_duration_minutes" name="duration_minutes" class="form-control" value="<?= $isEdit ? (int)$exam['duration_minutes'] : 60 ?>" min="1" max="600" required <?= $disabled ?>>
+                <input type="number" id="<?= $prefix ?>_duration_minutes" name="duration_minutes" class="form-control" value="<?= $isEdit ? (int)$exam['duration_minutes'] : 60 ?>" min="1" max="600" required <?= $structuralDisabled ?>>
             </div>
         </div>
     </div>
@@ -75,23 +78,23 @@ $disabled = $locked ? 'disabled' : '';
     <div class="form-panel">
         <div class="check-inline-grid check-inline-grid--compact">
             <label class="check-inline">
-                <input type="checkbox" name="randomize_questions" value="1" <?= (!$isEdit || (int)$exam['randomize_questions'] === 1) ? 'checked' : '' ?> <?= $disabled ?>>
+                <input type="checkbox" name="randomize_questions" value="1" <?= (!$isEdit || (int)$exam['randomize_questions'] === 1) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                 <span>Acak Urutan Soal</span>
             </label>
             <label class="check-inline">
-                <input type="checkbox" name="randomize_options" value="1" <?= (!$isEdit || (int)$exam['randomize_options'] === 1) ? 'checked' : '' ?> <?= $disabled ?>>
+                <input type="checkbox" name="randomize_options" value="1" <?= (!$isEdit || (int)$exam['randomize_options'] === 1) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                 <span>Acak Urutan Pilihan</span>
             </label>
             <label class="check-inline">
-                <input type="checkbox" name="show_result" value="1" <?= ($isEdit && (int)$exam['show_result'] === 1) ? 'checked' : '' ?> <?= $disabled ?>>
+                <input type="checkbox" name="show_result" value="1" <?= ($isEdit && (int)$exam['show_result'] === 1) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                 <span>Tampilkan Nilai</span>
             </label>
             <label class="check-inline">
-                <input type="checkbox" name="proctor_camera" value="1" <?= ($isEdit && (int)($exam['proctor_camera'] ?? 0) === 1) ? 'checked' : '' ?> <?= $disabled ?>>
+                <input type="checkbox" name="proctor_camera" value="1" <?= ($isEdit && (int)($exam['proctor_camera'] ?? 0) === 1) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                 <span>Kamera Pengawasan</span>
             </label>
             <label class="check-inline">
-                <input type="checkbox" name="is_practice" value="1" <?= ($isEdit && (int)($exam['is_practice'] ?? 0) === 1) ? 'checked' : '' ?> <?= $disabled ?>>
+                <input type="checkbox" name="is_practice" value="1" <?= ($isEdit && (int)($exam['is_practice'] ?? 0) === 1) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                 <span>Mode Latihan</span>
             </label>
         </div>
@@ -106,11 +109,11 @@ $disabled = $locked ? 'disabled' : '';
     <div class="form-panel">
         <div class="field mb-0">
             <label class="field-label" for="<?= $prefix ?>_max_tab_warnings">Maks. Peringatan Pindah Tab</label>
-            <input type="number" id="<?= $prefix ?>_max_tab_warnings" name="max_tab_warnings" class="form-control" value="<?= $isEdit ? (int)$exam['max_tab_warnings'] : 3 ?>" min="1" max="20" required <?= $disabled ?>>
+            <input type="number" id="<?= $prefix ?>_max_tab_warnings" name="max_tab_warnings" class="form-control" value="<?= $isEdit ? (int)$exam['max_tab_warnings'] : 3 ?>" min="1" max="20" required <?= $structuralDisabled ?>>
         </div>
         <div class="field mb-0" style="margin-top:8px;">
             <label class="field-label" for="<?= $prefix ?>_max_attempts">Maks. Percobaan (Remedial)</label>
-            <input type="number" id="<?= $prefix ?>_max_attempts" name="max_attempts" class="form-control" value="<?= $isEdit ? (int)($exam['max_attempts'] ?? 1) : 1 ?>" min="1" max="10" required <?= $disabled ?>>
+            <input type="number" id="<?= $prefix ?>_max_attempts" name="max_attempts" class="form-control" value="<?= $isEdit ? (int)($exam['max_attempts'] ?? 1) : 1 ?>" min="1" max="10" required <?= $structuralDisabled ?>>
         </div>
     </div>
 </div>
@@ -131,7 +134,7 @@ $disabled = $locked ? 'disabled' : '';
             <div class="check-inline-grid check-inline-grid--scroll">
                 <?php foreach ($classes as $class): ?>
                     <label class="check-inline">
-                        <input type="checkbox" name="class_ids[]" value="<?= (int)$class['id'] ?>" <?= $isEdit && in_array((int)$class['id'], $activeClassIds, true) ? 'checked' : '' ?> <?= $disabled ?>>
+                        <input type="checkbox" name="class_ids[]" value="<?= (int)$class['id'] ?>" <?= $isEdit && in_array((int)$class['id'], $activeClassIds, true) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
                         <span><?= htmlspecialchars((string)$class['name'] . (isset($class['is_active']) && (int)$class['is_active'] !== 1 ? ' (nonaktif)' : ''), ENT_QUOTES, 'UTF-8') ?></span>
                     </label>
                 <?php endforeach; ?>

@@ -117,6 +117,7 @@ final class ExamRepository
                     (SELECT COUNT(*) FROM exam_question_pool eqp WHERE eqp.exam_id = e.id) AS questions_count,
                     (SELECT COUNT(*) FROM exam_sessions es WHERE es.exam_id = e.id) AS sessions_count,
                     (SELECT COUNT(*) FROM exam_sessions es WHERE es.exam_id = e.id AND es.status = 'in_progress') AS active_sessions_count,
+                    (SELECT COUNT(*) FROM exam_sessions es WHERE es.exam_id = e.id AND es.status IN ('submitted', 'expired')) AS finished_sessions_count,
                     (SELECT COUNT(*) FROM exam_tokens t
                       WHERE t.exam_id = e.id AND t.status = 'active'
                       AND (t.expires_at IS NULL OR t.expires_at > NOW())
@@ -217,22 +218,87 @@ final class ExamRepository
     public function update(int $id, array $data, ?array $classIds = null, ?array $questionPool = null): bool
     {
         return Database::transaction(function (PDO $db) use ($id, $data, $classIds, $questionPool): bool {
-            // Kunci baris ujian agar pengecekan sesi aktif dan perubahan konfigurasi
-            // berada dalam satu transaksi dengan pembuatan sesi siswa.
-            $lock = $db->prepare('SELECT subject_id, status FROM exams WHERE id = ? FOR UPDATE');
+            $lock = $db->prepare('SELECT subject_id, status, closes_at FROM exams WHERE id = ? FOR UPDATE');
             $lock->execute([$id]);
             $current = $lock->fetch(PDO::FETCH_ASSOC);
             if (!$current) {
                 throw new HttpException(404, 'Ujian tidak ditemukan.');
             }
 
-            if ($data !== [] || $classIds !== null || $questionPool !== null) {
-                $sessionStmt = $db->prepare(
-                    "SELECT 1 FROM exam_sessions WHERE exam_id = ? AND status = 'in_progress' LIMIT 1 FOR UPDATE"
-                );
-                $sessionStmt->execute([$id]);
-                if ($sessionStmt->fetchColumn()) {
-                    throw new HttpException(409, 'Konfigurasi ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif).');
+            $hasChange = $data !== [] || $classIds !== null || $questionPool !== null;
+            if (!$hasChange) {
+                return true;
+            }
+
+            $activeStmt = $db->prepare(
+                "SELECT 1 FROM exam_sessions WHERE exam_id = ? AND status = 'in_progress' LIMIT 1 FOR UPDATE"
+            );
+            $activeStmt->execute([$id]);
+            $hasActiveSessions = (bool)$activeStmt->fetchColumn();
+
+            $finishedStmt = $db->prepare(
+                "SELECT 1 FROM exam_sessions WHERE exam_id = ? AND status IN ('submitted','expired') LIMIT 1 FOR UPDATE"
+            );
+            $finishedStmt->execute([$id]);
+            $hasFinishedSessions = (bool)$finishedStmt->fetchColumn();
+
+            $status = (string)($current['status'] ?? 'draft');
+
+            if ($hasActiveSessions) {
+                $isExtendOnly = $status === 'published'
+                    && $classIds === null
+                    && $questionPool === null
+                    && array_keys($data) === ['closes_at'];
+                if (!$isExtendOnly) {
+                    throw new HttpException(409, 'Konfigurasi ujian tidak dapat diubah karena masih ada peserta yang sedang mengerjakan ujian.');
+                }
+
+                $currentCloses = strtotime((string)$current['closes_at']);
+                $newCloses = strtotime((string)($data['closes_at'] ?? ''));
+                if ($currentCloses === false || $newCloses === false) {
+                    throw new HttpException(422, 'Waktu selesai ujian tidak valid.');
+                }
+                if ($newCloses < $currentCloses) {
+                    throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
+                }
+            }
+
+            $structuralFields = [
+                'subject_id', 'title', 'instructions', 'opens_at', 'duration_minutes', 'question_limit',
+                'randomize_questions', 'randomize_options', 'show_result', 'show_explanation',
+                'max_tab_warnings', 'proctor_camera', 'max_attempts', 'is_practice',
+            ];
+            $hasStructuralData = $classIds !== null || $questionPool !== null;
+            foreach ($structuralFields as $field) {
+                if (array_key_exists($field, $data)) {
+                    $hasStructuralData = true;
+                    break;
+                }
+            }
+
+            if ($hasFinishedSessions && $hasStructuralData) {
+                throw new HttpException(422, 'Ujian ini sudah memiliki riwayat sesi selesai sehingga konfigurasi struktural tidak dapat diubah. Buat salinan ujian baru jika Anda perlu membuat versi berbeda.');
+            }
+
+            if ($status === 'published') {
+                $allowedPublished = ['closes_at'];
+                foreach (array_keys($data) as $field) {
+                    if (!in_array($field, $allowedPublished, true)) {
+                        throw new HttpException(422, 'Ujian yang sudah diterbitkan hanya boleh diperpanjang waktu selesainya. Untuk mengubah konfigurasi lain, ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali.');
+                    }
+                }
+                if ($classIds !== null || $questionPool !== null) {
+                    throw new HttpException(422, 'Kelas peserta dan kumpulan soal ujian terbit tidak dapat diubah langsung. Ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali.');
+                }
+                if (array_key_exists('closes_at', $data)) {
+                    $currentCloses = strtotime((string)$current['closes_at']);
+                    $newCloses = strtotime((string)$data['closes_at']);
+                    if ($currentCloses === false || $newCloses === false) {
+                        throw new HttpException(422, 'Waktu selesai ujian tidak valid.');
+                    }
+                    if ($newCloses < $currentCloses) {
+                        throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
+                    }
                 }
             }
 
@@ -241,7 +307,6 @@ final class ExamRepository
 
             $fields = [];
             $params = [];
-
             $allowed = [
                 'subject_id', 'title', 'instructions', 'status',
                 'opens_at', 'closes_at', 'duration_minutes', 'question_limit',
@@ -382,9 +447,10 @@ final class ExamRepository
         }
 
         return Database::transaction(function (PDO $db) use ($id, $status): bool {
-            $lock = $db->prepare('SELECT id FROM exams WHERE id = ? FOR UPDATE');
+            $lock = $db->prepare('SELECT id, status FROM exams WHERE id = ? FOR UPDATE');
             $lock->execute([$id]);
-            if (!$lock->fetchColumn()) {
+            $current = $lock->fetch(PDO::FETCH_ASSOC);
+            if (!$current) {
                 return false;
             }
 
@@ -395,6 +461,16 @@ final class ExamRepository
                 $sessionStmt->execute([$id]);
                 if ($sessionStmt->fetchColumn()) {
                     throw new HttpException(422, 'Status ujian tidak dapat diubah karena masih ada peserta yang sedang mengerjakan.');
+                }
+            }
+
+            if ($status === 'draft' && (string)$current['status'] === 'published') {
+                $finishedStmt = $db->prepare(
+                    "SELECT 1 FROM exam_sessions WHERE exam_id = ? AND status IN ('submitted','expired') LIMIT 1 FOR UPDATE"
+                );
+                $finishedStmt->execute([$id]);
+                if ($finishedStmt->fetchColumn()) {
+                    throw new HttpException(422, 'Ujian yang sudah memiliki riwayat sesi selesai tidak boleh dikembalikan ke Draft. Gunakan Arsip atau buat salinan ujian baru.');
                 }
             }
 

@@ -146,6 +146,12 @@ final class Request
         return $this->files[$key] ?? null;
     }
 
+    public function has(string $key): bool
+    {
+        $data = $this->json() ?? $this->post;
+        return array_key_exists($key, $data) || array_key_exists($key, $this->get);
+    }
+
     /**
      * Validasi input terpusat berdasarkan aturan sederhana.
      * Aturan yang didukung: required, string, email, int, numeric, min:x, max:x, in:a,b,c
