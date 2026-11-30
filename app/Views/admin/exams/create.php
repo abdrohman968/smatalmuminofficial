@@ -29,7 +29,7 @@ ob_start();
         <div class="form-actions">
             <a href="/admin/exams" class="btn btn-secondary">Batal</a>
             <button type="submit" class="btn btn-primary">
-                Simpan &amp; Lanjut ke Bank Soal
+                Simpan Jadwal &amp; Token
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
             </button>
         </div>

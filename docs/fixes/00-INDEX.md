@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (324 tests, 1873 assertions).
+Status: Selesai, seluruh suite pengujian lulus (326 tests, 1889 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -91,6 +91,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 78 | [78-deteksi-urutan-dalam-satu-soal.md](78-deteksi-urutan-dalam-satu-soal.md) | Daftar bernomor di dalam soal dikenali dari struktur nomor, pertanyaan, opsi, dan kunci tanpa bergantung pada kata pembuka tertentu; butir tidak lagi dipecah jadi esai terpisah | `WordQuestionImportService.php`, tes import Word |
 | 79 | [79-daftar-huruf-kecil-dalam-satu-soal.md](79-daftar-huruf-kecil-dalam-satu-soal.md) | Butir `a)` sampai `e)` di dalam soal tidak lagi salah dikenali sebagai opsi A-E; huruf kecil dijadikan bagian batang soal, sedangkan opsi huruf besar tetap menjadi pilihan jawaban | `WordQuestionImportService.php`, tes import Word |
 | 80 | [80-arah-soal-menentukan-tipe.md](80-arah-soal-menentukan-tipe.md) | Kata `Pernyataan` tidak lagi memicu Benar/Salah bila soal mengarah ke pilihan jawaban; arah kalimat, bentuk opsi, dan kunci huruf dibaca bersama untuk PG, PG ganda, Benar/Salah, dan tipe lain di Word maupun Excel | `WordQuestionImportService.php`, `QuestionImportService.php`, dua tes import |
+| 81 | [81-jadwal-buat-kartu-token-sinkron.md](81-jadwal-buat-kartu-token-sinkron.md) | Create jadwal langsung membuat kartu, menyinkron soal Bank Soal per kelas, menampilkan token 6-8 karakter di kartu, dan tidak lagi mengarah ke `Alokasi Bank Soal` atau `Token Ujian` | `ExamController.php`, `TokenService.php`, dua view exams, dua tes |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -270,10 +271,15 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/QuestionImportServiceTest.php`: pola arah yang sama pada Excel
   tanpa kolom tipe menghasilkan PG, PG ganda, dan Benar/Salah sesuai arah
   kalimat serta kuncinya.
+- `tests/Integration/ExamWebRoutesTest.php`: create jadwal diarahkan ke daftar
+  kartu, pool Bank Soal terisi, token 6-8 karakter tampil di flash dan kartu,
+  hash token cocok, dan halaman questions tidak menampilkan token.
+- `tests/Unit/TokenServiceTest.php`: token huruf kecil dinormalisasi, token 4
+  karakter ditolak saat diterbitkan maupun saat dipakai siswa.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (324 tests, 1873 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (326 tests, 1889 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

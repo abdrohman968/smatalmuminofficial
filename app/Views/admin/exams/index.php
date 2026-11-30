@@ -153,7 +153,9 @@ $yesNo = static fn(bool $value): string => $value ? 'Ya' : 'Tidak';
                     <div class="exam-card-row">
                         <span class="exam-card-label">Token</span>
                         <span class="exam-card-value">
-                            <?php if ($hasToken): ?>
+                            <?php if (!empty($exam['active_token'])): ?>
+                                <code class="exam-card-token" title="Token ujian aktif"><?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?></code>
+                            <?php elseif ($hasToken): ?>
                                 <a class="exam-card-token" href="/admin/exams/<?= $examId ?>/tokens">Token aktif tersedia</a>
                             <?php else: ?>
                                 <a class="muted" href="/admin/exams/<?= $examId ?>/tokens">Belum ada token</a>
@@ -272,7 +274,7 @@ $fieldPrefix = 'exam';
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeModal('modalCreateExam')">Batal</button>
                 <button type="submit" class="btn btn-primary">
-                    Simpan &amp; Lanjut ke Bank Soal
+                    Simpan Jadwal &amp; Token
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
             </div>

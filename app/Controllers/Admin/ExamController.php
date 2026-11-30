@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 
 use PDO;
 use App\Core\Auth;
+use App\Core\Crypto;
 use App\Core\Csrf;
 use App\Core\HttpException;
 use App\Core\Request;
@@ -42,6 +43,10 @@ final class ExamController
         $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
 
         $pagination = $this->exams->paginate($page, 12, $search, $subjectId, $status, null, $scopedSubjectIds);
+        foreach ($pagination['data'] as &$examRow) {
+            $examRow['active_token'] = $this->activeToken((int)$examRow['id']);
+        }
+        unset($examRow);
         $allSubjects = $this->subjects->allActive();
         if ($scopedSubjectIds !== null) {
             $allSubjects = array_values(array_filter(
@@ -132,6 +137,8 @@ final class ExamController
             throw new HttpException(422, 'Durasi ujian tidak boleh melebihi rentang waktu buka hingga selesai ujian.');
         }
 
+        $questionPool = $this->bankPool($subjectId, $classIds);
+
         $examId = $this->exams->create([
             'subject_id' => $subjectId,
             'created_by' => (int)$user['id'],
@@ -147,18 +154,65 @@ final class ExamController
             'proctor_camera' => $proctorCamera,
             'is_practice' => $isPractice,
             'max_attempts' => $maxAttempts,
-        ], $classIds);
+        ], $classIds, $questionPool);
 
         $issuedToken = $this->tokens->issue($examId, (int)$user['id'], null, null);
 
         $this->audit->log('exams.create', 'exams', $examId, [
             'title' => $title,
             'subject_id' => $subjectId,
+            'question_count' => count($questionPool),
         ]);
         $this->audit->log('tokens.issue', 'exams', $examId, ['source' => 'exam_create']);
 
-        $_SESSION['flash_success'] = "Jadwal '{$title}' dibuat sebagai draft. Token: {$issuedToken}. Lanjutkan alokasi bank soal.";
-        Response::redirect("/admin/exams/{$examId}/questions");
+        $_SESSION['flash_success'] = "Jadwal '{$title}' dibuat sebagai draft. Token: {$issuedToken}. " . count($questionPool) . ' soal tersinkron dari Bank Soal.';
+        Response::redirect('/admin/exams');
+    }
+
+    /**
+     * Ambil soal aktif Bank Soal untuk mapel dan kelas yang dipilih saat jadwal dibuat.
+     * Kelas 0 berarti folder Umum, jadi ikut tersinkron untuk setiap kelas ujian.
+     *
+     * @param array<int, int> $classIds
+     * @return array<int, array{question_id:int, points:?float}>
+     */
+    private function bankPool(int $subjectId, array $classIds): array
+    {
+        $where = 'subject_id = ? AND is_active = 1';
+        $params = [$subjectId];
+
+        if ($classIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+            $where .= " AND (class_id = 0 OR class_id IN ({$placeholders}))";
+            $params = [...$params, ...$classIds];
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT id, default_points FROM questions WHERE {$where} ORDER BY class_id ASC, id ASC"
+        );
+        $stmt->execute($params);
+
+        $pool = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $points = $row['default_points'] === null ? null : round((float)$row['default_points'], 2);
+            $pool[] = ['question_id' => (int)$row['id'], 'points' => $points];
+        }
+
+        return $pool;
+    }
+
+    private function activeToken(int $examId): ?string
+    {
+        $stmt = $this->db->prepare(
+            "SELECT token_encrypted FROM exam_tokens
+             WHERE exam_id = ? AND status = 'active'
+             AND (expires_at IS NULL OR expires_at > NOW())
+             AND (usage_limit IS NULL OR usage_count < usage_limit)
+             ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([$examId]);
+
+        return Crypto::decrypt($stmt->fetchColumn() ?: null);
     }
 
     public function showEdit(Request $request, string $id): void

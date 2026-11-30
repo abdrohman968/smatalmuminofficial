@@ -80,6 +80,34 @@ final class TokenServiceTest extends TestCase
         $this->assertSame($expectedHash, $storedHash);
     }
 
+    public function testAcceptsSixToEightCharacterTokenRegardlessOfCase(): void
+    {
+        $plain = $this->service->issue($this->examId, $this->userId, null, null, 'abc123');
+
+        $this->assertSame('ABC123', $plain);
+        $this->assertSame(
+            hash('sha256', 'ABC123'),
+            $this->db->query("SELECT token_hash FROM exam_tokens WHERE exam_id = {$this->examId} ORDER BY id DESC LIMIT 1")->fetchColumn()
+        );
+        $this->assertGreaterThan(0, $this->service->consumeLocked($this->examId, 'abc123'));
+
+        try {
+            $this->service->issue($this->examId, $this->userId, null, null, 'AB12');
+            $this->fail('Token 4 karakter harus ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('6-8 karakter', $e->getMessage());
+        }
+
+        try {
+            $this->service->consumeLocked($this->examId, 'AB12');
+            $this->fail('Token 4 karakter tidak boleh dipakai siswa.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('6-8 karakter', $e->getMessage());
+        }
+    }
+
     public function testRotatesTokenRevokingOldTokens(): void
     {
         $token1 = $this->service->issue($this->examId, $this->userId);

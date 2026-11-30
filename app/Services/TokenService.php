@@ -50,7 +50,7 @@ final class TokenService
 
     /**
      * Issue a token for an exam. When no custom token is supplied, a
-     * cryptographically secure 8-character uppercase hex token is generated.
+     * cryptographically secure 8-character uppercase token is generated.
      * The plain token is returned for immediate display to the proctor/admin,
      * while only the SHA-256 hash is persisted in the database.
      */
@@ -117,8 +117,8 @@ final class TokenService
         }
 
         $normalized = strtoupper($plain);
-        if (!preg_match('/^[A-Z0-9]{4,8}$/', $normalized)) {
-            throw new HttpException(422, 'Token harus 4-8 karakter huruf atau angka.');
+        if (!preg_match('/^[A-Z0-9]{6,8}$/', $normalized)) {
+            throw new HttpException(422, 'Token harus 6-8 karakter huruf atau angka.');
         }
 
         return $normalized;
@@ -130,8 +130,8 @@ final class TokenService
     public function consumeLocked(int $examId, string $plainToken): int
     {
         $normalized = strtoupper(trim($plainToken));
-        if (!preg_match('/^[A-Z0-9]{4,8}$/', $normalized)) {
-            throw new HttpException(422, 'Format token tidak valid.');
+        if (!preg_match('/^[A-Z0-9]{6,8}$/', $normalized)) {
+            throw new HttpException(422, 'Format token tidak valid. Token harus 6-8 karakter.');
         }
 
         $hash = hash('sha256', $normalized);

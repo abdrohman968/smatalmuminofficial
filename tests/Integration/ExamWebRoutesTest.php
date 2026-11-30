@@ -82,12 +82,15 @@ final class ExamWebRoutesTest extends TestCase
         $this->db->prepare("DELETE FROM exam_question_pool WHERE exam_id = ?")->execute([$this->examId]);
         $this->db->prepare("DELETE FROM exam_classes WHERE exam_id = ?")->execute([$this->examId]);
         $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->examId]);
+        if ($this->createdExamId !== null) {
+            $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$this->createdExamId]);
+            $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$this->createdExamId]);
+            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$this->createdExamId]);
+            $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->createdExamId]);
+        }
         $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->questionId]);
         if ($this->extraQuestionId !== null) {
             $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->extraQuestionId]);
-        }
-        if ($this->createdExamId !== null) {
-            $this->db->prepare("DELETE FROM exams WHERE id = ?")->execute([$this->createdExamId]);
         }
         if ($this->teacherUserId !== null) {
             $this->db->prepare('DELETE FROM teacher_subjects WHERE teacher_id = ?')->execute([$this->teacherId]);
@@ -263,6 +266,8 @@ final class ExamWebRoutesTest extends TestCase
 
         $this->assertStringContainsString('Buat Jadwal Ujian Baru', $output);
         $this->assertStringContainsString('Kelas Peserta', $output);
+        $this->assertStringContainsString('Simpan Jadwal &amp; Token', $output);
+        $this->assertStringNotContainsString('Lanjut ke Bank Soal', $output);
     }
 
     public function testRendersExamQuestionsAllocationRoute(): void
@@ -308,9 +313,8 @@ final class ExamWebRoutesTest extends TestCase
 
         $this->dispatch($this->post('/admin/exams', $this->examStoreBody($ownSubjectId, 'Ujian Mapel Sendiri')));
 
-        $this->assertMatchesRegularExpression('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect);
-        preg_match('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect, $matches);
-        $this->createdExamId = (int)($matches[1] ?? 0);
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $this->createdExamId = (int)$this->db->query("SELECT id FROM exams WHERE title = 'Ujian Mapel Sendiri' ORDER BY id DESC LIMIT 1")->fetchColumn();
         $this->assertGreaterThan(0, $this->createdExamId);
 
         $stmt = $this->db->prepare("SELECT subject_id, created_by, status FROM exams WHERE id = ?");
@@ -320,6 +324,41 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertSame($this->teacherUserId, (int)$exam['created_by']);
         $this->assertSame('draft', $exam['status']);
         $this->assertNotSame($otherSubjectId, (int)$exam['subject_id']);
+    }
+
+    public function testCreateSyncsBankSoalAndShowsTokenOnCard(): void
+    {
+        $subjectId = (int)$this->db->query("SELECT subject_id FROM questions WHERE id = {$this->questionId}")->fetchColumn();
+
+        $this->dispatch($this->post('/admin/exams', $this->examStoreBody($subjectId, 'Ujian Sinkron Otomatis')));
+
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $examId = (int)$this->db->query("SELECT id FROM exams WHERE title = 'Ujian Sinkron Otomatis' ORDER BY id DESC LIMIT 1")->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $poolStmt = $this->db->prepare('SELECT question_id FROM exam_question_pool WHERE exam_id = ?');
+        $poolStmt->execute([$examId]);
+        $poolIds = array_map('intval', array_column($poolStmt->fetchAll(PDO::FETCH_ASSOC), 'question_id'));
+        $this->assertContains($this->questionId, $poolIds);
+
+        $flash = (string)($_SESSION['flash_success'] ?? '');
+        $this->assertMatchesRegularExpression('/Token: [A-Z0-9]{6,8}\./', $flash);
+        preg_match('/Token: ([A-Z0-9]{6,8})\./', $flash, $matches);
+        $plain = (string)($matches[1] ?? '');
+        $this->assertNotSame('', $plain);
+
+        $hashStmt = $this->db->prepare('SELECT token_hash FROM exam_tokens WHERE exam_id = ? ORDER BY id DESC LIMIT 1');
+        $hashStmt->execute([$examId]);
+        $this->assertSame(hash('sha256', $plain), (string)$hashStmt->fetchColumn());
+
+        ob_start();
+        $this->router->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+            ['search' => 'Ujian Sinkron Otomatis']
+        ));
+        $output = html_entity_decode((string)ob_get_clean());
+        $this->assertStringContainsString('>' . $plain . '</code>', $output);
     }
 
     public function testTeacherCannotCreateExamForUnmappedSubject(): void
@@ -381,8 +420,8 @@ final class ExamWebRoutesTest extends TestCase
         $this->actAsTeacherWithSubject($ownSubjectId);
 
         $this->dispatch($this->post('/admin/exams', $this->examStoreBody($ownSubjectId, 'Ujian Edit Guru')));
-        preg_match('~^/admin/exams/(\d+)/questions$~', (string)Response::$lastRedirect, $matches);
-        $examId = (int)($matches[1] ?? 0);
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $examId = (int)$this->db->query("SELECT id FROM exams WHERE title = 'Ujian Edit Guru' ORDER BY id DESC LIMIT 1")->fetchColumn();
         $this->createdExamId = $examId;
         $this->assertGreaterThan(0, $examId);
 
@@ -499,7 +538,7 @@ final class ExamWebRoutesTest extends TestCase
         }
     }
 
-    public function testIndexAndQuestionPagesDoNotRedisplayPlainToken(): void
+    public function testIndexShowsActiveTokenOnCardAndQuestionPageDoesNot(): void
     {
         $plain = strtoupper(substr(uniqid(), -8));
         (new TokenService($this->db))->issue($this->examId, (int)($_SESSION['user']['id'] ?? 0), null, null, $plain);
@@ -511,9 +550,8 @@ final class ExamWebRoutesTest extends TestCase
         $questions = $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/questions"]));
 
         $this->assertMatchesRegularExpression('/^[A-F0-9]{8}$/', $plain);
-        $this->assertStringNotContainsString($plain, $index);
+        $this->assertStringContainsString('>' . $plain . '</code>', $index);
         $this->assertStringNotContainsString($plain, $questions);
-        $this->assertStringContainsString('Token aktif tersedia', $index);
     }
 
     public function testTokenPageDowngradesExpiredTokenWithoutUsingIt(): void

@@ -153,6 +153,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Impor Word dengan daftar bernomor, pertanyaan, opsi, dan kunci terbaca sebagai satu soal walaupun pembukanya bukan kata `Pernyataan` (catatan `78`)
 - [ ] Impor Word dengan butir `a)` sampai `e)` terbaca sebagai isi soal, bukan opsi; opsi A-E dan kunci tetap terbaca (catatan `79`)
 - [ ] Soal berarah `Pernyataan yang paling tepat` atau `Pernyataan tersebut kurang tepat karena` dengan opsi A-E dan kunci B terbaca sebagai PG, bukan Benar/Salah, di Word dan Excel (catatan `80`)
+- [ ] Create jadwal diarahkan ke daftar kartu, token 6-8 karakter tampil di flash dan kartu, soal Bank Soal per kelas tersinkron, dan label tombol berbunyi `Simpan Jadwal & Token` (catatan `81`)
 - [ ] Impor soal berisi `1/2`, `x^2`, `H2O`, dan teks Arab; pratinjau serta tampilan ujian siswa terbaca otomatis
 - [ ] Pastikan tidak ada guru yang menghapus soal yang sudah terpasang di ujian menjelang ujian
 - [ ] Nilai muncul di Hasil Ujian, Rekap, dan Leger Nilai
