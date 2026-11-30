@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (319 tests, 1811 assertions).
+Status: Selesai, seluruh suite pengujian lulus (321 tests, 1839 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -88,6 +88,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 75 | [75-pernyataan-bernomor-tidak-jadi-soal-baru.md](75-pernyataan-bernomor-tidak-jadi-soal-baru.md) | Daftar pernyataan bernomor setelah kalimat `Perhatikan Pernyataan berikut!` tidak lagi dipecah menjadi soal baru; seluruh butir masuk satu batang soal beserta opsi dan kuncinya | `WordQuestionImportService.php`, tes import Word |
 | 76 | [76-redirect-import-ke-kelas-tujuan.md](76-redirect-import-ke-kelas-tujuan.md) | Setelah import berhasil, aplikasi diarahkan ke daftar soal kelas tujuan atau ke sub folder mapel, bukan ke dashboard Bank Soal | `QuestionController.php`, dua service import, tes route |
 | 77 | [77-bilah-aksi-pilihan-mengambang.md](77-bilah-aksi-pilihan-mengambang.md) | Bilah aksi saat checkbox dicentang mengambang di tengah bawah layar dan tidak menggeser tabel; cache-buster CSS `20261130d` | `questions/index.php`, `monitoring/index.php`, `app.css`, layout, tes |
+| 78 | [78-deteksi-urutan-dalam-satu-soal.md](78-deteksi-urutan-dalam-satu-soal.md) | Daftar bernomor di dalam soal dikenali dari struktur nomor, pertanyaan, opsi, dan kunci tanpa bergantung pada kata pembuka tertentu; butir tidak lagi dipecah jadi esai terpisah | `WordQuestionImportService.php`, tes import Word |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -251,10 +252,17 @@ memiliki satu file catatan tersendiri di folder ini.
   `fixed` di tengah bawah layar dan melebar rapi pada layar 640 px.
 - `tests/Integration/QuestionWebRoutesTest.php`: daftar soal merender bilah
   dengan kelas `bulk-bar--floating`.
+- `tests/Unit/WordQuestionImportServiceTest.php`: dua contoh soal berurutan
+  dengan pembuka `Perhatikan beberapa tindakan berikut!` dan `Perhatikan
+  pasangan berikut ini` terbaca sebagai dua soal pilihan ganda lengkap dengan
+  lima opsi dan kuncinya.
+- `tests/Unit/WordQuestionImportServiceTest.php`: daftar bernomor dengan
+  pembuka netral `Berikut uraiannya:` juga tetap satu soal bila ada opsi dan
+  kunci setelahnya.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (319 tests, 1811 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (321 tests, 1839 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

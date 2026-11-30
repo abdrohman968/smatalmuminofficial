@@ -707,6 +707,114 @@ final class WordQuestionImportService
     }
 
     /**
+     * Tandai daftar bernomor yang menjadi isi satu soal.
+     *
+     * Pola yang dicari: kalimat pembuka, butir 1), 2), 3) berurutan tanpa
+     * diselingi opsi, lalu area pertanyaan atau kunci. Pola ini berlaku untuk
+     * pernyataan, tindakan, pasangan, urutan, dan daftar sejenisnya sehingga
+     * deteksi tidak bergantung pada kata pembuka tertentu.
+     *
+     * @param array<int, array<string, mixed>> $blocks
+     * @return array<int, string>
+     */
+    private function detectStatementLists(array $blocks): array
+    {
+        $items = [];
+        foreach ($blocks as $index => $block) {
+            $item = $this->lineItem($block);
+            if ($item !== null) {
+                $items[$index] = $item;
+            }
+        }
+
+        $positions = array_keys($items);
+        $total = count($positions);
+        $roles = [];
+
+        foreach ($positions as $position => $index) {
+            $item = $items[$index];
+            $plain = trim((string)($item['plain'] ?? ''));
+            if ($plain === '') {
+                continue;
+            }
+            if ($this->matchQuestionStart($item) !== null) {
+                continue;
+            }
+            if ($this->matchOptionStart($plain, (string)($item['block']['inner'] ?? '')) !== null) {
+                continue;
+            }
+            if (QuestionTypes::fromMarker($plain) !== null) {
+                continue;
+            }
+            if (preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key|pembahasan|penjelasan)\b/iu', $plain) === 1) {
+                continue;
+            }
+
+            $run = [];
+            $expected = 1;
+            for ($next = $position + 1; $next < $total; $next++) {
+                $number = $this->matchSubListItemNumber($items[$positions[$next]]);
+                if ($number === null || $number !== $expected) {
+                    break;
+                }
+                $run[$positions[$next]] = true;
+                $expected++;
+                if ($expected > 25) {
+                    break;
+                }
+            }
+            if (count($run) < 2) {
+                continue;
+            }
+
+            $lastPosition = $position + count($run);
+            $hasAnswerArea = false;
+            for ($next = $lastPosition + 1; $next < min($total, $lastPosition + 12); $next++) {
+                $later = $items[$positions[$next]];
+                $laterPlain = (string)($later['plain'] ?? '');
+                if ($this->matchOptionStart($laterPlain, (string)($later['block']['inner'] ?? '')) !== null
+                    || preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key)\b/iu', $laterPlain) === 1
+                ) {
+                    $hasAnswerArea = true;
+                    break;
+                }
+                if ($this->matchQuestionStart($later) !== null) {
+                    break;
+                }
+            }
+            if (!$hasAnswerArea) {
+                continue;
+            }
+
+            $roles[$index] = 'intro';
+            foreach ($run as $runIndex => $_) {
+                $roles[$runIndex] = 'item';
+            }
+        }
+
+        return $roles;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     */
+    private function matchSubListItemNumber(array $item): ?int
+    {
+        $plain = trim((string)($item['plain'] ?? ''));
+        if ($plain === '') {
+            return null;
+        }
+        if (preg_match('/^\s*(\d{1,3})\s*[.):-]\s*(?!\d)/u', $plain, $m) === 1) {
+            return (int)$m[1];
+        }
+        if (preg_match('/^\s*\(\s*(\d{1,3})\s*\)\s*(?!\d)/u', $plain, $m) === 1) {
+            return (int)$m[1];
+        }
+
+        return null;
+    }
+
+    /**
      * Kelompokkan blok menjadi soal berdasarkan nomor soal.
      *
      * @param array<int, array<string, mixed>> $blocks
@@ -715,6 +823,7 @@ final class WordQuestionImportService
     private function groupQuestions(array $blocks): array
     {
         $keySection = $this->findKeySectionIndex($blocks);
+        $statementRoles = $this->detectStatementLists($blocks);
 
         $questions = [];
         $current = null;
@@ -730,6 +839,10 @@ final class WordQuestionImportService
                 continue;
             }
 
+            $role = $statementRoles[$index] ?? null;
+            $isIntro = $role === 'intro' || $this->looksLikeStatementIntro($item);
+            $isStatementItem = $role === 'item';
+
             $start = $this->matchQuestionStart($item);
             $endsStatement = $this->matchOptionStart(
                 (string)($item['text'] ?? ''),
@@ -744,15 +857,14 @@ final class WordQuestionImportService
             if ($statementMode && $endsStatement) {
                 $statementMode = false;
             }
-            if ($statementMode && $current !== null && $start !== null) {
-                // Nomor pada daftar pernyataan bukan nomor soal baru.
+            if (($isStatementItem || ($statementMode && $start !== null)) && $current !== null) {
+                // Nomor pada daftar di dalam soal bukan nomor soal baru.
                 $current['items'][] = $block;
                 $current['images'] = array_merge($current['images'], (array)($block['images'] ?? []));
                 continue;
             }
 
             $typeStart = $start === null ? $this->matchTypeStart($item) : null;
-            $isIntro = $this->looksLikeStatementIntro($item);
             if ($start !== null || $typeStart !== null || $isIntro) {
                 if ($current !== null) {
                     $questions[] = $current;
@@ -873,8 +985,10 @@ final class WordQuestionImportService
 
         return preg_match(
             '/^\s*(?:(?:perhatikan|cermatilah|simaklah|bacalah|lihatlah)\s+)?'
-            . '(?:pernyataan|data|informasi|tabel|grafik|diagram|teks|bacaan|gambar)\s+'
-            . '(?:berikut|di\s+bawah|di\s+atas)\b/iu',
+            . '(?:pernyataan|data|informasi|tabel|grafik|diagram|teks|bacaan|gambar|'
+            . 'tindakan|pasangan|urutan|langkah|proses|kegiatan|peristiwa|situasi|'
+            . 'contoh|bagian|unsur|fakta|kriteria|indikator|daftar|keterangan)\s+'
+            . '(?:berikut|di\s+bawah|di\s+atas)(?:\s+ini)?\b/iu',
             $plain
         ) === 1;
     }

@@ -817,6 +817,113 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertSame('C', $preview['valid_rows'][1]['correct_answer']);
     }
 
+    public function testOrderedStatementsFollowOptionsAndKeyWithoutKeywordIntro(): void
+    {
+        $path = $this->createParagraphDocx('urutan_tindakan.docx', [
+            'Perhatikan beberapa tindakan berikut!',
+            '1) Bola dipantulkan ke lantai menggunakan satu tangan.',
+            '2) Bola diberikan kepada teman dari depan dada.',
+            '3) Bola dilempar ke arah ring untuk memperoleh angka.',
+            '4) Salah satu kaki menjadi poros ketika pemain memutar badan.',
+            'Urutan nama teknik yang tepat berdasarkan pernyataan tersebut adalah..',
+            'A. dribbling – chest pass – shooting – pivot',
+            'B. passing – dribbling – pivot – shooting',
+            'C. shooting – chest pass – dribbling – pivot',
+            'D. dribbling – shooting – chest pass – pivot',
+            'E. pivot – passing – shooting – dribblingchest pass',
+            'Kunci: A',
+            'Perhatikan pasangan berikut ini',
+            '1) FIFA - Bola basket',
+            '2) FIBA - Bola  Basket',
+            '3) FIVB - Bola voli',
+            '4) PSSI - Sepakbola indonesia',
+            'Pasangan yang seluruhnya menunjukkan organisasi yang tepat adalah ....',
+            'A. 1, 2, dan 3',
+            'B. 1, 3, dan 4',
+            'C. 2, 3, dan 4',
+            'D. 2, 3, 4, dan 5',
+            'E. 1, 2, 3, 4, dan 5',
+            'Kunci: C',
+        ], 'SOAL PJOK URUTAN.docx');
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK URUTAN.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(2, $preview['total_rows']);
+        $this->assertSame(2, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame([1, 2], array_map('intval', array_column($preview['valid_rows'], 'question_number')));
+
+        $first = $preview['valid_rows'][0];
+        $firstStem = strip_tags((string)$first['question_text']);
+        foreach ([
+            'Bola dipantulkan ke lantai menggunakan satu tangan',
+            'Bola diberikan kepada teman dari depan dada',
+            'Bola dilempar ke arah ring untuk memperoleh angka',
+            'Salah satu kaki menjadi poros ketika pemain memutar badan',
+            'Urutan nama teknik yang tepat',
+        ] as $fragment) {
+            $this->assertStringContainsString($fragment, $firstStem);
+        }
+        $this->assertSame('single_choice', $first['question_type']);
+        $this->assertSame(['A', 'B', 'C', 'D', 'E'], array_column($first['options'], 'option_key'));
+        $this->assertSame('A', $first['correct_answer']);
+
+        $second = $preview['valid_rows'][1];
+        $secondStem = strip_tags((string)$second['question_text']);
+        foreach ([
+            'FIFA - Bola basket',
+            'FIBA - Bola  Basket',
+            'FIVB - Bola voli',
+            'PSSI - Sepakbola indonesia',
+            'Pasangan yang seluruhnya menunjukkan organisasi yang tepat',
+        ] as $fragment) {
+            $this->assertStringContainsString($fragment, $secondStem);
+        }
+        $this->assertSame('single_choice', $second['question_type']);
+        $this->assertSame(['A', 'B', 'C', 'D', 'E'], array_column($second['options'], 'option_key'));
+        $this->assertSame('C', $second['correct_answer']);
+
+        foreach ($preview['warnings'] as $warning) {
+            $this->assertStringNotContainsString('Tidak ada kunci jawaban', $warning);
+        }
+    }
+
+    public function testNumberedListWithoutKnownIntroIsStillOneQuestion(): void
+    {
+        $path = $this->createParagraphDocx('urutan_netral.docx', [
+            'Berikut uraiannya:',
+            '1) Pengukuran dilakukan dari sisi kanan.',
+            '2) Hasil dicatat pada tiga percobaan.',
+            '3) Rata-rata dihitung dari semua percobaan.',
+            'Pilih urutan yang benar.',
+            'A. 1, 2, 3',
+            'B. 2, 1, 3',
+            'Kunci: B',
+        ], 'SOAL PJOK URUTAN.docx');
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK URUTAN.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(1, $preview['total_rows']);
+        $this->assertSame(1, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+
+        $stem = strip_tags((string)$preview['valid_rows'][0]['question_text']);
+        $this->assertStringContainsString('Berikut uraiannya:', $stem);
+        $this->assertStringContainsString('Rata-rata dihitung dari semua percobaan', $stem);
+        $this->assertSame(['A', 'B'], array_column($preview['valid_rows'][0]['options'], 'option_key'));
+        $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
+    }
+
     public function testUploadErrorMentionsPhpLimit(): void
     {
         $this->expectException(HttpException::class);
