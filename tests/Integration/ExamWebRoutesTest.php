@@ -20,6 +20,10 @@ final class ExamWebRoutesTest extends TestCase
     private int $examId;
     private int $questionId;
     private ?int $extraQuestionId = null;
+    /** @var array<int, int> */
+    private array $dedupeQuestionIds = [];
+    /** @var array<int, int> */
+    private array $dedupeClassIds = [];
     private string $csrf = 'test-csrf-token';
     private ?int $createdExamId = null;
     private ?int $teacherUserId = null;
@@ -50,8 +54,9 @@ final class ExamWebRoutesTest extends TestCase
         $classId = (int)$this->db->query("SELECT id FROM classes LIMIT 1")->fetchColumn();
         $this->db->prepare("INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)")->execute([$this->examId, $classId]);
 
-        $questionStmt = $this->db->prepare("INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active) VALUES (?, ?, 'single_choice', 'Soal Uji Status', 1.00, 1)");
-        $questionStmt->execute([$subId, $admin['id']]);
+        $questionText = 'Soal Uji Status ' . strtoupper(substr(uniqid(), -8));
+        $questionStmt = $this->db->prepare("INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active) VALUES (?, ?, 'single_choice', ?, 1.00, 1)");
+        $questionStmt->execute([$subId, $admin['id'], $questionText]);
         $this->questionId = (int)$this->db->lastInsertId();
         $this->db->prepare("INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 1.00)")->execute([$this->examId, $this->questionId]);
         $this->db->prepare("INSERT INTO exam_tokens (exam_id, token_hash, created_by, status) VALUES (?, ?, ?, 'active')")
@@ -91,6 +96,13 @@ final class ExamWebRoutesTest extends TestCase
         $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->questionId]);
         if ($this->extraQuestionId !== null) {
             $this->db->prepare("DELETE FROM questions WHERE id = ?")->execute([$this->extraQuestionId]);
+        }
+        foreach ($this->dedupeQuestionIds as $dedupeQuestionId) {
+            $this->db->prepare('DELETE FROM question_options WHERE question_id = ?')->execute([$dedupeQuestionId]);
+            $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$dedupeQuestionId]);
+        }
+        foreach ($this->dedupeClassIds as $dedupeClassId) {
+            $this->db->prepare('DELETE FROM classes WHERE id = ?')->execute([$dedupeClassId]);
         }
         if ($this->teacherUserId !== null) {
             $this->db->prepare('DELETE FROM teacher_subjects WHERE teacher_id = ?')->execute([$this->teacherId]);
@@ -359,6 +371,66 @@ final class ExamWebRoutesTest extends TestCase
         ));
         $output = html_entity_decode((string)ob_get_clean());
         $this->assertStringContainsString('>' . $plain . '</code>', $output);
+    }
+
+    public function testGrade12DuplicateQuestionsAreMergedNotAdded(): void
+    {
+        $grade12Ids = array_map('intval', $this->db
+            ->query('SELECT id FROM classes WHERE grade_level = 12 AND is_active = 1 ORDER BY id LIMIT 2')
+            ->fetchAll(PDO::FETCH_COLUMN));
+        if (count($grade12Ids) < 2) {
+            $name = 'XII-SATU-' . strtoupper(substr(uniqid(), -6));
+            $this->db->prepare(
+                "INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2026/2027', 12, 1)"
+            )->execute([$name]);
+            $newClassId = (int)$this->db->lastInsertId();
+            $grade12Ids[] = $newClassId;
+            $this->dedupeClassIds[] = $newClassId;
+        }
+        $this->assertCount(2, $grade12Ids);
+
+        $subjectId = (int)$this->db->query("SELECT subject_id FROM questions WHERE id = {$this->questionId}")->fetchColumn();
+        $text = 'Soal XII Sama ' . strtoupper(substr(uniqid(), -6));
+
+        foreach ($grade12Ids as $classId) {
+            $stmt = $this->db->prepare(
+                "INSERT INTO questions (subject_id, created_by, question_type, question_text, class_id, default_points, is_active)
+                 VALUES (?, ?, 'single_choice', ?, ?, 1.00, 1)"
+            );
+            $stmt->execute([$subjectId, (int)($_SESSION['user']['id'] ?? 0), $text, $classId]);
+            $questionId = (int)$this->db->lastInsertId();
+            $this->dedupeQuestionIds[] = $questionId;
+
+            $optionStmt = $this->db->prepare(
+                'INSERT INTO question_options (question_id, option_key, option_text, match_text, is_correct) VALUES (?, ?, ?, NULL, ?)'
+            );
+            $optionStmt->execute([$questionId, 'A', 'Benar', 1]);
+            $optionStmt->execute([$questionId, 'B', 'Salah', 0]);
+        }
+
+        $body = $this->examStoreBody($subjectId, 'Ujian XII Satu Set');
+        $body['class_ids'] = array_map('strval', $grade12Ids);
+        $this->dispatch($this->post('/admin/exams', $body));
+
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $examId = (int)$this->db
+            ->query("SELECT id FROM exams WHERE title = 'Ujian XII Satu Set' ORDER BY id DESC LIMIT 1")
+            ->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM exam_question_pool eqp
+             JOIN questions q ON q.id = eqp.question_id
+             WHERE eqp.exam_id = ? AND q.question_text = ?'
+        );
+        $stmt->execute([$examId, $text]);
+        $this->assertSame(1, (int)$stmt->fetchColumn());
+
+        $poolStmt = $this->db->prepare('SELECT question_id FROM exam_question_pool WHERE exam_id = ?');
+        $poolStmt->execute([$examId]);
+        $poolIds = array_map('intval', array_column($poolStmt->fetchAll(PDO::FETCH_ASSOC), 'question_id'));
+        $this->assertSame(1, count(array_intersect($this->dedupeQuestionIds, $poolIds)));
     }
 
     public function testTeacherCannotCreateExamForUnmappedSubject(): void

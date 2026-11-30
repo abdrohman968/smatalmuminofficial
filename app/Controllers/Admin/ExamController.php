@@ -172,6 +172,8 @@ final class ExamController
     /**
      * Ambil soal aktif Bank Soal untuk mapel dan kelas yang dipilih saat jadwal dibuat.
      * Kelas 0 berarti folder Umum, jadi ikut tersinkron untuk setiap kelas ujian.
+     * Soal yang isinya sama di beberapa kelas, misalnya XII A dan XII B, hanya
+     * diambil satu kali supaya tidak berlipat di jadwal kelas 12.
      *
      * @param array<int, int> $classIds
      * @return array<int, array{question_id:int, points:?float}>
@@ -188,17 +190,81 @@ final class ExamController
         }
 
         $stmt = $this->db->prepare(
-            "SELECT id, default_points FROM questions WHERE {$where} ORDER BY class_id ASC, id ASC"
+            "SELECT id, question_type, question_text, default_points
+             FROM questions WHERE {$where} ORDER BY class_id ASC, id ASC"
         );
         $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $optionsByQuestion = $this->optionsByQuestion(array_map(
+            static fn (array $row): int => (int)$row['id'],
+            $rows
+        ));
 
         $pool = [];
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $seen = [];
+        foreach ($rows as $row) {
+            $fingerprint = $this->questionFingerprint($row, $optionsByQuestion[(int)$row['id']] ?? []);
+            if (isset($seen[$fingerprint])) {
+                continue;
+            }
+            $seen[$fingerprint] = true;
+
             $points = $row['default_points'] === null ? null : round((float)$row['default_points'], 2);
             $pool[] = ['question_id' => (int)$row['id'], 'points' => $points];
         }
 
         return $pool;
+    }
+
+    /**
+     * @param array<int, int> $questionIds
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    private function optionsByQuestion(array $questionIds): array
+    {
+        if ($questionIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($questionIds), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT question_id, option_key, option_text, match_text, is_correct
+             FROM question_options WHERE question_id IN ({$placeholders})
+             ORDER BY question_id ASC, option_key ASC"
+        );
+        $stmt->execute($questionIds);
+
+        $grouped = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $grouped[(int)$row['question_id']][] = [
+                'key' => (string)$row['option_key'],
+                'text' => (string)$row['option_text'],
+                'match' => $row['match_text'] === null ? null : (string)$row['match_text'],
+                'correct' => (int)$row['is_correct'],
+            ];
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<int, array<string, mixed>> $options
+     */
+    private function questionFingerprint(array $row, array $options): string
+    {
+        $text = html_entity_decode((string)$row['question_text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/\s+/u', ' ', trim($text)) ?? '';
+
+        $payload = [
+            'type' => (string)$row['question_type'],
+            'text' => $text,
+            'points' => round((float)($row['default_points'] ?? 0), 2),
+            'options' => $options,
+        ];
+
+        return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     private function activeToken(int $examId): ?string
