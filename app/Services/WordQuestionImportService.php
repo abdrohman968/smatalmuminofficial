@@ -285,9 +285,13 @@ final class WordQuestionImportService
             'imported_count' => $imported,
         ]);
 
+        $firstRow = $validRows[array_key_first($validRows)] ?? [];
+
         return [
             'imported' => $imported,
             'message' => "Diimpor {$imported} butir soal dari dokumen Word.",
+            'subject_id' => (int)($firstRow['subject_id'] ?? 0),
+            'class_id' => !empty($firstRow['class_id']) ? (int)$firstRow['class_id'] : 0,
         ];
     }
 

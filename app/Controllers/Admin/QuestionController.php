@@ -812,7 +812,24 @@ final class QuestionController
             : $this->imports->commit($batchId, (int)$user['id']);
 
         $_SESSION['flash_success'] = $result['message'];
-        Response::redirect('/admin/questions');
+        Response::redirect($this->importDestination($result));
+    }
+
+    /** Arahkan setelah import ke kelas tujuan atau ke sub folder mapelnya. */
+    private function importDestination(array $result): string
+    {
+        $subjectId = (int)($result['subject_id'] ?? 0);
+        if ($subjectId <= 0) {
+            return '/admin/questions';
+        }
+
+        $query = ['subject_id' => $subjectId];
+        $classId = (int)($result['class_id'] ?? 0);
+        if ($classId > 0) {
+            $query['class_id'] = $classId;
+        }
+
+        return '/admin/questions?' . http_build_query($query);
     }
 
     public function downloadTemplate(): never

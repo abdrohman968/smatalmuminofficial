@@ -747,6 +747,80 @@ final class QuestionWebRoutesTest extends TestCase
         @unlink($path);
     }
 
+    public function testWordImportCommitRedirectsToTargetClass(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $classId = (int)$this->db->query('SELECT id FROM classes WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+        $this->assertGreaterThan(0, $classId);
+
+        $batchId = 'redirect_word_' . bin2hex(random_bytes(4));
+        $this->seedImportBatch($batchId, $subjectId, $classId, 'single_choice');
+        $maxBefore = (int)$this->db->query('SELECT COALESCE(MAX(id), 0) FROM questions')->fetchColumn();
+
+        $this->dispatch($this->post('/admin/questions/import/commit', [
+            'batch_id' => $batchId,
+            'source' => 'word',
+        ]));
+
+        $this->assertSame(
+            '/admin/questions?subject_id=' . $subjectId . '&class_id=' . $classId,
+            Response::$lastRedirect
+        );
+        $this->trackQuestionsAfter($maxBefore);
+    }
+
+    public function testExcelImportCommitWithoutClassRedirectsToSubjectFolders(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+
+        $batchId = 'redirect_excel_' . bin2hex(random_bytes(4));
+        $this->seedImportBatch($batchId, $subjectId, null, 'single_choice');
+        $maxBefore = (int)$this->db->query('SELECT COALESCE(MAX(id), 0) FROM questions')->fetchColumn();
+
+        $this->dispatch($this->post('/admin/questions/import/commit', [
+            'batch_id' => $batchId,
+            'source' => 'excel',
+        ]));
+
+        $this->assertSame(
+            '/admin/questions?subject_id=' . $subjectId,
+            Response::$lastRedirect
+        );
+        $this->trackQuestionsAfter($maxBefore);
+    }
+
+    private function seedImportBatch(string $batchId, int $subjectId, ?int $classId, string $type): void
+    {
+        $_SESSION['question_import_batch_' . $batchId] = [
+            'valid_rows' => [[
+                'subject_id' => $subjectId,
+                'class_id' => $classId,
+                'question_type' => $type,
+                'question_text' => 'Teks soal untuk uji redirect.',
+                'explanation' => '',
+                'topic' => null,
+                'options' => [
+                    ['option_key' => 'A', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => 1],
+                    ['option_key' => 'B', 'option_text' => 'Salah', 'match_text' => null, 'is_correct' => 0],
+                ],
+                'image_temp' => '',
+            ]],
+            'temp_dir' => '',
+            'created_at' => time(),
+        ];
+    }
+
+    private function trackQuestionsAfter(int $maxBefore): void
+    {
+        $stmt = $this->db->prepare('SELECT id FROM questions WHERE id > ?');
+        $stmt->execute([$maxBefore]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $questionId) {
+            $this->createdQuestionIds[] = (int)$questionId;
+        }
+    }
+
     private function createNoSubjectDocx(): string
     {
         $path = tempnam(sys_get_temp_dir(), 'q_no_subject_') . '.docx';
