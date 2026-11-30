@@ -714,6 +714,7 @@ final class WordQuestionImportService
 
         $questions = [];
         $current = null;
+        $statementMode = false;
 
         foreach ($blocks as $index => $block) {
             if ($keySection !== null && $index >= $keySection) {
@@ -726,12 +727,33 @@ final class WordQuestionImportService
             }
 
             $start = $this->matchQuestionStart($item);
+            $endsStatement = $this->matchOptionStart(
+                (string)($item['text'] ?? ''),
+                (string)($block['inner'] ?? '')
+            ) !== null
+                || QuestionTypes::fromMarker((string)($item['plain'] ?? '')) !== null
+                || preg_match(
+                    '/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key|pembahasan|penjelasan|explanation)\b/iu',
+                    (string)($item['plain'] ?? '')
+                ) === 1;
+
+            if ($statementMode && $endsStatement) {
+                $statementMode = false;
+            }
+            if ($statementMode && $current !== null && $start !== null) {
+                // Nomor pada daftar pernyataan bukan nomor soal baru.
+                $current['items'][] = $block;
+                $current['images'] = array_merge($current['images'], (array)($block['images'] ?? []));
+                continue;
+            }
+
             $typeStart = $start === null ? $this->matchTypeStart($item) : null;
-            if ($start !== null || $typeStart !== null) {
+            $isIntro = $this->looksLikeStatementIntro($item);
+            if ($start !== null || $typeStart !== null || $isIntro) {
                 if ($current !== null) {
                     $questions[] = $current;
                 }
-                $match = $start ?? $typeStart;
+                $match = $start ?? $typeStart ?? ['inner' => (string)($item['block']['inner'] ?? '')];
                 $number = $start !== null
                     ? (int)$start['number']
                     : count($questions) + 1;
@@ -744,6 +766,7 @@ final class WordQuestionImportService
                     'rtl' => (bool)($block['rtl'] ?? false),
                     'explicit_type' => $typeStart['type'] ?? null,
                 ];
+                $statementMode = $isIntro;
                 continue;
             }
 
@@ -824,6 +847,32 @@ final class WordQuestionImportService
         }
 
         return null;
+    }
+
+    /**
+     * Kalimat pembuka daftar pernyataan menandai bahwa nomor berikutnya adalah
+     * butir pernyataan, bukan nomor soal baru.
+     *
+     * @param array<string, mixed> $item
+     */
+    private function looksLikeStatementIntro(array $item): bool
+    {
+        $plain = trim((string)($item['plain'] ?? ''));
+        if ($plain === '') {
+            return false;
+        }
+        $plain = (string)preg_replace(
+            '/^\s*(?:\d{1,3}\s*[.):-]\s*|(?:soal|nomor|no\.?)\s*[:.)-]?\s*\d{1,3}\s*[:.)-]?\s*)/iu',
+            '',
+            $plain
+        );
+
+        return preg_match(
+            '/^\s*(?:(?:perhatikan|cermatilah|simaklah|bacalah|lihatlah)\s+)?'
+            . '(?:pernyataan|data|informasi|tabel|grafik|diagram|teks|bacaan|gambar)\s+'
+            . '(?:berikut|di\s+bawah|di\s+atas)\b/iu',
+            $plain
+        ) === 1;
     }
 
     /**

@@ -734,6 +734,89 @@ final class WordQuestionImportServiceTest extends TestCase
         $this->assertFalse($preview['fallback']);
     }
 
+    public function testNumberedStatementsStayInsideOneQuestion(): void
+    {
+        $path = $this->createParagraphDocx('pernyataan_berurutan.docx', [
+            'Nomor 1',
+            'Sebutkan organisasi bola basket dunia!',
+            'A. FIBA',
+            'B. FIVB',
+            'Kunci: A',
+            'Perhatikan Pernyataan berikut!',
+            '1) Basket memiliki organisasi internasional FIBA;',
+            '2) Bola voli memiliki organisasi internasional FIVB;',
+            '3) Organisasi bola basket Indonesia adalah PERBASI;',
+            '4) Organisasi bola voli Indonesia adalah PBVSI;',
+            '5) William G. Morgan adalah pencipta bola basket.',
+            'Pernyataan yang benar adalah...',
+            'A. 1, 2, dan 3',
+            'B. 1, 2, dan 4',
+            'C. 1, 2, 3, dan 4',
+            'D. 2, 3, 4, dan 5',
+            'E. 1, 3, 4, dan 5',
+            'Kunci: C',
+            'Nomor 3',
+            'Jelaskan perbedaan FIBA dan FIVB!',
+        ], 'SOAL PSAS PJOK KELAS 10.docx');
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        $this->assertSame([1, 2, 3], array_map('intval', array_column($preview['valid_rows'], 'question_number')));
+
+        $question = $preview['valid_rows'][1];
+        $stem = strip_tags((string)$question['question_text']);
+        $this->assertStringContainsString('Perhatikan Pernyataan berikut!', $stem);
+        $this->assertStringContainsString('Basket memiliki organisasi internasional FIBA', $stem);
+        $this->assertStringContainsString('William G. Morgan adalah pencipta bola basket', $stem);
+        $this->assertStringContainsString('Pernyataan yang benar adalah', $stem);
+        $this->assertSame('single_choice', $question['question_type']);
+        $this->assertSame(['A', 'B', 'C', 'D', 'E'], array_column($question['options'], 'option_key'));
+        $this->assertSame('C', $question['correct_answer']);
+        $this->assertSame(1, (int)$question['options'][2]['is_correct']);
+    }
+
+    public function testStatementModeEndsAtOptionsSoNextNumberStartsQuestion(): void
+    {
+        $path = $this->createParagraphDocx('pernyataan_tanpa_prompt.docx', [
+            'Nomor 1',
+            'Sebutkan organisasi internasional bola basket dunia!',
+            'A. FIBA',
+            'B. FIVB',
+            'Kunci: A',
+            'Perhatikan Pernyataan berikut!',
+            '1) Basket memiliki organisasi internasional FIBA;',
+            '2) Bola voli memiliki organisasi internasional FIVB;',
+            'A. 1, 2, dan 3',
+            'B. 1, 2, dan 4',
+            'C. 1, 2, 3, dan 4',
+            'Kunci: C',
+            'Nomor 3',
+            'Jelaskan perbedaan FIBA dan FIVB!',
+        ], 'SOAL PSAS PJOK KELAS 10.docx');
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK KELAS 10.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertSame([1, 2, 3], array_map('intval', array_column($preview['valid_rows'], 'question_number')));
+
+        $stem = strip_tags((string)$preview['valid_rows'][1]['question_text']);
+        $this->assertStringContainsString('Perhatikan Pernyataan berikut!', $stem);
+        $this->assertStringContainsString('Bola voli memiliki organisasi internasional FIVB', $stem);
+        $this->assertSame('C', $preview['valid_rows'][1]['correct_answer']);
+    }
+
     public function testUploadErrorMentionsPhpLimit(): void
     {
         $this->expectException(HttpException::class);
