@@ -72,3 +72,10 @@ Yang disamakan adalah jumlah kartu per baris dan ukuran tiap kartu.
   dan breakpoint 900/640 px seperti Bank Soal.
 - Kedua layout produksi memuat `app.css?v=20261130e`.
 - Berkas kredensial FTP sementara di mesin lokal sudah dihapus.
+
+## Commit Git
+
+- Branch `main`, commit `1a254b3` dengan pesan
+  **`Fix 84: kartu Jadwal Ujian mengikuti Bank Soal`**.
+- 8 berkas berubah: `172 insertions(+), 23 deletions(-)`.
+- `git status --short` bersih setelah commit.

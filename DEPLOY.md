@@ -107,6 +107,9 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   terpasang di layout admin dan siswa mengikuti perubahan pada catatan
   `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`, `84`; catatan
   `36`, `39`, `75`, `76`, `78`, `79`, dan `80` tidak mengubah aset;
+- jejak Fix `84` tercatat lengkap di
+  [`docs/fixes/84-kartu-jadwal-ujian-samakan-bank-soal.md`](docs/fixes/84-kartu-jadwal-ujian-samakan-bank-soal.md):
+  verifikasi lokal, deploy produksi, dan commit `1a254b3`;
 - tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
   tetap menempel ke kanan tanpa overflow pada layar 390 px (catatan `33` dan `35`);
 - route `GET /admin/questions/import/template/word` ikut terdeploy dan tombol
