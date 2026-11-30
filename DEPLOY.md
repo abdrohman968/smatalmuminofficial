@@ -102,10 +102,10 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `2026_11_29_000072_store_local_timezone.php`, dan
   `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
-- `php vendor/bin/phpunit` lulus (`OK (333 tests, 1932 assertions)`);
-- cache-buster aset `app.css?v=20261130d` dan `app.js?v=20261129a` sudah
+- `php vendor/bin/phpunit` lulus (`OK (336 tests, 1941 assertions)`);
+- cache-buster aset `app.css?v=20261130e` dan `app.js?v=20261129a` sudah
   terpasang di layout admin dan siswa mengikuti perubahan pada catatan
-  `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`; catatan
+  `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`, `84`; catatan
   `36`, `39`, `75`, `76`, `78`, `79`, dan `80` tidak mengubah aset;
 - tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
   tetap menempel ke kanan tanpa overflow pada layar 390 px (catatan `33` dan `35`);
@@ -146,7 +146,8 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - [ ] Bank Soal: folder `Umum (Tanpa Kelas)` kosong tidak tampil, dan bila ada soal tanpa kelas folder itu masih bisa dibuka
 - [ ] Bank Soal: halaman mapel hanya memuat `Buat Soal Baru` dan tabel subfolder; ringkasan, meta mapel, `Lihat semua soal`, dan `Pilih Kelas` tidak tampil, `Lihat/Edit Soal` tetap tersedia
 - [ ] Semua menu: header tabel terbaca 12 px dan isi tabel 13,5 px, termasuk pada layar ponsel
-- [ ] Aset memakai `app.css?v=20261130d` dan `app.js?v=20261129a` di layout admin dan siswa
+- [ ] Aset memakai `app.css?v=20261130e` dan `app.js?v=20261129a` di layout admin dan siswa
+- [ ] Jadwal Ujian menampilkan 3 kartu per baris dengan tinggi seperti kartu Bank Soal, dan paginasi 12 kartu per halaman tetap berfungsi (catatan `84`)
 - [ ] Saat checkbox soal dicentang, bilah aksi mengambang di tengah bawah layar tanpa menggeser tabel; pilihan dibatalkan membuat bilah hilang (catatan `77`)
 - [ ] Impor soal berhasil diarahkan ke daftar soal kelas tujuan, atau ke sub folder mapel bila tidak memilih kelas, bukan ke dashboard Bank Soal
 - [ ] Impor Word dengan daftar pernyataan bernomor setelah `Perhatikan Pernyataan berikut!` terbaca sebagai satu soal, bukan beberapa soal baru

@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (333 tests, 1932 assertions).
+Status: Selesai, seluruh suite pengujian lulus (336 tests, 1941 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -94,6 +94,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 81 | [81-jadwal-buat-kartu-token-sinkron.md](81-jadwal-buat-kartu-token-sinkron.md) | Create jadwal langsung membuat kartu, menyinkron soal Bank Soal per kelas, menampilkan token 6-8 karakter di kartu, dan tidak lagi mengarah ke `Alokasi Bank Soal` atau `Token Ujian` | `ExamController.php`, `TokenService.php`, dua view exams, dua tes |
 | 82 | [82-kelas-12-soal-digabungkan.md](82-kelas-12-soal-digabungkan.md) | Soal identik di XII A dan XII B digabungkan saat jadwal dibuat, sehingga kelas 12 mendapat satu set 45 butir, bukan 90 butir berlipat | `ExamController.php`, satu tes integrasi |
 | 83 | [83-isolasi-soal-reset-hapus-paksa.md](83-isolasi-soal-reset-hapus-paksa.md) | Sesi baru hanya menerima soal kelasnya dan soal bersama hasil penggabungan, jadwal aktif bisa dihapus paksa, serta Monitoring bisa reset login atau reset paksa tanpa mengeluarkan siswa dari jadwal | `ExamService.php`, `Auth.php`, `MonitoringService.php`, `ExamRepository.php`, enam tes |
+| 84 | [84-kartu-jadwal-ujian-samakan-bank-soal.md](84-kartu-jadwal-ujian-samakan-bank-soal.md) | Kartu Jadwal Ujian mengikuti Bank Soal: 3 kartu per baris, jarak 14 px, tinggi mengikuti sisa layar, dan isi kartu tersebar rata; paginasi 12 kartu per halaman tetap ada; cache-buster CSS `20261130e` | `app.css`, layout admin dan siswa, `ExamCardLayoutTest.php`, `AdminTransitionAnimationTest.php` |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
