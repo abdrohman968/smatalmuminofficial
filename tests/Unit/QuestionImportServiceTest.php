@@ -443,6 +443,83 @@ final class QuestionImportServiceTest extends TestCase
         }
     }
 
+    public function testPernyataanDirectionIsReadAsSingleChoiceWithoutTypeColumn(): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['kode_mapel', 'teks_soal', 'opsi_a', 'opsi_b', 'opsi_c', 'opsi_d', 'opsi_e', 'kunci_jawaban'],
+            [
+                'MAT-10',
+                'Pernyataan yang paling tepat mengenai kejadian tersebut adalah....',
+                'tendangan sudut',
+                'pelanggaran handball, tergantung situasi',
+                'lemparan ke dalam',
+                'bukan pelanggaran',
+                'hanya penjaga gawang',
+                'B',
+            ],
+            [
+                'MAT-10',
+                'Pernyataan tersebut kurang tepat karena ....',
+                'teknik shooting',
+                'teknik passing',
+                'teknik menggiring',
+                'teknik menembak',
+                'teknik bajo',
+                'B',
+            ],
+            [
+                'MAT-10',
+                'Pilih dua pernyataan yang benar tentang pemanasan.',
+                'Melonggarkan otot',
+                'Menyebabkan cedera',
+                'Dilakukan sebelum olahraga',
+                'Tidak perlu dilakukan',
+                '',
+                'A, C',
+            ],
+            [
+                'MAT-10',
+                'Nyatakan pernyataan berikut benar atau salah: air mendidih pada 100 derajat Celsius.',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'BENAR',
+            ],
+        ], null, 'A1');
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'q_arah_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tempFile);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'arah_soal.xlsx',
+                'type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'tmp_name' => $tempFile,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($tempFile),
+            ]);
+
+            $this->assertSame(4, $preview['valid_count']);
+            $this->assertSame(0, $preview['invalid_count']);
+            $this->assertSame([
+                'single_choice',
+                'single_choice',
+                'multiple_choice',
+                'true_false',
+            ], array_column($preview['valid_rows'], 'question_type'));
+            $this->assertSame('B', $preview['valid_rows'][0]['correct_answer']);
+            $this->assertSame('B', $preview['valid_rows'][1]['correct_answer']);
+            $this->assertSame('A, C', $preview['valid_rows'][2]['correct_answer']);
+            $this->assertSame('BENAR', $preview['valid_rows'][3]['correct_answer']);
+        } finally {
+            @unlink($tempFile);
+        }
+    }
+
     public function testCsvWithBomAndNegativeValuesIsReadCorrectly(): void
     {
         $csv = "\xEF\xBB\xBFkode_mapel,tipe_soal,teks_soal,opsi_a,opsi_b,kunci_jawaban\n"

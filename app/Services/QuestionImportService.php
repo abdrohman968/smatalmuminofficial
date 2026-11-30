@@ -495,8 +495,15 @@ final class QuestionImportService
         }
 
         $correct = strtoupper(trim($correctRaw));
+        $optionCount = count($options);
+        $letters = [];
+        if (preg_match_all('/\b[A-H]\b/', $correct, $matches)) {
+            $letters = array_values(array_unique($matches[0]));
+        }
+        $isLetterChoice = $letters !== [] && $optionCount >= 2;
+
         $trueFalseOptions = false;
-        if (count($options) === 2) {
+        if ($optionCount === 2) {
             $values = array_map(
                 static fn(string $option): string => strtoupper(trim($option)),
                 array_values($options)
@@ -505,31 +512,30 @@ final class QuestionImportService
             $trueFalseOptions = in_array($values, [['B', 'S'], ['BENAR', 'SALAH'], ['FALSE', 'TRUE']], true);
         }
         if ($trueFalseOptions
-            || (in_array($correct, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA', 'SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)
-                && preg_match('/benar\s*\/?\s*salah|pernyataan|nyatakan|true\s*\/?\s*false/iu', $text) === 1)) {
+            || (!$isLetterChoice
+                && in_array($correct, ['BENAR', 'TRUE', 'B', '1', 'T', 'YA', 'SALAH', 'FALSE', 'S', '0', 'F', 'TIDAK'], true)
+                && $this->looksLikeTrueFalsePrompt($text))) {
             return QuestionTypes::TRUE_FALSE;
         }
-        if (in_array($correct, ['BENAR', 'TRUE', 'YA', 'SALAH', 'FALSE', 'TIDAK'], true) && count($options) < 2) {
+        if (!$isLetterChoice
+            && in_array($correct, ['BENAR', 'TRUE', 'YA', 'SALAH', 'FALSE', 'TIDAK'], true)
+            && $optionCount < 2) {
             return QuestionTypes::TRUE_FALSE;
         }
 
-        $letters = [];
-        if (preg_match_all('/\b[A-H]\b/', $correct, $matches)) {
-            $letters = array_values(array_unique($matches[0]));
-        }
-        if (preg_match('/pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)/iu', $text) === 1 && count($options) >= 2) {
+        if ($this->looksLikeMultipleChoicePrompt($text) && $optionCount >= 2) {
             return QuestionTypes::MULTIPLE_CHOICE;
         }
-        if (count($letters) > 1 && count($options) >= 2) {
+        if (count($letters) > 1 && $optionCount >= 2) {
             return QuestionTypes::MULTIPLE_CHOICE;
         }
-        if (preg_match('/pilih(?:lah)?\s+(?:satu|jawaban\s+yang\s+paling\s+tepat)/iu', $text) === 1 && count($options) >= 2) {
+        if ($this->looksLikeSingleChoicePrompt($text) && $optionCount >= 2) {
             return QuestionTypes::SINGLE_CHOICE;
         }
-        if ($letters !== [] && count($options) >= 2 && count($options) <= 8) {
+        if ($isLetterChoice && $optionCount <= 8) {
             return QuestionTypes::SINGLE_CHOICE;
         }
-        if (count($options) >= 2) {
+        if ($optionCount >= 2) {
             return QuestionTypes::SINGLE_CHOICE;
         }
         if ($correct !== '' && preg_match('/isi\s+(?:titik|tempat)|lengkapi|jawaban\s+singkat|jawablah\s+singkat/iu', $text) === 1) {
@@ -543,6 +549,41 @@ final class QuestionImportService
         }
 
         return QuestionTypes::ESSAY;
+    }
+
+    private function looksLikeTrueFalsePrompt(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(?:benar\s*(?:\/|atau)\s*salah|salah\s*(?:\/|atau)\s*benar'
+            . '|true\s*(?:\/|atau)\s*false|false\s*(?:\/|atau)\s*true'
+            . '|nyatakan(?:lah)?(?:\s+pernyataan)?'
+            . '|pernyataan\s+(?:berikut\s+)?(?:benar|salah)'
+            . '|pernyataan\s*[:=]|apakah\s+pernyataan\b)/iu',
+            $text
+        );
+    }
+
+    private function looksLikeSingleChoicePrompt(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(?:pilih(?:lah)?\s+(?:satu\s+)?(?:jawaban\s+)?(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|jawaban\s+(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|pernyataan\s+(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|pernyataan\s+tersebut\s+kurang\s+tepat\s+karena'
+            . '|yang\s+paling\s+tepat\s+(?:adalah|ialah)|alasan\s+(?:yang\s+)?tepat'
+            . '|manakah\s+(?:jawaban|pernyataan)\s+(?:yang\s+)?tepat)\b/iu',
+            $text
+        );
+    }
+
+    private function looksLikeMultipleChoicePrompt(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(?:pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)'
+            . '|(?:dua|beberapa|semua)\s+(?:jawaban|opsi|pernyataan)\s+(?:yang\s+)?(?:benar|tepat|sesuai)'
+            . '|jawaban\s+(?:yang\s+)?benar\s+(?:adalah|ialah))\b/iu',
+            $text
+        );
     }
 
     /**

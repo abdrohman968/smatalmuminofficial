@@ -1469,7 +1469,7 @@ final class WordQuestionImportService
             }
             $stem = HtmlSanitizer::toPlainText($this->composeHtml(array_merge($parts, $bodyParts)));
             $tf = $this->normalizeTrueFalseKey($key);
-            if ($tf !== null && $this->looksLikeTrueFalse($stem)) {
+            if ($tf !== null && $this->looksLikeTrueFalsePrompt($stem)) {
                 $questionType = 'true_false';
                 $options = [
                     ['option_key' => 'BENAR', 'option_text' => 'Benar', 'match_text' => null, 'is_correct' => $tf === 'BENAR' ? 1 : 0],
@@ -1862,9 +1862,39 @@ final class WordQuestionImportService
         );
     }
 
-    private function looksLikeTrueFalse(string $text): bool
+    private function looksLikeTrueFalsePrompt(string $text): bool
     {
-        return (bool)preg_match('/\b(benar|salah|true|false|pernyataan|nyatakan)\b/iu', $text);
+        return (bool)preg_match(
+            '/\b(?:benar\s*(?:\/|atau)\s*salah|salah\s*(?:\/|atau)\s*benar'
+            . '|true\s*(?:\/|atau)\s*false|false\s*(?:\/|atau)\s*true'
+            . '|nyatakan(?:lah)?(?:\s+pernyataan)?'
+            . '|pernyataan\s+(?:berikut\s+)?(?:benar|salah)'
+            . '|pernyataan\s*[:=]|apakah\s+pernyataan\b)/iu',
+            $text
+        );
+    }
+
+    private function looksLikeSingleChoicePrompt(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(?:pilih(?:lah)?\s+(?:satu\s+)?(?:jawaban\s+)?(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|jawaban\s+(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|pernyataan\s+(?:yang\s+)?(?:paling\s+)?tepat'
+            . '|pernyataan\s+tersebut\s+kurang\s+tepat\s+karena'
+            . '|yang\s+paling\s+tepat\s+(?:adalah|ialah)|alasan\s+(?:yang\s+)?tepat'
+            . '|manakah\s+(?:jawaban|pernyataan)\s+(?:yang\s+)?tepat)\b/iu',
+            $text
+        );
+    }
+
+    private function looksLikeMultipleChoicePrompt(string $text): bool
+    {
+        return (bool)preg_match(
+            '/\b(?:pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)'
+            . '|(?:dua|beberapa|semua)\s+(?:jawaban|opsi|pernyataan)\s+(?:yang\s+)?(?:benar|tepat|sesuai)'
+            . '|jawaban\s+(?:yang\s+)?benar\s+(?:adalah|ialah))\b/iu',
+            $text
+        );
     }
 
     /**
@@ -1879,6 +1909,8 @@ final class WordQuestionImportService
         $text = mb_strtolower(trim($stem));
         $key = trim($key);
         $optionCount = count($options);
+        $letterKey = $this->normalizeKeyLetters($key);
+        $isLetterChoice = $letterKey !== [] && $optionCount >= 2;
 
         if (preg_match('/jodohkan|pasangkan|hubungkan|pasangan\s+(?:kata|istilah)|match/iu', $text) === 1
             && (count($pairs) >= 2 || $optionCount >= 2)) {
@@ -1886,20 +1918,22 @@ final class WordQuestionImportService
         }
 
         if ($this->areTrueFalseTexts($options)
-            || ($this->normalizeTrueFalseKey($key) !== null
-                && preg_match('/benar\s*\/?\s*salah|pernyataan|nyatakan|true\s*\/?\s*false/iu', $text) === 1)) {
+            || (!$isLetterChoice
+                && $this->normalizeTrueFalseKey($key) !== null
+                && $this->looksLikeTrueFalsePrompt($text))) {
             return QuestionTypes::TRUE_FALSE;
         }
 
-        if (preg_match('/pilih(?:lah)?\s+(?:dua|beberapa|semua|lebih\s+dari\s+satu)/iu', $text) === 1
-            && $optionCount >= 2) {
+        if ($this->looksLikeMultipleChoicePrompt($text) && $optionCount >= 2) {
             return QuestionTypes::MULTIPLE_CHOICE;
         }
-        if (count($this->normalizeKeyLetters($key)) > 1 && $optionCount >= 2) {
+        if (count($letterKey) > 1 && $optionCount >= 2) {
             return QuestionTypes::MULTIPLE_CHOICE;
         }
-        if (preg_match('/pilih(?:lah)?\s+(?:satu|jawaban\s+yang\s+paling\s+tepat)/iu', $text) === 1
-            && $optionCount >= 2) {
+        if ($this->looksLikeSingleChoicePrompt($text) && $optionCount >= 2) {
+            return QuestionTypes::SINGLE_CHOICE;
+        }
+        if ($isLetterChoice) {
             return QuestionTypes::SINGLE_CHOICE;
         }
 

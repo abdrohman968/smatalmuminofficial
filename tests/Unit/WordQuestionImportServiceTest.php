@@ -974,6 +974,53 @@ final class WordQuestionImportServiceTest extends TestCase
         }
     }
 
+    public function testPernyataanDirectionIsReadAsSingleChoice(): void
+    {
+        $path = $this->createParagraphDocx('arah_pilgan.docx', [
+            'Mata Pelajaran: PJOK',
+            '1. Dalam pertandingan sepak bola, seorang pemain selain penjaga gawang menyentuh bola dengan tangan secara sengaja. Wasit kemudian menghentikan permainan. Pernyataan yang paling tepat mengenai kejadian tersebut adalah....',
+            'A. selalu menghasilkan tendangan sudut',
+            'B. dapat merupakan pelanggaran handball, tergantung situasi dan ketentuan yang berlaku',
+            'C. selalu menghasilkan lemparan ke dalam',
+            'D. tidak pernah dianggap pelanggaran jika bola bergerak cepat',
+            'E. hanya merupakan pelanggaran jika dilakukan penjaga gawang',
+            'Kunci: B',
+            '2. Dalam permainan bola voli, tim penerima berhasil memenangkan sebuah reli. Selain memperoleh angka, tim tersebut juga mendapatkan hak untuk melakukan servis. Sebelum servis berikutnya dilakukan, pemain melakukan perpindahan posisi sesuai urutan rotasi. Pernyataan yang paling tepat adalah ....',
+            'A. rotasi dilakukan setiap kali tim mencetak angka',
+            'B. rotasi dilakukan ketika tim memperoleh hak servis dari lawan sesuai ketentuan',
+            'C. rotasi hanya dilakukan setelah pertandingan selesai',
+            'D. rotasi dilakukan hanya oleh pemain depan',
+            'E. rotasi berarti mengganti seluruh pemain dalam satu regu',
+            'Kunci: B',
+            '3. Seorang siswa mengatakan bahwa chest pass dan bounce pass sama-sama merupakan teknik untuk membawa bola menuju ring. Pernyataan tersebut kurang tepat karena ....',
+            'A. chest pass dan bounce pass merupakan teknik shooting yang dilakukan dengan cara berbeda',
+            'B. chest pass dan bounce pass merupakan teknik passing, sedangkan tujuan utamanya adalah mengoper bola kepada teman',
+            'C. chest pass digunakan untuk menggiring bola, sedangkan bounce pass digunakan untuk menembak',
+            'D. chest pass dilakukan menggunakan kaki, sedangkan bounce pass dilakukan menggunakan tangan',
+            'E. keduanya hanya boleh dilakukan oleh pemain yang berada di bawah ring',
+            'Kunci: B',
+        ]);
+
+        $preview = $this->service->preview([
+            'name' => 'SOAL PJOK ARAH.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertSame(0, $preview['invalid_count']);
+        foreach ($preview['valid_rows'] as $row) {
+            $this->assertSame('single_choice', $row['question_type']);
+            $this->assertSame('B', $row['correct_answer']);
+            $this->assertSame(['A', 'B', 'C', 'D', 'E'], array_column($row['options'], 'option_key'));
+            $this->assertSame(['B'], array_column(
+                array_filter($row['options'], static fn(array $option): bool => (int)$option['is_correct'] === 1),
+                'option_key'
+            ));
+        }
+    }
+
     public function testUploadErrorMentionsPhpLimit(): void
     {
         $this->expectException(HttpException::class);

@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (322 tests, 1852 assertions).
+Status: Selesai, seluruh suite pengujian lulus (324 tests, 1873 assertions).
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -90,6 +90,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 77 | [77-bilah-aksi-pilihan-mengambang.md](77-bilah-aksi-pilihan-mengambang.md) | Bilah aksi saat checkbox dicentang mengambang di tengah bawah layar dan tidak menggeser tabel; cache-buster CSS `20261130d` | `questions/index.php`, `monitoring/index.php`, `app.css`, layout, tes |
 | 78 | [78-deteksi-urutan-dalam-satu-soal.md](78-deteksi-urutan-dalam-satu-soal.md) | Daftar bernomor di dalam soal dikenali dari struktur nomor, pertanyaan, opsi, dan kunci tanpa bergantung pada kata pembuka tertentu; butir tidak lagi dipecah jadi esai terpisah | `WordQuestionImportService.php`, tes import Word |
 | 79 | [79-daftar-huruf-kecil-dalam-satu-soal.md](79-daftar-huruf-kecil-dalam-satu-soal.md) | Butir `a)` sampai `e)` di dalam soal tidak lagi salah dikenali sebagai opsi A-E; huruf kecil dijadikan bagian batang soal, sedangkan opsi huruf besar tetap menjadi pilihan jawaban | `WordQuestionImportService.php`, tes import Word |
+| 80 | [80-arah-soal-menentukan-tipe.md](80-arah-soal-menentukan-tipe.md) | Kata `Pernyataan` tidak lagi memicu Benar/Salah bila soal mengarah ke pilihan jawaban; arah kalimat, bentuk opsi, dan kunci huruf dibaca bersama untuk PG, PG ganda, Benar/Salah, dan tipe lain di Word maupun Excel | `WordQuestionImportService.php`, `QuestionImportService.php`, dua tes import |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -263,10 +264,16 @@ memiliki satu file catatan tersendiri di folder ini.
 - `tests/Unit/WordQuestionImportServiceTest.php`: daftar pasangan berhuruf
   kecil `a)` sampai `e)` terbaca sebagai isi batang soal, bukan opsi; pilihan
   A sampai E dan kunci C tetap terbaca.
+- `tests/Unit/WordQuestionImportServiceTest.php`: tiga soal dengan kata
+  `Pernyataan ... paling tepat` dan `Pernyataan tersebut kurang tepat karena`
+  tetap terbaca sebagai pilihan ganda dengan lima opsi dan kunci B.
+- `tests/Unit/QuestionImportServiceTest.php`: pola arah yang sama pada Excel
+  tanpa kolom tipe menghasilkan PG, PG ganda, dan Benar/Salah sesuai arah
+  kalimat serta kuncinya.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (322 tests, 1852 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (324 tests, 1873 assertions)`, exit code 0.
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:
