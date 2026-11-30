@@ -2,6 +2,30 @@
 
 Langkah ringkas untuk meng-onlinekan aplikasi. Perkiraan waktu: 30-60 menit.
 
+## Urutan eksekusi perbaikan
+
+Produksi adalah target utama. Lokal dipakai sebagai jalur kedua dan cadangan.
+
+1. **Produksi dulu.** Unggah berkas yang berubah ke `public_html` lewat FTP,
+   lalu verifikasi di domain produksi: `/health`, aset dengan cache-buster
+   terbaru, dan halaman yang terdampak.
+2. **Backup sebelum menimpa.** Simpan berkas lama di
+   `storage/backups/manual/` dengan akhiran timestamp agar rollback bisa
+   dilakukan tanpa menunggu commit.
+3. **Lokal menyusul.** Samakan berkas, jalankan `php -l` pada berkas PHP yang
+   berubah, `php vendor/bin/phpunit`, dan `git diff --check`.
+4. **Tutup jejak.** Commit Git, lalu catat verifikasi lokal, hash deploy, dan
+   hash commit di `docs/fixes/*.md`.
+
+Perubahan yang menyentuh logika atau service tetap diuji lebih dulu sebelum
+upload bila waktunya memungkinkan, supaya produksi tidak rusak. Bila akses
+produksi tidak tersedia, jalur lokal dipakai lebih dulu dan deploy menyusul.
+
+Untuk perubahan UI atau fitur, terapkan filter antislop sebelum upload:
+setiap keputusan visual punya alasan, kontras teks minimal 4.5:1, layout
+punya state mobile yang benar-benar di-reflow, kontrol bisa dipakai dengan
+keyboard, dan tampilan punya state kosong, loading, dan error.
+
 ## 1. Syarat Server
 
 - PHP 8.1+ dengan ekstensi: pdo_mysql, mbstring, gd, zip, dom (xml), openssl, fileinfo
