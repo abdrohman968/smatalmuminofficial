@@ -13,7 +13,7 @@
 
 ## Penyebab
 
-1. Fix 47 menambahkan label zona waktu ke header kolom dan header ekspor sebagai
+1. Label zona waktu ditambahkan ke header kolom dan header ekspor sebagai
    penanda bahwa semua waktu sudah tersimpan sebagai jam lokal. Setelah Fix 48
    semua waktu memang lokal WIB tanpa konversi, jadi label itu hanya menambah
    lebar kolom dan tidak lagi menjelaskan apa pun.

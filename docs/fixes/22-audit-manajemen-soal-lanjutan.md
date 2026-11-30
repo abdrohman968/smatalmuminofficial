@@ -23,7 +23,7 @@ rujuk file `17`–`26`; dokumen ini hanya merangkum status + rencana.
 | 5 | XSS log integritas + menu aktif salah | Monitoring | `monitoring/show.php` `tr.innerHTML`, `$activeMenu = 'exams'` | **Selesai** → [21-fix-monitoring-integrity-xss-menu.md](21-fix-monitoring-integrity-xss-menu.md) |
 | 6 | `$scopedSubjectIds` dipakai sebelum didefinisikan di `create()` | Jadwal Ujian | `ExamController.php:115-116` | **Selesai** → [23-fix-exam-create-scope-init.md](23-fix-exam-create-scope-init.md) |
 | 7 | Halaman token tidak bisa dicapai dari daftar ujian | Jadwal Ujian | `exams/index.php` hanya menampilkan token; tautan `/tokens` hanya ada di `tokens.php` | **Selesai** → [24-fix-exam-card-token-link.md](24-fix-exam-card-token-link.md) |
-| 8 | Sidebar masih menampilkan **Data Jurusan** | Master Data (sidebar) | `layouts/admin.php:208-211` vs `upgrades/FASE-3/09:39` | **Selesai** → [25-fix-hide-majors-sidebar-menu.md](25-fix-hide-majors-sidebar-menu.md) |
+| 8 | Sidebar masih menampilkan **Data Jurusan** | Master Data (sidebar) | `layouts/admin.php:208-211` | **Selesai** → [25-fix-hide-majors-sidebar-menu.md](25-fix-hide-majors-sidebar-menu.md) |
 | 9 | Selektif `.exam-pagination` dobel dan saling menimpa | Jadwal Ujian (CSS) | `app.css:1506` dan `app.css:4913` | **Selesai** → [26-fix-exam-pagination-duplicate.md](26-fix-exam-pagination-duplicate.md) |
 
 ## 2. Urutan Perbaikan Berikutnya (berdasarkan analisis sebelumnya)
@@ -68,8 +68,9 @@ Urutan ini **melanjutkan** nomor 1–5, bukan menyusun ulang prioritas secara ac
 3. **No. 8 — SELESAI: Samakan sidebar dengan keputusan FASE-3**
    - Detail implementasi: [25-fix-hide-majors-sidebar-menu.md](25-fix-hide-majors-sidebar-menu.md).
    - **Temuan:** `layouts/admin.php:208-211` masih merender **Data Jurusan**,
-     padahal `docs/upgrades/FASE-3/09-restrukturisasi-cbt-subsidebar.md:39`
-     menyatakan menu itu dihapus dari sidebar (route sengaja dipertahankan).
+     padahal keputusan arah FASE-3 (catatan pengembangan awal yang sudah
+     diterapkan) menyatakan menu itu dihapus dari sidebar (route sengaja
+     dipertahankan).
    - **Rencana:** hapus blok `<a href="/admin/majors" ...>` dari sidebar;
      biarkan route `/admin/majors` tetap aktif. Tambah tes render admin bahwa
      tidak ada tautan navigasi `/admin/majors`.

@@ -5,20 +5,18 @@
 
 ## Alasan
 
-Perubahan pada Fix 50 dan Fix 51 menambah tab jenis laporan, tab kelas,
-ringkasan kelas, tampilan per siswa, dan tampilan rapor. Hasilnya dinilai
-terlalu berantakan. Permintaan terbaru adalah kembali ke tampilan sebelum
-perubahan tersebut, yaitu satu matriks Leger Nilai tanpa tab menu.
-
-Fix 50 dan Fix 51 tetap disimpan sebagai riwayat, tetapi tidak dipakai lagi.
-Keduanya disupersede oleh Fix 52.
+Arah perubahan pada Fix 50 dan Fix 51 (tab jenis laporan, tab kelas, ringkasan
+kelas, tampilan per siswa, dan tampilan rapor) dinilai terlalu berantakan.
+Permintaan terbaru adalah kembali ke tampilan sebelum perubahan tersebut, yaitu
+satu matriks Leger Nilai tanpa tab menu. Fix 52 membatalkan keduanya; catatan
+Fix 50/51 dihapus agar yang terbaca hanya tampilan yang berlaku.
 
 ## Yang dikembalikan
 
 | Bagian | Keadaan setelah Fix 52 |
 |---|---|
 | Halaman Leger | Satu matriks siswa x ujian untuk satu kelas, tanpa tab |
-| Filter | Satu dropdown `Pilih Kelas`, seperti sebelum Fix 50 |
+| Filter | Satu dropdown `Pilih Kelas`, seperti sebelum arah Fix 50 |
 | Controller | `leger()` dan `exportLegerExcel()` kembali ke versi Fix 49 |
 | Tampilan | `leger.php` kembali ke versi Fix 49 |
 | CSS | Gaya tab Leger dihapus, cache-buster kembali ke `20261127q` |
@@ -31,7 +29,7 @@ divalidasi, dan judul sheet XLSX aman.
 
 ## Yang tetap dipertahankan
 
-Perbaikan kecil pada `tests/Integration/ExamWebRoutesTest.php` dari Fix 50
+Perbaikan kecil pada `tests/Integration/ExamWebRoutesTest.php` dari arah Fix 50
 tidak dikembalikan. Tes `testIndexAndQuestionPagesDoNotRedisplayPlainToken`
 memakai pencarian judul supaya tidak gagal hanya karena fixture berada di
 halaman kedua saat database uji memiliki lebih dari dua belas ujian. Perbaikan

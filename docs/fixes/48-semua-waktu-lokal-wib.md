@@ -4,7 +4,10 @@
 **Status:** Selesai. `php vendor/bin/phpunit` → `OK (269 tests, 1441 assertions)`.
 **Keputusan:** penulisan dan perbandingan waktu memakai jam lokal Asia/Jakarta (WIB). Tidak ada konversi zona waktu saat runtime.
 
-Fix 46 dan Fix 47 tetap tercatat sebagai riwayat. Pendekatan keduanya, yaitu menyimpan UTC lalu mengonversi ke Asia/Jakarta saat ditampilkan, tidak dipakai lagi dan disupersede oleh fix ini.
+Pendekatan lama pada Fix 46/47, yaitu menyimpan UTC lalu mengonversi ke
+Asia/Jakarta saat ditampilkan, tidak dipakai lagi dan disupersede oleh fix ini.
+Catatan keduanya dihapus dari dokumen ini agar yang terbaca hanya pendekatan
+terbaru.
 
 ## Perubahan yang diminta
 

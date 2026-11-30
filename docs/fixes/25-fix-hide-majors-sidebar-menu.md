@@ -14,10 +14,10 @@
 <a href="/admin/majors" class="nav-subitem ...">Data Jurusan</a>
 ```
 
-padahal `docs/upgrades/FASE-3/09-restrukturisasi-cbt-subsidebar.md:39`
-sudah memutuskan menu itu **dihapus dari sidebar** karena alur SPMB tanpa
-jurusan. Dokumen yang sama juga menegaskan route `/admin/majors` sengaja
-dibiarkan agar masih bisa diakses lewat URL.
+padahal keputusan arah FASE-3 (catatan pengembangan awal yang sudah
+diterapkan) memutuskan menu itu **dihapus dari sidebar** karena alur SPMB
+tanpa jurusan. Keputusan yang sama juga menegaskan route `/admin/majors`
+sengaja dibiarkan agar masih bisa diakses lewat URL.
 
 ## Perubahan
 
@@ -32,7 +32,7 @@ dibiarkan agar masih bisa diakses lewat URL.
 ## Keputusan Implementasi
 
 - **Route tidak dihapus**: `routes/web.php:203-213` (`/admin/majors` beserta
-  import/template) tetap utuh sesuai keputusan FASE-3.
+  import/template) tetap utuh sesuai keputusan arah FASE-3 yang sudah diterapkan.
 - Tidak ada pengubahan `$activeMenu`; nilai `'majors'` kini tidak dipakai
   sidebar mana pun, tetapi dibiarkan di kode sebagai kemungkinan nilai lama
   (tidak memicu error).
