@@ -548,4 +548,59 @@ final class QuestionImportServiceTest extends TestCase
 
         unlink($tmpFile);
     }
+
+    public function testExcelBlankRowWarningAndPartialRowNeedsFixAndFractionShortAnswer(): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['kode_mapel', 'tipe_soal', 'teks_soal', 'opsi_a', 'opsi_b', 'kunci_jawaban'],
+            ['MAT-10', 'single_choice', 'Ibu kota Indonesia?', 'Jakarta', 'Bandung', 'A'],
+            ['', '', '', '', '', ''],
+            ['MAT-10', 'single_choice', '', 'Opsi A', 'Opsi B', 'A'],
+            ['MAT-10', 'short_answer', 'Nilai setengah dalam pecahan adalah?', '', '', '1/2'],
+            ['MAT-10', 'matching', 'Pasangkan persamaan!', '2x = 4 => x = 2', '3x = 9 => x = 3', ''],
+        ], null, 'A1');
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'q_tahap2_excel_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tempFile);
+
+        try {
+            $preview = $this->service->preview([
+                'name' => 'tahap2_excel.xlsx',
+                'type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'tmp_name' => $tempFile,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($tempFile),
+            ]);
+
+            $this->assertSame(4, $preview['total_rows']);
+            $this->assertSame(3, $preview['valid_count']);
+            $this->assertSame(1, $preview['invalid_count']);
+
+            // Baris kosong di tengah data dilaporkan pada warnings dan tidak menggeser row_index.
+            $this->assertNotEmpty(array_filter(
+                $preview['warnings'],
+                static fn(string $w): bool => str_contains($w, 'Baris #3 kosong')
+            ));
+
+            // Baris parsial (#4) tidak hilang diam-diam dan berstatus needs_fix (Perlu perbaikan).
+            $this->assertSame(4, $preview['invalid_rows'][0]['row_index']);
+            $this->assertSame('needs_fix', $preview['invalid_rows'][0]['status']);
+            $this->assertSame('Perlu perbaikan', $preview['invalid_rows'][0]['status_label']);
+
+            // Urutan sumber pada rows terjaga: #2, #4, #5, #6.
+            $this->assertSame([2, 4, 5, 6], array_column($preview['rows'], 'row_index'));
+
+            // Pecahan 1/2 pada isian singkat tidak terpecah menjadi '1 | 2'.
+            $this->assertSame('1/2', $preview['valid_rows'][1]['correct_answer']);
+            $this->assertCount(1, $preview['valid_rows'][1]['options']);
+
+            // Pasangan matching dengan '=' di sisi kiri tetap terpecah pada '=>'.
+            $this->assertSame('2x = 4', $preview['valid_rows'][2]['options'][0]['option_text']);
+            $this->assertSame('x = 2', $preview['valid_rows'][2]['options'][0]['match_text']);
+        } finally {
+            @unlink($tempFile);
+        }
+    }
 }

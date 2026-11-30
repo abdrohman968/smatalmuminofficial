@@ -1088,6 +1088,106 @@ final class WordQuestionImportServiceTest extends TestCase
         return $path;
     }
 
+    public function testAlternateContentNumberedOrderingThreeColumnMatchingAndNeedsFixSlot(): void
+    {
+        $path = $this->tempDir . DIRECTORY_SEPARATOR . 'tahap2_kompleks.docx';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/_rels/document.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            . ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+            . ' xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>'
+            . '<w:p><w:r><w:t>Mata Pelajaran: PAI</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>1. Nilai dari </w:t></w:r>'
+            . '<mc:AlternateContent><mc:Choice Requires="wps"><w:r><w:t>pecahan 1/2</w:t></w:r></mc:Choice>'
+            . '<mc:Fallback><w:r><w:t>fallback</w:t></w:r></mc:Fallback></mc:AlternateContent>'
+            . '<w:r><w:t> adalah ...</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Jawaban: 1/2</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>2. Urutkan langkah-langkah wudhu berikut ini:</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>1) Niat</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>2) Membasuh wajah</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>3) Membasuh kedua tangan</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>4) Mengusap kepala</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>A. 1-2-3-4</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>B. 4-3-2-1</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Kunci: A</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>3. Cocokkan istilah berikut dengan artinya:</w:t></w:r></w:p>'
+            . '<w:tbl>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>No</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Istilah</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Arti</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Shalat</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Doa</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Zakat</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Suci</w:t></w:r></w:p></w:tc></w:tr>'
+            . '</w:tbl>'
+            . '<w:p><w:r><w:t>4. Soal ini belum punya kunci jawaban.</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>A. Pilihan satu</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>B. Pilihan dua</w:t></w:r></w:p>'
+            . '</w:body></w:document>'
+        );
+        $zip->close();
+
+        $preview = $this->service->preview([
+            'name' => 'tahap2_kompleks.docx',
+            'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize($path),
+        ]);
+
+        // 4 nomor soal utama tetap 4 slot (tidak pecah dan tidak hilang).
+        $this->assertSame(4, $preview['total_rows']);
+        $this->assertSame(3, $preview['valid_count']);
+        $this->assertSame(1, $preview['invalid_count']);
+        $this->assertSame([1, 2, 3, 4], array_column($preview['rows'], 'question_number'));
+
+        // Soal #1: mc:AlternateContent Choice terbaca dan pecahan 1/2 tidak terpecah.
+        $q1 = $preview['valid_rows'][0];
+        $this->assertStringContainsString('pecahan', strip_tags((string)$q1['question_text']));
+        $this->assertStringNotContainsString('fallback', strip_tags((string)$q1['question_text']));
+        $this->assertSame('short_answer', $q1['question_type']);
+        $this->assertSame('1/2', $q1['correct_answer']);
+
+        // Soal #2: urutkan 1)..4) tetap dalam 1 soal utama.
+        $q2 = $preview['valid_rows'][1];
+        $this->assertSame('single_choice', $q2['question_type']);
+        $this->assertStringContainsString('Niat', strip_tags((string)$q2['question_text']));
+        $this->assertStringContainsString('Mengusap kepala', strip_tags((string)$q2['question_text']));
+
+        // Soal #3: tabel 3 kolom (No | Istilah | Arti) terbaca sebagai 1 soal matching dengan 2 pasangan.
+        $q3 = $preview['valid_rows'][2];
+        $this->assertSame('matching', $q3['question_type']);
+        $this->assertCount(2, $q3['options']);
+        $this->assertSame('<p>Shalat</p>', $q3['options'][0]['option_text']);
+        $this->assertSame('<p>Doa</p>', $q3['options'][0]['match_text']);
+
+        // Soal #4: tetap di slot #4 dengan status needs_fix (Perlu perbaikan) dan konten tersimpan.
+        $q4 = $preview['invalid_rows'][0];
+        $this->assertSame(4, $q4['question_number']);
+        $this->assertSame('needs_fix', $q4['status']);
+        $this->assertSame('Perlu perbaikan', $q4['status_label']);
+        $this->assertStringContainsString('belum punya kunci', strip_tags((string)$q4['question_text']));
+    }
+
     private function createRawDocx(): string
     {
         $path = $this->tempDir . DIRECTORY_SEPARATOR . 'mentah.docx';

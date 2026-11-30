@@ -19,7 +19,7 @@ final class QuestionImportFingerprint
      *
      * @param array<string, mixed> $row
      */
-    public static function base(array $row): string
+    public static function base(array $row, ?string $academicScope = null): string
     {
         $options = [];
         foreach ((array)($row['options'] ?? []) as $option) {
@@ -43,13 +43,40 @@ final class QuestionImportFingerprint
             );
         });
 
+        $scope = $academicScope ?? (isset($row['academic_scope']) && is_string($row['academic_scope'])
+            ? $row['academic_scope']
+            : self::fallbackScope($row));
+
         return hash('sha256', (string)json_encode([
             'subject' => (int)($row['subject_id'] ?? 0),
-            'class' => self::classId($row),
+            'scope' => $scope,
             'type' => (string)($row['question_type'] ?? ''),
             'text' => self::text($row['question_text'] ?? ''),
             'options' => $options,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    public static function scopeKey(?int $gradeLevel, ?string $academicYear, ?int $classId = null): string
+    {
+        if ($classId === null || $classId <= 0) {
+            return 'umum';
+        }
+        $year = trim((string)$academicYear);
+        if ($gradeLevel !== null && $gradeLevel > 0 && $year !== '') {
+            return 'grade:' . $gradeLevel . ':' . $year;
+        }
+
+        return 'class:' . $classId;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function fallbackScope(array $row): string
+    {
+        $classId = self::classId($row);
+
+        return $classId === null ? 'umum' : 'class:' . $classId;
     }
 
     /**

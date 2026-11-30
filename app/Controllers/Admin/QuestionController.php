@@ -19,6 +19,7 @@ use App\Services\AiQuestionService;
 use App\Services\HtmlSanitizer;
 use App\Services\MediaService;
 use App\Services\QuestionImportService;
+use App\Services\QuestionImportBatchHelper;
 use App\Services\WordQuestionImportService;
 use App\Services\QuestionExportService;
 use App\Services\AuditService;
@@ -794,18 +795,19 @@ final class QuestionController
                     $retryFile['path'],
                     $retryFile['name'],
                     $defaultSubjectId,
-                    $defaultClassId
+                    $defaultClassId,
+                    (int)$user['id']
                 );
                 $this->clearImportRetry();
             } else {
                 $file = $_FILES['excel'] ?? [];
                 $extension = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
                 if ($extension === 'docx') {
-                    $result = $this->wordImports->preview($file, $defaultSubjectId, $defaultClassId);
+                    $result = $this->wordImports->preview($file, $defaultSubjectId, $defaultClassId, (int)$user['id']);
                 } elseif ($extension === 'doc') {
                     throw new HttpException(422, 'Format Word lama (.doc) belum didukung. Simpan ulang dokumen sebagai .docx lalu unggah kembali.');
                 } else {
-                    $result = $this->imports->preview($file, $defaultSubjectId, $defaultClassId);
+                    $result = $this->imports->preview($file, $defaultSubjectId, $defaultClassId, (int)$user['id']);
                 }
             }
         } catch (HttpException $e) {
@@ -824,6 +826,69 @@ final class QuestionController
             'result' => $result,
             'prefill_subject_id' => $defaultSubjectId,
             'prefill_class_id' => $defaultClassId,
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function importUpdateRow(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $batchId = trim((string)$request->input('batch_id'));
+        $rowIndex = (int)$request->input('row_index', 0);
+        if ($batchId === '' || $rowIndex <= 0) {
+            throw new HttpException(422, 'Parameter batch atau nomor baris tidak valid.');
+        }
+
+        $input = [
+            'question_type' => (string)$request->input('question_type', ''),
+            'question_text' => (string)$request->input('question_text', ''),
+            'options_text' => (string)$request->input('options_text', ''),
+            'correct_answer' => (string)$request->input('correct_answer', ''),
+            'explanation' => (string)$request->input('explanation', ''),
+            'topic' => (string)$request->input('topic', ''),
+        ];
+
+        $updatedResult = QuestionImportBatchHelper::updateRow(
+            $this->db,
+            $batchId,
+            (int)$user['id'],
+            $rowIndex,
+            $input,
+            $this->media->storageDir()
+        );
+
+        $accept = (string)$request->header('Accept');
+        $isJson = str_contains($accept, 'application/json') || $request->input('_format') === 'json';
+        if ($isJson) {
+            $updatedRow = null;
+            foreach ((array)($updatedResult['rows'] ?? []) as $r) {
+                if ((int)($r['row_index'] ?? 0) === $rowIndex) {
+                    $updatedRow = $r;
+                    break;
+                }
+            }
+            Response::json([
+                'success' => true,
+                'row' => $updatedRow,
+                'result' => [
+                    'source_count' => $updatedResult['source_count'] ?? count($updatedResult['rows'] ?? []),
+                    'total_rows' => $updatedResult['total_rows'] ?? count($updatedResult['rows'] ?? []),
+                    'valid_count' => $updatedResult['valid_count'],
+                    'duplicate_count' => $updatedResult['duplicate_count'],
+                    'needs_fix_count' => $updatedResult['needs_fix_count'] ?? $updatedResult['invalid_count'],
+                ],
+            ]);
+            return;
+        }
+
+        $_SESSION['flash_success'] = "Baris #{$rowIndex} berhasil diperbarui.";
+        Response::view('admin/questions/import_preview', [
+            'user' => $user,
+            'result' => $updatedResult,
+            'prefill_subject_id' => (int)$request->input('subject_id', 0) ?: null,
+            'prefill_class_id' => (int)$request->input('class_id', 0) ?: null,
             'csrf' => Csrf::token(),
         ]);
     }

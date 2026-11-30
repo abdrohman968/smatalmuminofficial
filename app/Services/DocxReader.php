@@ -39,6 +39,17 @@ final class DocxReader
     /** @var array<string, string> rId => extracted filename */
     private array $extracted = [];
 
+    /** @var array<int, string> */
+    private array $imageWarnings = [];
+
+    /**
+     * @return array<int, string>
+     */
+    public function imageWarnings(): array
+    {
+        return array_values(array_unique($this->imageWarnings));
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -87,32 +98,58 @@ final class DocxReader
             if (!$child instanceof DOMElement) {
                 continue;
             }
-            $name = $child->localName;
-            if ($name === 'p') {
-                $block = $this->parseParagraph($child, $xpath);
-                if ($block !== null) {
-                    $blocks = array_merge($blocks, $this->splitOnBreaks($block));
-                }
-            } elseif ($name === 'tbl') {
-                $block = $this->parseTable($child, $xpath);
-                if ($block !== null) {
-                    $blocks[] = $block;
-                }
-            } elseif ($name === 'sdt' || $name === 'customXml') {
-                foreach ($child->getElementsByTagNameNS(self::NS_W, 'p') as $p) {
-                    if ($p instanceof DOMElement) {
-                        $block = $this->parseParagraph($p, $xpath);
-                        if ($block !== null) {
-                            $blocks = array_merge($blocks, $this->splitOnBreaks($block));
-                        }
-                    }
-                }
-            }
+            $blocks = array_merge($blocks, $this->parseBlockElement($child, $xpath));
         }
 
         $zip->close();
         $this->zip = null;
 
+        return $blocks;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function parseBlockElement(DOMElement $element, DOMXPath $xpath): array
+    {
+        $name = $element->localName;
+        if ($name === 'p') {
+            $block = $this->parseParagraph($element, $xpath);
+            return $block !== null ? $this->splitOnBreaks($block) : [];
+        }
+        if ($name === 'tbl') {
+            $block = $this->parseTable($element, $xpath);
+            return $block !== null ? [$block] : [];
+        }
+        if ($name === 'AlternateContent') {
+            $choice = $this->firstChild($element, 'Choice');
+            if ($choice !== null) {
+                $choiceBlocks = $this->parseContainerChildren($choice, $xpath);
+                if ($choiceBlocks !== []) {
+                    return $choiceBlocks;
+                }
+            }
+            $fallback = $this->firstChild($element, 'Fallback');
+            return $fallback !== null ? $this->parseContainerChildren($fallback, $xpath) : [];
+        }
+        if (in_array($name, ['sdt', 'sdtContent', 'customXml'], true)) {
+            return $this->parseContainerChildren($element, $xpath);
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function parseContainerChildren(DOMElement $container, DOMXPath $xpath): array
+    {
+        $blocks = [];
+        foreach ($container->childNodes as $child) {
+            if ($child instanceof DOMElement) {
+                $blocks = array_merge($blocks, $this->parseBlockElement($child, $xpath));
+            }
+        }
         return $blocks;
     }
 
@@ -126,6 +163,7 @@ final class DocxReader
         $this->numbering = [];
         $this->counters = [];
         $this->extracted = [];
+        $this->imageWarnings = [];
     }
 
     /**
@@ -229,6 +267,10 @@ final class DocxReader
             if (!$tr instanceof DOMElement) {
                 continue;
             }
+            $trPr = $this->firstChild($tr, 'trPr');
+            $isHeaderRow = $trPr !== null && $this->firstChild($trPr, 'tblHeader') !== null;
+            $cellTag = $isHeaderRow ? 'th' : 'td';
+
             $cells = [];
             $cellsHtml = [];
             $tcs = $xpath->query('./w:tc', $tr);
@@ -239,6 +281,15 @@ final class DocxReader
                 if (!$tc instanceof DOMElement) {
                     continue;
                 }
+                $tcPr = $this->firstChild($tc, 'tcPr');
+                $colspan = 1;
+                if ($tcPr !== null) {
+                    $gridSpan = $this->firstChild($tcPr, 'gridSpan');
+                    if ($gridSpan !== null) {
+                        $colspan = max(1, (int)($gridSpan->getAttributeNS(self::NS_W, 'val') ?: $gridSpan->getAttribute('w:val') ?: 1));
+                    }
+                }
+
                 $cellImages = [];
                 $paragraphHtml = [];
                 $plainParts = [];
@@ -247,11 +298,24 @@ final class DocxReader
                         continue;
                     }
                     if ($child->localName === 'p') {
+                        $pPr = $this->firstChild($child, 'pPr');
+                        $cellRtl = $pPr !== null && $this->firstChild($pPr, 'bidi') !== null;
+                        $cellAlign = '';
+                        if ($pPr !== null) {
+                            $jc = $this->firstChild($pPr, 'jc');
+                            if ($jc !== null) {
+                                $cellAlign = strtolower($jc->getAttributeNS(self::NS_W, 'val') ?: $jc->getAttribute('w:val'));
+                            }
+                        }
                         $images = [];
                         $inner = $this->inlineHtml($child, $xpath, $images);
+                        $cellPlain = HtmlSanitizer::toPlainText($inner);
+                        if (!$cellRtl && preg_match('/\p{Arabic}/u', $cellPlain) === 1) {
+                            $cellRtl = true;
+                        }
                         if ($inner !== '') {
-                            $paragraphHtml[] = $this->wrapParagraph($inner, false, '');
-                            $plainParts[] = HtmlSanitizer::toPlainText($inner);
+                            $paragraphHtml[] = $this->wrapParagraph($inner, $cellRtl, $cellAlign);
+                            $plainParts[] = $cellPlain;
                         }
                         $cellImages = array_merge($cellImages, $images);
                     } elseif ($child->localName === 'tbl') {
@@ -267,7 +331,8 @@ final class DocxReader
                     'html' => implode('', $paragraphHtml),
                     'plain' => trim(implode("\n", $plainParts)),
                 ];
-                $cellsHtml[] = '<td>' . implode('', $paragraphHtml) . '</td>';
+                $spanAttr = $colspan > 1 ? ' colspan="' . $colspan . '"' : '';
+                $cellsHtml[] = '<' . $cellTag . $spanAttr . '>' . implode('', $paragraphHtml) . '</' . $cellTag . '>';
                 $allImages = array_merge($allImages, $cellImages);
             }
             if ($cellsHtml !== []) {
@@ -333,6 +398,21 @@ final class DocxReader
                 $isBlock = $name === 'oMathPara';
                 $math = OmmlToHtml::convert($child);
                 $html .= $isBlock ? '<span class="m-math m-math-block">' . $math . '</span>' : '<span class="m-math">' . $math . '</span>';
+            } elseif ($name === 'AlternateContent') {
+                $choice = $this->firstChild($child, 'Choice');
+                $choiceImages = [];
+                $choiceHtml = $choice !== null ? $this->inlineHtml($choice, $xpath, $choiceImages) : '';
+                if ($choiceHtml !== '' || $choiceImages !== []) {
+                    $html .= $choiceHtml;
+                    $images = array_values(array_unique(array_merge($images, $choiceImages)));
+                } else {
+                    $fallback = $this->firstChild($child, 'Fallback');
+                    if ($fallback !== null) {
+                        $fallbackImages = [];
+                        $html .= $this->inlineHtml($fallback, $xpath, $fallbackImages);
+                        $images = array_values(array_unique(array_merge($images, $fallbackImages)));
+                    }
+                }
             } elseif ($name === 'del' || $name === 'instrText') {
                 continue;
             } elseif ($name === 'bookmarkStart' || $name === 'bookmarkEnd' || $name === 'proofErr') {
@@ -458,6 +538,7 @@ final class DocxReader
             $ext = strtolower((string)pathinfo($entry, PATHINFO_EXTENSION));
             if (!in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
                 // EMF/WMF/SVG tidak didukung oleh penampil gambar soal.
+                $this->imageWarnings[] = 'Format gambar "' . basename($entry) . '" (' . strtoupper($ext) . ') belum didukung; simpan sebagai PNG/JPG lalu unggah manual jika diperlukan.';
                 continue;
             }
 

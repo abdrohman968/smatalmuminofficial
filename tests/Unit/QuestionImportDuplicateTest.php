@@ -436,6 +436,98 @@ final class QuestionImportDuplicateTest extends TestCase
         return (int)$stmt->fetchColumn();
     }
 
+    public function testParallelRombelsInSameGradeAndYearAreDetectedAsDuplicatesAcrossClasses(): void
+    {
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $insertClass = $this->db->prepare(
+            'INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, ?, ?, 1)'
+        );
+
+        $insertClass->execute(["XI-A-{$suffix}", '2026/2027', 11]);
+        $xiA = (int)$this->db->lastInsertId();
+        $insertClass->execute(["XI-B-{$suffix}", '2026/2027', 11]);
+        $xiB = (int)$this->db->lastInsertId();
+        $insertClass->execute(["X-A-{$suffix}", '2026/2027', 10]);
+        $xA = (int)$this->db->lastInsertId();
+        $insertClass->execute(["XI-A-OLD-{$suffix}", '2025/2026', 11]);
+        $xiAOld = (int)$this->db->lastInsertId();
+
+        try {
+            $text = 'Soal rombel paralel ' . $this->marker;
+            $excel = $this->makeSpreadsheet([
+                ['kode_mapel', 'tipe_soal', 'teks_soal', 'opsi_a', 'opsi_b', 'kunci_jawaban'],
+                ['MAT-10', 'single_choice', $text, 'Satu', 'Dua', 'A'],
+            ]);
+
+            // Impor pertama ke XI A.
+            $firstPreview = $this->preview($excel, $this->subjectId, $xiA);
+            $this->assertSame(1, $firstPreview['valid_count']);
+            $this->assertSame(1, $this->service->commit($firstPreview['batch_id'], $this->userId)['imported']);
+
+            // Impor soal yang sama ke rombel paralel XI B (grade 11, tahun ajaran sama) -> duplikat!
+            $parallelPreview = $this->preview($excel, $this->subjectId, $xiB);
+            $this->assertSame(0, $parallelPreview['valid_count']);
+            $this->assertSame(1, $parallelPreview['duplicate_count']);
+
+            // Impor ke jenjang berbeda (X A, grade 10) -> bukan duplikat.
+            $diffGradePreview = $this->preview($excel, $this->subjectId, $xA);
+            $this->assertSame(1, $diffGradePreview['valid_count']);
+            $this->assertSame(0, $diffGradePreview['duplicate_count']);
+
+            // Impor ke tahun ajaran berbeda (XI A 2025/2026) -> bukan duplikat.
+            $diffYearPreview = $this->preview($excel, $this->subjectId, $xiAOld);
+            $this->assertSame(1, $diffYearPreview['valid_count']);
+            $this->assertSame(0, $diffYearPreview['duplicate_count']);
+        } finally {
+            $this->db->prepare('DELETE FROM questions WHERE class_id IN (?, ?, ?, ?)')->execute([$xiA, $xiB, $xA, $xiAOld]);
+            $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?, ?, ?)')->execute([$xiA, $xiB, $xA, $xiAOld]);
+        }
+    }
+
+    public function testCommitConcurrencyLockBlocksAndReleasesSafely(): void
+    {
+        $lockName = 'smat_q_import_s' . $this->subjectId;
+        $otherConn = new PDO(
+            'mysql:host=127.0.0.1;port=3306;dbname=smatalmuminofficial_test;charset=utf8mb4',
+            'root',
+            '',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+
+        $stmt = $otherConn->prepare('SELECT GET_LOCK(?, 2)');
+        $stmt->execute([$lockName]);
+        $this->assertSame(1, (int)$stmt->fetchColumn());
+
+        try {
+            try {
+                QuestionImportDuplicateDetector::withImportLocks(
+                    $this->db,
+                    [['subject_id' => $this->subjectId]],
+                    static fn() => 'should-not-run',
+                    0
+                );
+                $this->fail('Lock yang sedang dipegang koneksi lain harus menggagalkan commit.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(409, $e->statusCode);
+            }
+        } finally {
+            $otherConn->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]);
+        }
+
+        // Setelah dilepas, lock dapat diperoleh dan dilepas otomatis pada jalur sukses maupun exception.
+        $result = QuestionImportDuplicateDetector::withImportLocks(
+            $this->db,
+            [['subject_id' => $this->subjectId]],
+            static fn(): string => 'ok',
+            1
+        );
+        $this->assertSame('ok', $result);
+
+        $freeStmt = $this->db->prepare('SELECT IS_FREE_LOCK(?)');
+        $freeStmt->execute([$lockName]);
+        $this->assertSame(1, (int)$freeStmt->fetchColumn());
+    }
+
     /**
      * @param array<int, string> $paragraphs
      */

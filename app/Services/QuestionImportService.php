@@ -49,15 +49,15 @@ final class QuestionImportService
     /**
      * Stage 1: Parse and validate spreadsheet without committing to DB.
      */
-    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null, ?int $userId = null): array
     {
         $this->validateUpload($file);
 
-        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId, $userId);
     }
 
     /** Baca ulang berkas yang sudah tersimpan di server, misalnya saat retry pratinjau. */
-    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null, ?int $userId = null): array
     {
         $file = [
             'name' => $name,
@@ -67,7 +67,7 @@ final class QuestionImportService
         ];
         $this->validateUpload($file, false);
 
-        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId, $userId);
     }
 
     private function validateUpload(array $file, bool $requireUploaded = true): void
@@ -95,7 +95,7 @@ final class QuestionImportService
      * @param array<string, mixed> $file
      * @return array<string, mixed>
      */
-    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId): array
+    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId, ?int $userId = null): array
     {
         $fileName = (string)($file['name'] ?? '');
         $spreadsheet = IOFactory::load($file['tmp_name']);
@@ -203,6 +203,25 @@ final class QuestionImportService
             throw new HttpException(422, 'Kolom wajib tidak ditemukan. Pastikan file memuat kolom Teks Soal. Kolom Kode Mapel dan Tipe Soal opsional; keduanya ditebak otomatis.');
         }
 
+        // Buang baris kosong di bagian akhir lembar agar tidak dilaporkan sebagai baris kosong di tengah data.
+        while ($rawRows !== []) {
+            $lastRow = end($rawRows);
+            $hasAny = false;
+            foreach ($columnMap as $col) {
+                if (trim((string)($lastRow[$col] ?? '')) !== '') {
+                    $hasAny = true;
+                    break;
+                }
+            }
+            if ($hasAny) {
+                break;
+            }
+            array_pop($rawRows);
+        }
+        if ($rawRows === []) {
+            throw new HttpException(422, 'File Excel tidak memiliki baris data soal.');
+        }
+
         // Cache active subjects: uppercase code => id & name
         $subStmt = $this->db->query("SELECT id, code, name FROM subjects WHERE is_active = 1");
         $subjects = [];
@@ -218,8 +237,10 @@ final class QuestionImportService
         }
         $fileSubject = SubjectMatcher::match($fileName, array_values($subjects));
 
+        $allRows = [];
         $validRows = [];
         $invalidRows = [];
+        $blankRowWarnings = [];
         $rowNumber = $candidate['header_row'];
 
         foreach ($rawRows as $row) {
@@ -232,6 +253,18 @@ final class QuestionImportService
                 // Nilai sel dibaca apa adanya; proteksi formula dilakukan saat ekspor.
                 return trim((string)($row[$columnMap[$field]] ?? ''));
             };
+
+            $hasAnyValue = false;
+            foreach ($columnMap as $col) {
+                if (trim((string)($row[$col] ?? '')) !== '') {
+                    $hasAnyValue = true;
+                    break;
+                }
+            }
+            if (!$hasAnyValue) {
+                $blankRowWarnings[] = "Baris #{$rowNumber} kosong dan dilewati; periksa berkas sumber jika ada soal yang terlewat.";
+                continue;
+            }
 
             $subjectCode = strtoupper($getValue('subject_code'));
             $subjectAuto = false;
@@ -249,11 +282,6 @@ final class QuestionImportService
             $correct = strtoupper($correctRaw);
             $explanation = $getValue('explanation');
             $topic = mb_substr($getValue('topic'), 0, 120);
-
-            // Skip completely empty rows
-            if ($subjectCode === '' && $questionText === '' && $optA === '') {
-                continue;
-            }
 
             $errors = [];
 
@@ -376,7 +404,10 @@ final class QuestionImportService
             } elseif ($normalizedType === 'matching') {
                 $pairs = [];
                 foreach ($filledOptions as $k => $text) {
-                    $parts = preg_split('/\s*(?:=>|->|::|=)\s*/', $text, 2);
+                    $parts = preg_split('/\s*(?:=>|->|::)\s*/u', $text, 2);
+                    if (!is_array($parts) || count($parts) !== 2) {
+                        $parts = preg_split('/\s*=\s*/u', $text, 2);
+                    }
                     $left = trim((string)($parts[0] ?? ''));
                     $right = trim((string)($parts[1] ?? ''));
                     if ($left === '' || $right === '') {
@@ -396,7 +427,7 @@ final class QuestionImportService
                 $optionsData = $pairs;
                 $correctDisplay = count($pairs) . ' pasangan';
             } elseif ($normalizedType === 'short_answer') {
-                $alternatives = preg_split('/\r\n|\r|\n|\||;|\s*(?:atau|\/)\s*/iu', $correctRaw) ?: [];
+                $alternatives = preg_split('/\r\n|\r|\n|\||;|(?:\s+atau\s+|\s+\/\s+)/iu', $correctRaw) ?: [];
                 $answers = [];
                 $seen = [];
                 foreach ($alternatives as $line) {
@@ -430,6 +461,7 @@ final class QuestionImportService
 
             $rowData = [
                 'row_index' => $rowNumber,
+                'question_number' => $rowNumber,
                 'subject_id' => $subjectId,
                 'class_id' => $defaultClassId,
                 'subject_code' => $subjectCode,
@@ -443,9 +475,12 @@ final class QuestionImportService
                 'explanation' => $explanation,
                 'topic' => $topic !== '' ? $topic : null,
                 'errors' => $errors,
-                'status' => empty($errors) ? 'valid' : 'invalid',
+                'needs_fix' => !empty($errors),
+                'status' => empty($errors) ? 'valid' : 'needs_fix',
+                'status_label' => empty($errors) ? 'Siap diimpor' : 'Perlu perbaikan',
             ];
 
+            $allRows[] = $rowData;
             if (empty($errors)) {
                 $validRows[] = $rowData;
             } else {
@@ -460,27 +495,31 @@ final class QuestionImportService
             session_start();
         }
 
-        $classified = $this->duplicates->classify($validRows);
-
         $batchId = bin2hex(random_bytes(16));
         $_SESSION['question_import_batch_' . $batchId] = [
+            'user_id' => $userId,
+            'source' => 'excel',
+            'rows' => $allRows,
             'valid_rows' => $validRows,
+            'sheet_name' => $sheet->getTitle(),
+            'header_row' => $candidate['header_row'],
+            'prefill_subject_id' => $defaultSubjectId,
+            'prefill_class_id' => $defaultClassId,
+            'warnings' => $blankRowWarnings,
             'created_at' => time(),
         ];
 
-        return [
+        $storageDir = defined('BASE_PATH')
+            ? BASE_PATH . '/storage/uploads/questions'
+            : dirname(__DIR__, 2) . '/storage/uploads/questions';
+
+        return QuestionImportBatchHelper::buildPreviewResult($this->db, $storageDir, $allRows, [
             'batch_id' => $batchId,
-            'total_rows' => count($validRows) + count($invalidRows),
-            'valid_count' => count($classified['valid_rows']),
-            'duplicate_count' => count($classified['duplicate_rows']),
-            'invalid_count' => count($invalidRows),
+            'source' => 'excel',
             'sheet_name' => $sheet->getTitle(),
             'header_row' => $candidate['header_row'],
-            'valid_rows' => $classified['valid_rows'],
-            'duplicate_rows' => $classified['duplicate_rows'],
-            'invalid_rows' => $invalidRows,
-            'warnings' => $classified['warnings'],
-        ];
+            'warnings' => $blankRowWarnings,
+        ]);
     }
 
     /**
@@ -497,7 +536,10 @@ final class QuestionImportService
 
         $pairs = 0;
         foreach ($options as $option) {
-            $parts = preg_split('/\s*(?:=>|->|::|=)\s*/u', (string)$option, 2) ?: [];
+            $parts = preg_split('/\s*(?:=>|->|::)\s*/u', (string)$option, 2) ?: [];
+            if (count($parts) !== 2) {
+                $parts = preg_split('/\s*=\s*/u', (string)$option, 2) ?: [];
+            }
             if (count($parts) === 2 && trim($parts[0]) !== '' && trim($parts[1]) !== '') {
                 $pairs++;
             }
@@ -613,7 +655,15 @@ final class QuestionImportService
         }
 
         $batch = $_SESSION[$key];
-        $validRows = $batch['valid_rows'] ?? [];
+        $ownerId = (int)($batch['user_id'] ?? 0);
+        if ($ownerId > 0 && $ownerId !== $createdBy) {
+            throw new HttpException(403, 'Anda tidak memiliki akses ke batch import ini.');
+        }
+
+        $validRows = array_values(array_filter(
+            (array)($batch['valid_rows'] ?? []),
+            static fn(array $r): bool => ($r['status'] ?? 'valid') === 'valid'
+        ));
 
         // Sama seperti import Word: preview yang ditinggalkan terlalu lama
         // tidak boleh dipakai sebagai izin menulis ke bank soal.
@@ -629,7 +679,8 @@ final class QuestionImportService
         $imported = 0;
         $skippedDuplicate = 0;
 
-        Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
+        QuestionImportDuplicateDetector::withImportLocks($this->db, $validRows, function () use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
+            Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
             $detector = new QuestionImportDuplicateDetector($db);
             $classified = $detector->classify($validRows);
             $skippedDuplicate = count($classified['duplicate_rows']);
@@ -680,6 +731,7 @@ final class QuestionImportService
 
                 $imported++;
             }
+            });
         });
 
         // Clean up session

@@ -42,11 +42,11 @@ final class WordQuestionImportService
     /**
      * @return array<string, mixed>
      */
-    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    public function preview(array $file, ?int $defaultSubjectId = null, ?int $defaultClassId = null, ?int $userId = null): array
     {
         $this->validateUpload($file);
 
-        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId, $userId);
     }
 
     /**
@@ -56,7 +56,7 @@ final class WordQuestionImportService
      *
      * @return array<string, mixed>
      */
-    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null): array
+    public function previewStored(string $path, string $name, ?int $defaultSubjectId = null, ?int $defaultClassId = null, ?int $userId = null): array
     {
         $file = [
             'name' => $name,
@@ -66,13 +66,13 @@ final class WordQuestionImportService
         ];
         $this->validateUpload($file, false);
 
-        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId);
+        return $this->previewValidated($file, $defaultSubjectId, $defaultClassId, $userId);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId): array
+    private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId, ?int $userId = null): array
     {
         $this->cleanupOldTempDirs();
 
@@ -100,7 +100,7 @@ final class WordQuestionImportService
             );
         }
 
-        $notices = [];
+        $notices = $reader->imageWarnings();
         if ($subjectNote !== '') {
             $notices[] = $subjectNote;
         }
@@ -166,34 +166,35 @@ final class WordQuestionImportService
             @session_start();
         }
 
-        // Simpan kandidat struktural; duplikat diperiksa ulang saat commit.
-        $classified = $this->duplicates->classify($validRows);
+        $allWarnings = array_merge(
+            $notices,
+            $this->collectWarnings($rows)
+        );
 
         $_SESSION['question_import_batch_' . $batchId] = [
-            'valid_rows' => $validRows,
-            'created_at' => time(),
+            'user_id' => $userId,
             'source' => 'word',
+            'rows' => $rows,
+            'valid_rows' => $validRows,
+            'subject' => $subject,
+            'created_at' => time(),
             'temp_dir' => $tempDir,
+            'fallback' => $fallback,
+            'warnings' => $allWarnings,
         ];
 
-        return [
-            'batch_id' => $batchId,
-            'source' => 'word',
-            'subject' => $subject,
-            'total_rows' => count($rows),
-            'valid_count' => count($classified['valid_rows']),
-            'duplicate_count' => count($classified['duplicate_rows']),
-            'invalid_count' => count($invalidRows),
-            'valid_rows' => $classified['valid_rows'],
-            'duplicate_rows' => $classified['duplicate_rows'],
-            'invalid_rows' => $invalidRows,
-            'warnings' => array_merge(
-                $notices,
-                $this->collectWarnings($rows),
-                $classified['warnings']
-            ),
-            'fallback' => $fallback,
-        ];
+        return QuestionImportBatchHelper::buildPreviewResult(
+            $this->db,
+            $this->media->storageDir(),
+            $rows,
+            [
+                'batch_id' => $batchId,
+                'source' => 'word',
+                'subject' => $subject,
+                'fallback' => $fallback,
+                'warnings' => $allWarnings,
+            ]
+        );
     }
 
     /**
@@ -212,7 +213,15 @@ final class WordQuestionImportService
         }
 
         $batch = $_SESSION[$key];
-        $validRows = (array)($batch['valid_rows'] ?? []);
+        $ownerId = (int)($batch['user_id'] ?? 0);
+        if ($ownerId > 0 && $ownerId !== $createdBy) {
+            throw new HttpException(403, 'Anda tidak memiliki akses ke batch preview import ini.');
+        }
+
+        $validRows = array_values(array_filter(
+            (array)($batch['valid_rows'] ?? []),
+            static fn(array $r): bool => ($r['status'] ?? 'valid') === 'valid'
+        ));
         $tempDir = (string)($batch['temp_dir'] ?? '');
 
         if ((int)($batch['created_at'] ?? 0) + self::TEMP_TTL < time()) {
@@ -232,13 +241,20 @@ final class WordQuestionImportService
         $storedImages = [];
 
         try {
-            Database::transaction(function (PDO $db) use (
+            QuestionImportDuplicateDetector::withImportLocks($this->db, $validRows, function () use (
                 $validRows,
                 $createdBy,
                 &$imported,
                 &$skippedDuplicate,
                 &$storedImages
             ): void {
+                Database::transaction(function (PDO $db) use (
+                    $validRows,
+                    $createdBy,
+                    &$imported,
+                    &$skippedDuplicate,
+                    &$storedImages
+                ): void {
                 $detector = new QuestionImportDuplicateDetector($db, $this->media->storageDir());
                 $classified = $detector->classify($validRows);
                 $skippedDuplicate = count($classified['duplicate_rows']);
@@ -290,6 +306,7 @@ final class WordQuestionImportService
 
                     $imported++;
                 }
+                });
             });
         } catch (\Throwable $exception) {
             foreach ($storedImages as $filename) {
@@ -768,9 +785,6 @@ final class WordQuestionImportService
             if ($plain === '') {
                 continue;
             }
-            if ($this->matchQuestionStart($item) !== null) {
-                continue;
-            }
             if ($this->matchOptionStart($plain, (string)($item['block']['inner'] ?? '')) !== null) {
                 continue;
             }
@@ -781,11 +795,24 @@ final class WordQuestionImportService
                 continue;
             }
 
+            $isNumberedQuestion = $this->matchQuestionStart($item) !== null;
             $run = [];
             $expected = 1;
+            $runIsNumeric = null;
             for ($next = $position + 1; $next < $total; $next++) {
-                $number = $this->matchSubListItemNumber($items[$positions[$next]]);
+                $nextItem = $items[$positions[$next]];
+                $number = $this->matchSubListItemNumber($nextItem);
                 if ($number === null || $number !== $expected) {
+                    break;
+                }
+                $isDigitItem = preg_match('/^\s*\(?\s*\d{1,3}\b/u', (string)($nextItem['plain'] ?? '')) === 1;
+                if ($runIsNumeric === null) {
+                    $runIsNumeric = $isDigitItem;
+                    if ($isNumberedQuestion && !$runIsNumeric) {
+                        // Soal bernomor yang langsung diikuti a., b., c. adalah opsi pilihan ganda, bukan sub-daftar pernyataan.
+                        break;
+                    }
+                } elseif ($runIsNumeric !== $isDigitItem) {
                     break;
                 }
                 $run[$positions[$next]] = true;
@@ -799,18 +826,20 @@ final class WordQuestionImportService
             }
 
             $lastPosition = $position + count($run);
-            $hasAnswerArea = false;
-            for ($next = $lastPosition + 1; $next < min($total, $lastPosition + 12); $next++) {
-                $later = $items[$positions[$next]];
-                $laterPlain = (string)($later['plain'] ?? '');
-                if ($this->matchOptionStart($laterPlain, (string)($later['block']['inner'] ?? '')) !== null
-                    || preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key)\b/iu', $laterPlain) === 1
-                ) {
-                    $hasAnswerArea = true;
-                    break;
-                }
-                if ($this->matchQuestionStart($later) !== null) {
-                    break;
+            $hasAnswerArea = $this->looksLikeStatementIntro($item);
+            if (!$hasAnswerArea) {
+                for ($next = $lastPosition + 1; $next < min($total, $lastPosition + 12); $next++) {
+                    $later = $items[$positions[$next]];
+                    $laterPlain = (string)($later['plain'] ?? '');
+                    if ($this->matchOptionStart($laterPlain, (string)($later['block']['inner'] ?? '')) !== null
+                        || preg_match('/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key)\b/iu', $laterPlain) === 1
+                    ) {
+                        $hasAnswerArea = true;
+                        break;
+                    }
+                    if ($this->matchQuestionStart($later) !== null) {
+                        break;
+                    }
                 }
             }
             if (!$hasAnswerArea) {
@@ -865,6 +894,7 @@ final class WordQuestionImportService
         $questions = [];
         $current = null;
         $statementMode = false;
+        $currentHasAnswerArea = false;
 
         foreach ($blocks as $index => $block) {
             if ($keySection !== null && $index >= $keySection) {
@@ -881,15 +911,17 @@ final class WordQuestionImportService
             $isStatementItem = $role === 'item';
 
             $start = $this->matchQuestionStart($item);
-            $endsStatement = $this->matchOptionStart(
+            $isOptionLine = $this->matchOptionStart(
                 (string)($item['text'] ?? ''),
                 (string)($block['inner'] ?? '')
-            ) !== null
+            ) !== null;
+            $isKeyOrExplanationLine = preg_match(
+                '/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key|pembahasan|penjelasan|explanation)\b/iu',
+                (string)($item['plain'] ?? '')
+            ) === 1;
+            $endsStatement = $isOptionLine
                 || QuestionTypes::fromMarker((string)($item['plain'] ?? '')) !== null
-                || preg_match(
-                    '/^\s*(?:kunci(?:\s+jawaban)?|jawaban|answer|key|pembahasan|penjelasan|explanation)\b/iu',
-                    (string)($item['plain'] ?? '')
-                ) === 1;
+                || $isKeyOrExplanationLine;
 
             if ($statementMode && $endsStatement) {
                 $statementMode = false;
@@ -905,7 +937,7 @@ final class WordQuestionImportService
             }
 
             $typeStart = $start === null ? $this->matchTypeStart($item) : null;
-            if ($start !== null || $typeStart !== null || $isIntro) {
+            if ($start !== null || $typeStart !== null || ($isIntro && ($current === null || $currentHasAnswerArea))) {
                 if ($current !== null) {
                     $questions[] = $current;
                 }
@@ -923,6 +955,7 @@ final class WordQuestionImportService
                     'explicit_type' => $typeStart['type'] ?? null,
                 ];
                 $statementMode = $isIntro;
+                $currentHasAnswerArea = false;
                 continue;
             }
 
@@ -930,6 +963,12 @@ final class WordQuestionImportService
                 continue;
             }
 
+            if ($isIntro) {
+                $statementMode = true;
+            }
+            if ($isOptionLine || $isKeyOrExplanationLine) {
+                $currentHasAnswerArea = true;
+            }
             $current['items'][] = $block;
             $current['images'] = array_merge($current['images'], (array)($block['images'] ?? []));
         }
@@ -1024,9 +1063,9 @@ final class WordQuestionImportService
         );
 
         return preg_match(
-            '/^\s*(?:(?:perhatikan|cermatilah|simaklah|bacalah|lihatlah)\s+)?'
+            '/^\s*(?:(?:perhatikan|cermatilah|simaklah|bacalah|lihatlah|urutkan(?:lah)?|susun(?:lah)?|rangkaikan(?:lah)?|cocokkan(?:lah)?|pasangkan(?:lah)?|jodohkan(?:lah)?)\s+)?'
             . '(?:pernyataan|data|informasi|tabel|grafik|diagram|teks|bacaan|gambar|'
-            . 'tindakan|pasangan|urutan|langkah|proses|kegiatan|peristiwa|situasi|'
+            . 'tindakan|pasangan|urutan|langkah(?:-langkah)?|tahap(?:an)?|proses|kegiatan|peristiwa|situasi|'
             . 'contoh|bagian|unsur|fakta|kriteria|indikator|daftar|keterangan)\s+'
             . '(?:\p{L}[\p{L}\p{N}\s-]{0,30}\s+)?'
             . '(?:berikut|di\s+bawah|di\s+atas)(?:\s+ini)?\b/iu',
@@ -1280,7 +1319,12 @@ final class WordQuestionImportService
 
             if (($block['kind'] ?? '') === 'table' && is_array($block['cells'] ?? null)) {
                 $columns = $this->tableColumnCount($block['cells']);
-                if ($columns === 2 && $this->looksLikeMatching($this->composeHtml($parts)) && $matchingTable === null) {
+                $isMatchingContext = $explicitType === QuestionTypes::MATCHING
+                    || $this->looksLikeMatching($this->composeHtml($parts));
+                if (($columns === 2 || ($columns === 3 && $this->isNumberedMatchingTable($block['cells'])))
+                    && $isMatchingContext
+                    && $matchingTable === null
+                ) {
                     $matchingTable = $block['cells'];
                     continue;
                 }
@@ -1346,15 +1390,24 @@ final class WordQuestionImportService
             }
         }
 
-        // Opsi bisa berupa tabel 2 kolom untuk soal menjodohkan.
+        // Opsi bisa berupa tabel 2 kolom (atau 3 kolom dengan nomor di kolom pertama) untuk soal menjodohkan.
         $matchingPairs = [];
         if ($matchingTable !== null) {
-            foreach ($matchingTable as $row) {
-                if (count($row) < 2) {
+            $cols = $this->tableColumnCount($matchingTable);
+            $leftIdx = $cols === 3 ? 1 : 0;
+            $rightIdx = $cols === 3 ? 2 : 1;
+            foreach ($matchingTable as $rowIdx => $row) {
+                if (count($row) <= $rightIdx) {
                     continue;
                 }
-                $left = HtmlSanitizer::sanitize((string)($row[0]['html'] ?? ''));
-                $right = HtmlSanitizer::sanitize((string)($row[1]['html'] ?? ''));
+                if ($cols === 3 && $rowIdx === 0) {
+                    $firstCell = mb_strtolower(trim((string)($row[0]['plain'] ?? '')));
+                    if ($firstCell === 'no' || $firstCell === 'no.' || $firstCell === '#') {
+                        continue;
+                    }
+                }
+                $left = HtmlSanitizer::sanitize((string)($row[$leftIdx]['html'] ?? ''));
+                $right = HtmlSanitizer::sanitize((string)($row[$rightIdx]['html'] ?? ''));
                 if (HtmlSanitizer::toPlainText($left) === '' || HtmlSanitizer::toPlainText($right) === '') {
                     continue;
                 }
@@ -1578,7 +1631,9 @@ final class WordQuestionImportService
             'image_temp' => $imageTemp,
             'warnings' => $warnings,
             'errors' => $errors,
-            'status' => $errors === [] ? 'valid' : 'invalid',
+            'needs_fix' => $errors !== [],
+            'status' => $errors === [] ? 'valid' : 'needs_fix',
+            'status_label' => $errors === [] ? 'Siap diimpor' : 'Perlu perbaikan',
         ];
     }
 
@@ -1851,7 +1906,29 @@ final class WordQuestionImportService
 
     private function looksLikeMatching(string $html): bool
     {
-        return (bool)preg_match('/jodohkan|pasangkan|hubungkan|match/iu', HtmlSanitizer::toPlainText($html));
+        return (bool)preg_match('/jodohkan|pasangkan|hubungkan|cocokkan|tarik\s+garis|match/iu', HtmlSanitizer::toPlainText($html));
+    }
+
+    /**
+     * @param array<int, array<int, array{html:string, plain:string}>> $cells
+     */
+    private function isNumberedMatchingTable(array $cells): bool
+    {
+        $checked = 0;
+        foreach ($cells as $rowIdx => $row) {
+            if (count($row) < 3) {
+                continue;
+            }
+            $first = trim((string)($row[0]['plain'] ?? ''));
+            if ($rowIdx === 0 && preg_match('/^(?:no\.?|#)$/iu', $first) === 1) {
+                continue;
+            }
+            if (preg_match('/^(?:\d{1,3}|[A-Za-z])[.)]?$/u', $first) !== 1) {
+                return false;
+            }
+            $checked++;
+        }
+        return $checked >= 2;
     }
 
     /**
@@ -2189,7 +2266,11 @@ final class WordQuestionImportService
 
         $pairs = [];
         foreach ($lines as $line) {
-            $parts = preg_split('/\s*(?:=>|->|::|=)\s*/u', trim($line), 2);
+            $trimmed = trim($line);
+            $parts = preg_split('/\s*(?:=>|->|::)\s*/u', $trimmed, 2);
+            if (!is_array($parts) || count($parts) !== 2) {
+                $parts = preg_split('/\s*=\s*/u', $trimmed, 2);
+            }
             if (!is_array($parts) || count($parts) !== 2) {
                 continue;
             }
@@ -2227,7 +2308,7 @@ final class WordQuestionImportService
      */
     private function splitShortAnswers(string $key): array
     {
-        $parts = preg_split('/\r\n|\r|\n|\||;|\s*(?:atau|\/)\s*/iu', $key) ?: [];
+        $parts = preg_split('/\r\n|\r|\n|\||;|(?:\s+atau\s+|\s+\/\s+)/iu', $key) ?: [];
         $answers = [];
         foreach ($parts as $part) {
             $part = trim($part);

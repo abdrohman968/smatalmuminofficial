@@ -186,7 +186,7 @@ final class ExamController
 
         if ($classIds !== []) {
             $placeholders = implode(',', array_fill(0, count($classIds), '?'));
-            $where .= " AND (class_id = 0 OR class_id IN ({$placeholders}))";
+            $where .= " AND (class_id IS NULL OR class_id = 0 OR class_id IN ({$placeholders}))";
             $params = [...$params, ...$classIds];
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\HttpException;
 use PDO;
 
 /**
@@ -39,7 +40,8 @@ final class QuestionImportDuplicateDetector
             return ['valid_rows' => [], 'duplicate_rows' => [], 'warnings' => []];
         }
 
-        $existing = $this->existingIndex($rows);
+        $classMeta = $this->loadClassMetadata($rows);
+        $existing = $this->existingIndex($rows, $classMeta);
         $seen = [];
         $kept = [];
         $duplicates = [];
@@ -50,7 +52,8 @@ final class QuestionImportDuplicateDetector
                 continue;
             }
 
-            $base = QuestionImportFingerprint::base($row);
+            $scope = $this->rowScope($row, $classMeta);
+            $base = QuestionImportFingerprint::base($row, $scope);
             $token = QuestionImportFingerprint::importImageToken($row);
             $reason = null;
 
@@ -149,15 +152,137 @@ final class QuestionImportDuplicateDetector
     }
 
     /**
-     * Indeks fingerprint bank soal untuk semua kombinasi mapel/tipe/kelas
-     * yang dipakai baris import. Kelas NULL dibandingkan secara null-safe.
+     * Serialisasi commit import per mata pelajaran memakai GET_LOCK MySQL tanpa
+     * migrasi atau unique index. Lock selalu dilepas di blok finally.
      *
      * @param array<int, array<string, mixed>> $rows
+     * @return mixed
+     */
+    public static function withImportLocks(PDO $db, array $rows, callable $callback, int $timeoutSeconds = 10): mixed
+    {
+        $subjectIds = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $sid = (int)($row['subject_id'] ?? 0);
+            if ($sid > 0) {
+                $subjectIds[$sid] = true;
+            }
+        }
+        $ids = array_keys($subjectIds);
+        sort($ids, SORT_NUMERIC);
+
+        $lockNames = [];
+        foreach ($ids as $sid) {
+            $lockNames[] = 'smat_q_import_s' . $sid;
+        }
+        if ($lockNames === []) {
+            $lockNames[] = 'smat_q_import_global';
+        }
+
+        $acquired = [];
+        $getLockStmt = $db->prepare('SELECT GET_LOCK(?, ?)');
+        $releaseLockStmt = $db->prepare('SELECT RELEASE_LOCK(?)');
+
+        try {
+            foreach ($lockNames as $lockName) {
+                $getLockStmt->execute([$lockName, $timeoutSeconds]);
+                $locked = $getLockStmt->fetchColumn();
+                if ($locked === false || $locked === null || (int)$locked !== 1) {
+                    throw new HttpException(
+                        409,
+                        'Proses import untuk mata pelajaran ini sedang berlangsung. Tunggu beberapa detik lalu coba simpan kembali.'
+                    );
+                }
+                $acquired[] = $lockName;
+            }
+
+            return $callback();
+        } finally {
+            foreach (array_reverse($acquired) as $lockName) {
+                try {
+                    $releaseLockStmt->execute([$lockName]);
+                } catch (\Throwable) {
+                    // Jangan menutupi exception utama bila release gagal.
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array{grade_level:int, academic_year:string}>
+     */
+    private function loadClassMetadata(array $rows): array
+    {
+        $classIds = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $cid = QuestionImportFingerprint::classId($row);
+            if ($cid !== null) {
+                $classIds[$cid] = true;
+            }
+        }
+        if ($classIds === []) {
+            return [];
+        }
+
+        $ids = array_keys($classIds);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT id, grade_level, academic_year FROM classes WHERE id IN ({$placeholders})"
+        );
+        $stmt->execute($ids);
+
+        $meta = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $meta[(int)$row['id']] = [
+                'grade_level' => (int)$row['grade_level'],
+                'academic_year' => trim((string)$row['academic_year']),
+            ];
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<int, array{grade_level:int, academic_year:string}> $classMeta
+     */
+    private function rowScope(array $row, array $classMeta): string
+    {
+        $classId = QuestionImportFingerprint::classId($row);
+        if ($classId === null) {
+            return 'umum';
+        }
+        if (isset($classMeta[$classId])) {
+            return QuestionImportFingerprint::scopeKey(
+                $classMeta[$classId]['grade_level'],
+                $classMeta[$classId]['academic_year'],
+                $classId
+            );
+        }
+
+        return QuestionImportFingerprint::scopeKey(null, null, $classId);
+    }
+
+    /**
+     * Indeks fingerprint bank soal untuk semua kombinasi mapel/tipe/lingkup
+     * akademik (grade_level + academic_year atau Umum).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<int, array{grade_level:int, academic_year:string}> $classMeta
      * @return array<string, array<int, array{id:int, active:bool, image:string}>>
      */
-    private function existingIndex(array $rows): array
+    private function existingIndex(array $rows, array $classMeta): array
     {
-        $groups = [];
+        $umumGroups = [];
+        $gradeGroups = [];
+        $fallbackClassGroups = [];
+
         foreach ($rows as $row) {
             if (!is_array($row)) {
                 continue;
@@ -168,24 +293,68 @@ final class QuestionImportDuplicateDetector
                 continue;
             }
             $classId = QuestionImportFingerprint::classId($row);
-            $key = $subjectId . '|' . $type . '|' . ($classId ?? 'null');
-            $groups[$key] = [$subjectId, $type, $classId];
+            if ($classId === null) {
+                $key = $subjectId . '|' . $type . '|umum';
+                $umumGroups[$key] = [$subjectId, $type];
+            } elseif (isset($classMeta[$classId]) && $classMeta[$classId]['grade_level'] > 0 && $classMeta[$classId]['academic_year'] !== '') {
+                $grade = $classMeta[$classId]['grade_level'];
+                $year = $classMeta[$classId]['academic_year'];
+                $key = $subjectId . '|' . $type . '|grade:' . $grade . ':' . $year;
+                $gradeGroups[$key] = [$subjectId, $type, $grade, $year];
+            } else {
+                $key = $subjectId . '|' . $type . '|class:' . $classId;
+                $fallbackClassGroups[$key] = [$subjectId, $type, $classId];
+            }
         }
 
-        if ($groups === []) {
+        if ($umumGroups === [] && $gradeGroups === [] && $fallbackClassGroups === []) {
             return [];
         }
 
         $questions = [];
-        $stmt = $this->db->prepare(
-            'SELECT id, subject_id, class_id, question_type, question_text, image_path, is_active
-             FROM questions
-             WHERE subject_id = ? AND question_type = ? AND class_id <=> ?'
-        );
-        foreach ($groups as [$subjectId, $type, $classId]) {
-            $stmt->execute([$subjectId, $type, $classId]);
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $question) {
-                $questions[(int)$question['id']] = $question;
+        if ($umumGroups !== []) {
+            $stmt = $this->db->prepare(
+                'SELECT q.id, q.subject_id, q.class_id, q.question_type, q.question_text, q.image_path, q.is_active,
+                        NULL AS grade_level, NULL AS academic_year
+                 FROM questions q
+                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id IS NULL'
+            );
+            foreach ($umumGroups as [$subjectId, $type]) {
+                $stmt->execute([$subjectId, $type]);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $question) {
+                    $questions[(int)$question['id']] = $question;
+                }
+            }
+        }
+
+        if ($gradeGroups !== []) {
+            $stmt = $this->db->prepare(
+                'SELECT q.id, q.subject_id, q.class_id, q.question_type, q.question_text, q.image_path, q.is_active,
+                        c.grade_level, c.academic_year
+                 FROM questions q
+                 JOIN classes c ON c.id = q.class_id
+                 WHERE q.subject_id = ? AND q.question_type = ? AND c.grade_level = ? AND c.academic_year = ?'
+            );
+            foreach ($gradeGroups as [$subjectId, $type, $grade, $year]) {
+                $stmt->execute([$subjectId, $type, $grade, $year]);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $question) {
+                    $questions[(int)$question['id']] = $question;
+                }
+            }
+        }
+
+        if ($fallbackClassGroups !== []) {
+            $stmt = $this->db->prepare(
+                'SELECT q.id, q.subject_id, q.class_id, q.question_type, q.question_text, q.image_path, q.is_active,
+                        NULL AS grade_level, NULL AS academic_year
+                 FROM questions q
+                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id = ?'
+            );
+            foreach ($fallbackClassGroups as [$subjectId, $type, $classId]) {
+                $stmt->execute([$subjectId, $type, $classId]);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $question) {
+                    $questions[(int)$question['id']] = $question;
+                }
             }
         }
 
@@ -205,13 +374,18 @@ final class QuestionImportDuplicateDetector
                 ];
             }
 
+            $qClassId = $question['class_id'] === null ? null : (int)$question['class_id'];
+            $qGrade = $question['grade_level'] === null ? null : (int)$question['grade_level'];
+            $qYear = $question['academic_year'] === null ? null : (string)$question['academic_year'];
+            $scope = QuestionImportFingerprint::scopeKey($qGrade, $qYear, $qClassId);
+
             $base = QuestionImportFingerprint::base([
                 'subject_id' => (int)$question['subject_id'],
-                'class_id' => $question['class_id'] === null ? null : (int)$question['class_id'],
+                'class_id' => $qClassId,
                 'question_type' => (string)$question['question_type'],
                 'question_text' => (string)$question['question_text'],
                 'options' => $existingOptions,
-            ]);
+            ], $scope);
 
             $index[$base][] = [
                 'id' => $id,

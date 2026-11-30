@@ -967,6 +967,100 @@ final class ExamWebRoutesTest extends TestCase
             $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
         }
     }
+
+    public function testUmumQuestionsAreIncludedForParallelRombelsWithoutDuplication(): void
+    {
+        $subjectId = $this->createScopeSubject('UmumMulti');
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $classIds = [];
+        foreach (['XI-A', 'XI-B', 'XI-C'] as $prefix) {
+            $this->db->prepare(
+                "INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2026/2027', 11, 1)"
+            )->execute(["{$prefix}-{$suffix}"]);
+            $cid = (int)$this->db->lastInsertId();
+            $classIds[] = $cid;
+            $this->dedupeClassIds[] = $cid;
+        }
+
+        $adminId = (int)($_SESSION['user']['id'] ?? 0);
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, class_id, default_points, is_active)
+             VALUES (?, ?, 'single_choice', ?, NULL, 1.00, 1)"
+        );
+        $insertOpt = $this->db->prepare(
+            'INSERT INTO question_options (question_id, option_key, option_text, match_text, is_correct) VALUES (?, ?, ?, NULL, ?)'
+        );
+
+        for ($i = 1; $i <= 45; $i++) {
+            $insertQ->execute([$subjectId, $adminId, "Soal Umum {$i} {$suffix}"]);
+            $qid = (int)$this->db->lastInsertId();
+            $this->dedupeQuestionIds[] = $qid;
+            $insertOpt->execute([$qid, 'A', "Opsi A {$i}", 1]);
+            $insertOpt->execute([$qid, 'B', "Opsi B {$i}", 0]);
+        }
+
+        $title = "Ujian Umum Multi Rombel {$suffix}";
+        $body = $this->examStoreBody($subjectId, $title);
+        $body['class_ids'] = array_map('strval', $classIds);
+        $body['opens_at'] = '2020-01-01 00:00';
+        $body['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams', $body));
+
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $this->assertStringContainsString('45 soal tersinkron', (string)($_SESSION['flash_success'] ?? ''));
+
+        $examStmt = $this->db->prepare('SELECT id FROM exams WHERE title = ? ORDER BY id DESC LIMIT 1');
+        $examStmt->execute([$title]);
+        $examId = (int)$examStmt->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $classCountStmt = $this->db->prepare('SELECT COUNT(*) FROM exam_classes WHERE exam_id = ?');
+        $classCountStmt->execute([$examId]);
+        $this->assertSame(3, (int)$classCountStmt->fetchColumn());
+
+        $poolCountStmt = $this->db->prepare('SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = ?');
+        $poolCountStmt->execute([$examId]);
+        $this->assertSame(45, (int)$poolCountStmt->fetchColumn());
+
+        // Pastikan setiap rombel paralel (XI A, XI B, XI C) menerima 45 soal unik yang sama di snapshot sesi.
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")->execute([$examId]);
+        $tokenService = new TokenService($this->db);
+        $plainToken = $tokenService->issue($examId, $adminId, null, 10);
+        $examService = new \App\Services\ExamService($this->db, $tokenService);
+
+        $createdUserIds = [];
+        $createdStudentIds = [];
+        try {
+            foreach ($classIds as $idx => $cid) {
+                $uname = 'siswa_umum_' . strtolower($suffix) . '_' . $idx;
+                $this->db->prepare(
+                    "INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, 'hash', ?, 'student', 1)"
+                )->execute([$uname, "Siswa Umum {$idx}"]);
+                $uid = (int)$this->db->lastInsertId();
+                $createdUserIds[] = $uid;
+
+                $this->db->prepare(
+                    'INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)'
+                )->execute([$uid, $cid, "NIS-{$suffix}-{$idx}"]);
+                $sid = (int)$this->db->lastInsertId();
+                $createdStudentIds[] = $sid;
+
+                $session = $examService->startOrResume($sid, $examId, $plainToken, '127.0.0.1', 'PHPUnit-MultiRombel');
+                $sqStmt = $this->db->prepare('SELECT COUNT(DISTINCT question_id) FROM exam_session_questions WHERE session_id = ?');
+                $sqStmt->execute([(int)$session['id']]);
+                $this->assertSame(45, (int)$sqStmt->fetchColumn());
+            }
+        } finally {
+            $this->cleanupExamArtifacts($examId);
+            foreach ($createdStudentIds as $sid) {
+                $this->db->prepare('DELETE FROM students WHERE id = ?')->execute([$sid]);
+            }
+            foreach ($createdUserIds as $uid) {
+                $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]);
+            }
+        }
+    }
 }
 
 
