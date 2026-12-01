@@ -156,3 +156,20 @@ form buat soal) menampilkan `X`, `XI`, `XII` tunggal.
 Catatan: checkbox kelas pada form **Jadwal Ujian** tidak diubah — pemilihan
 peserta ujian tetap per rombel (Data Kelas), sesuai permintaan "integrasi
 soal sesuai di menu Data Kelas".
+
+### Deploy produksi 93c
+
+- Waktu: 1 Desember 2026, 12:10 WIB, via FTP ke `public_html`.
+- Lima berkas diunggah (`QuestionController.php`, `QuestionRepository.php`,
+  `_form.php`, `folders.php`, `import.php`); backup lama ke
+  `storage/backups/manual/*20261201-1210*.bak`.
+- Verifikasi SHA-256 lokal = produksi: **5/5 MATCH (MISMATCH 0)**:
+  - `QuestionController.php` → `7D075E3A001A4907E5D31DA2D503353EE348ADC7BBFB8538D5FC333821510490`
+  - `QuestionRepository.php` → `20C5CC3ECD0648D99415A9F167948663D07014BDDA02E566E7004C6F1F6F082E`
+  - `_form.php` → `B95C7E9FC1329F1BDC63D0FFBDB36F5413602FB20428B8B3DC9D3CC370130DCD`
+  - `folders.php` → `4F2F5777D9A5FED0208952BB291ECA79516D1217078A41623E658A2A190F8243`
+  - `import.php` → `8B772D0BD088FEE5EA6BF41A9B3BC8350632FD74EAF34C21475C1FBE707A82FD`
+- `GET /health` → `200 {"status":"ok"}`.
+- Commit Git: `5cc10cf`
+  `Fix 93c: label jenjang pada semua pilihan kelas menu soal`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
