@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Ujiantadz v2 — Design System
+   Ujiantadz v2 ΓÇö Design System
    Referensi visual: folder /visual (Smart Belva CBT)
    ========================================================================== */
 
@@ -388,7 +388,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 .switch input:checked + .track::after { transform: translateX(20px); }
 
 /* ==========================================================================
-   Layout — admin shell
+   Layout ΓÇö admin shell
    ========================================================================== */
 
 .app { display: flex; min-height: 100vh; }
@@ -458,13 +458,6 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 .sidebar-nav {
     flex: 1;
     padding: 4px 12px 20px;
-}
-
-.nav-section {
-    padding: 16px 12px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-500);
 }
 
 .nav-item {
@@ -849,19 +842,6 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 .stat-desc { margin-top: 4px; font-size: 12px; color: var(--ink-500); }
 .stat-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 
-/* ---- Konten Situs: ringkasan 3 kolom agar tidak ada kartu menggantung ---- */
-.content-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-bottom: 16px;
-}
-@media (max-width: 900px) {
-    .content-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 600px) {
-    .content-stats { grid-template-columns: 1fr; }
-}
 
 /* Legacy stat-card layout inside recap */
 .stats-grid .stat-card { display: block; padding: 20px; }
@@ -1073,29 +1053,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 }
 
 .badge-success,
-.tag-green { background: #e3f7ee; color: #047857; }
-.badge-danger,
-.tag-red { background: #fdecee; color: #be123c; }
-.badge-warning,
-.tag-amber { background: #fef4e2; color: #9a5204; }
-.badge-info,
-.tag-blue { background: #e8efff; color: #2f5fe0; }
-.badge-neutral,
-.tag-neutral { background: #f1f4f5; color: #5b6670; }
 .tag-purple { background: #f3e9ff; color: #7e22ce; }
-.tag-outline {
-    background: #fff;
-    border: 1px solid var(--border-strong);
-    color: var(--ink-600);
-}
-.tag-dot::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-}
-.tag-square { border-radius: 6px; }
 
 .status-dot {
     display: inline-block;
@@ -1143,7 +1101,6 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .alert-success { background: #ecfdf5; border-color: #c7f0dc; color: #047857; }
 .alert-danger { background: #fef2f2; border-color: #fbd5d5; color: #b91c1c; }
 .alert-warning { background: #fffbeb; border-color: #fdecc0; color: #b45309; }
-.alert-info { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
 
 /* ==========================================================================
    Empty state
@@ -1454,7 +1411,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     font-weight: 700;
     letter-spacing: .08em;
 }
-/* Rincian jumlah soal per tipe pada kartu jadwal (Pilgan 30 · Esai 5). */
+/* Rincian jumlah soal per tipe pada kartu jadwal (Pilgan 30 ┬╖ Esai 5). */
 .exam-card-typebreakdown {
     display: block;
     margin-top: 1px;
@@ -1548,7 +1505,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     letter-spacing: .02em;
     color: #4b5563;
 }
-/* Panel flat modern: tanpa border baku, latar lembut — tampilan lebih padat
+/* Panel flat modern: tanpa border baku, latar lembut ΓÇö tampilan lebih padat
    dan tidak kaku dibanding form-panel berbingkai. */
 .exam-modal-body .form-panel {
     padding: 10px 12px;
@@ -1892,228 +1849,6 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
    Auth pages
    ========================================================================== */
 
-.auth-page {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    padding: 28px 18px;
-    background: #eef3fb;
-}
-.auth-page.is-admin { background: #f1f3f5; }
-
-.auth-card {
-    width: 100%;
-    max-width: 458px;
-    background: #fff;
-    border-radius: 26px;
-    box-shadow: 0 24px 60px rgb(16 24 40 / 9%);
-    overflow: hidden;
-}
-.auth-body { padding: 42px 42px 34px; }
-.auth-head { text-align: center; margin-bottom: 30px; }
-.auth-logo {
-    display: grid;
-    place-items: center;
-    width: 70px;
-    height: 70px;
-    margin: 0 auto 16px;
-    border-radius: 20px;
-    color: #fff;
-    box-shadow: 0 10px 24px rgb(31 72 52 / 26%);
-}
-.auth-logo svg { width: 36px; height: 36px; }
-.auth-logo.is-brand { background: linear-gradient(150deg, #3f7f5d, #2d5c44 58%, #1f4834); }
-.auth-logo.is-admin { background: #1f2c3a; box-shadow: 0 10px 24px rgb(31 44 58 / 24%); }
-.auth-head h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
-.auth-head p { margin-top: 4px; font-size: 14.5px; color: var(--ink-500); }
-.auth-foot {
-    padding: 18px 24px;
-    background: #fbfcfc;
-    border-top: 1px solid var(--border);
-    text-align: center;
-    font-size: 12.5px;
-    color: var(--ink-400);
-}
-.auth-links { margin-top: 22px; text-align: center; font-size: 13px; color: var(--ink-500); }
-.auth-links a { color: var(--brand-700); font-weight: 600; text-decoration: none; }
-.auth-links a:hover { text-decoration: underline; }
-
-.btn-admin {
-    background: #1f2c3a;
-    color: #fff;
-    box-shadow: 0 6px 16px rgb(31 44 58 / 20%);
-}
-.btn-admin:hover { background: #16212c; }
-
-/* ==========================================================================
-   Landing page
-   ========================================================================== */
-
-.landing {
-    min-height: 100vh;
-    background:
-        radial-gradient(900px 520px at 78% 8%, rgb(178 240 208 / 55%), transparent 60%),
-        radial-gradient(700px 420px at 4% 60%, rgb(196 244 218 / 45%), transparent 65%),
-        linear-gradient(160deg, #f7fcfa 0%, #ecf9f1 48%, #e4f6ec 100%);
-    color: var(--ink-900);
-}
-
-.landing-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 20px 34px;
-}
-.landing-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.landing-links { display: flex; align-items: center; gap: 34px; }
-.landing-links a {
-    color: var(--ink-800);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-}
-.landing-links a:hover { color: var(--brand-900); }
-.landing-cta { display: flex; align-items: center; gap: 12px; }
-.landing-cta .btn-outline { border-color: #10b981; color: var(--brand-900); font-weight: 700; padding: 11px 24px; border-radius: 999px; }
-.landing-cta .btn-outline:hover { background: #f0fbf6; }
-.landing-cta .btn-primary { border-radius: 999px; padding: 11px 24px; }
-
-.landing-hero {
-    display: grid;
-    grid-template-columns: 1.02fr 1fr;
-    align-items: center;
-    gap: 58px;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 54px 34px 80px;
-}
-.landing-hero h1 {
-    font-size: clamp(40px, 4.4vw, 64px);
-    line-height: 1.12;
-    letter-spacing: -0.035em;
-    font-weight: 800;
-    color: #10a373;
-    max-width: 640px;
-}
-.landing-hero p {
-    margin-top: 26px;
-    max-width: 610px;
-    font-size: 17px;
-    line-height: 1.75;
-    color: var(--ink-600);
-}
-.landing-actions { display: flex; align-items: center; gap: 14px; margin-top: 38px; flex-wrap: wrap; }
-.landing-actions .btn-lg { border-radius: 999px; padding: 14px 30px; }
-.landing-actions .btn-secondary { background: #fff; border-color: #e9eef2; }
-
-.hero-mockup {
-    position: relative;
-    padding: 30px;
-    background: rgb(255 255 255 / 82%);
-    border: 1px solid rgb(255 255 255 / 90%);
-    border-radius: 28px;
-    box-shadow: 0 34px 80px rgb(28 90 62 / 16%);
-    backdrop-filter: blur(6px);
-}
-.hero-mockup .dots { display: flex; gap: 8px; margin-bottom: 24px; }
-.hero-mockup .dots span { width: 11px; height: 11px; border-radius: 50%; background: #10b981; }
-.hero-mockup .dots span:nth-child(2) { background: #2fd39a; }
-.hero-mockup .dots span:nth-child(3) { background: #7ee7c1; }
-.hero-mockup .line { height: 17px; margin-bottom: 15px; border-radius: 999px; background: #eef1f4; }
-.hero-mockup .line:nth-child(3) { width: 88%; }
-.hero-mockup .line:nth-child(4) { width: 72%; }
-.hero-mockup .line:nth-child(5) { width: 81%; }
-.hero-mockup .line:nth-child(6) { width: 64%; }
-.hero-mockup .line:nth-child(7) { width: 74%; }
-
-.landing-section {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 30px 34px 70px;
-}
-.landing-section-head { text-align: center; max-width: 620px; margin: 0 auto 40px; }
-.landing-section-head h2 { font-size: 32px; font-weight: 800; letter-spacing: -0.025em; }
-.landing-section-head p { margin-top: 10px; color: var(--ink-500); font-size: 15px; }
-
-.feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.feature-card {
-    padding: 26px;
-    background: #fff;
-    border: 1px solid #e6f0ea;
-    border-radius: 18px;
-    box-shadow: 0 10px 30px rgb(28 90 62 / 5%);
-}
-.feature-card .feature-icon {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    margin-bottom: 16px;
-    border-radius: 13px;
-    background: #e8f7ef;
-    color: var(--brand-900);
-}
-.feature-card .feature-icon svg { width: 23px; height: 23px; }
-.feature-card h3 { font-size: 16px; margin-bottom: 8px; }
-.feature-card p { font-size: 13.5px; color: var(--ink-500); line-height: 1.65; }
-
-.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.step {
-    position: relative;
-    padding: 26px;
-    background: rgb(255 255 255 / 70%);
-    border: 1px solid #e2efe8;
-    border-radius: 18px;
-}
-.step-num {
-    display: inline-grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    margin-bottom: 14px;
-    border-radius: 50%;
-    background: var(--brand-900);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 800;
-}
-.step h3 { font-size: 15.5px; margin-bottom: 6px; }
-.step p { font-size: 13.5px; color: var(--ink-500); }
-
-.faq-list { max-width: 840px; margin: 0 auto; display: grid; gap: 12px; }
-.faq-item {
-    padding: 18px 22px;
-    background: #fff;
-    border: 1px solid #e4efe9;
-    border-radius: 14px;
-}
-.faq-item summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    cursor: pointer;
-    font-size: 14.5px;
-    font-weight: 700;
-    color: var(--ink-800);
-    list-style: none;
-}
-.faq-item summary::-webkit-details-marker { display: none; }
-.faq-item summary::after { content: "+"; font-size: 20px; color: var(--brand-700); line-height: 1; }
-.faq-item[open] summary::after { content: "−"; }
-.faq-item p { margin-top: 10px; font-size: 13.5px; color: var(--ink-500); line-height: 1.7; }
-
-.landing-footer {
-    border-top: 1px solid rgb(28 90 62 / 10%);
-    padding: 26px 34px;
-    text-align: center;
-    font-size: 12.5px;
-    color: var(--ink-500);
-}
 
 /* ==========================================================================
    Student portal
@@ -2606,19 +2341,6 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .shortcut-btn:hover { border-color: #BFE3D2; box-shadow: 0 4px 12px -8px rgba(16, 24, 40, .25); }
 .shortcut-btn .ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: 0 0 auto; }
 
-.cal-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
-.cal-nav { display: flex; gap: .35rem; }
-.cal-nav a { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid #E5E9EC; border-radius: 8px; background: #fff; color: #475569; text-decoration: none; }
-.cal-nav a:hover { border-color: #BFE3D2; color: #1F5C43; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.cal-dow { text-align: center; font-size: .66rem; font-weight: 700; color: #98A2B3; padding: .2rem 0; text-transform: uppercase; }
-.cal-day { aspect-ratio: 1 / 1; display: grid; place-items: center; border-radius: 8px; font-size: .76rem; color: #344054; position: relative; }
-.cal-day.muted { color: #D0D7DE; }
-.cal-day.today { background: #1F5C43; color: #fff; font-weight: 700; }
-.cal-day .dot { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: #E11D48; }
-.cal-day.today .dot { background: #fff; }
-.cal-legend { display: flex; align-items: center; gap: .4rem; margin-top: .8rem; font-size: .72rem; color: #667085; }
-.cal-legend .dot { width: 6px; height: 6px; border-radius: 50%; background: #E11D48; display: inline-block; }
 
 @media (max-width: 900px) {
     .chart-head { flex-direction: column; align-items: flex-start; }
@@ -3868,7 +3590,7 @@ table.data-table thead th,
 }
 
 /* ==========================================================================
-   Notifikasi — toast & dialog konfirmasi
+   Notifikasi ΓÇö toast & dialog konfirmasi
    Toast: blok warna solid seukuran teks. Dialog: kertas putih bergaris rambut.
    ========================================================================== */
 
@@ -3971,8 +3693,6 @@ table.data-table thead th,
 }
 .toast-success { --toast-accent: #067a55; --toast-shadow: rgb(6 122 85 / 42%); }
 .toast-danger { --toast-accent: #d92d20; --toast-shadow: rgb(217 45 32 / 38%); }
-.toast-warning { --toast-accent: #b54708; --toast-shadow: rgb(181 71 8 / 38%); }
-.toast-info { --toast-accent: #175cd3; --toast-shadow: rgb(23 92 211 / 38%); }
 
 @keyframes toastIn {
     from { opacity: 0; transform: translateY(-7px); }
@@ -4098,7 +3818,7 @@ table.data-table thead th,
 }
 
 /* ==========================================================================
-   Bank Soal — form butir soal (6 tipe + rich text)
+   Bank Soal ΓÇö form butir soal (6 tipe + rich text)
    ========================================================================== */
 
 .qf-card .form-section { padding: 20px 22px; }
@@ -4827,7 +4547,7 @@ table.data-table thead th,
     .ppdb-upload input[type="file"] { max-width: 100%; }
 }
 
-/* ---- Tabel daftar di ponsel: baris menjadi kartu label–nilai ---- */
+/* ---- Tabel daftar di ponsel: baris menjadi kartu labelΓÇônilai ---- */
 .table-scroll-hint { display: none; }
 
 @media (max-width: 720px) {
@@ -4939,7 +4659,7 @@ table.data-table thead th,
         font-weight: 600;
         letter-spacing: .02em;
     }
-    .table-scroll-hint::before { content: "⇄"; font-size: 13px; line-height: 1; }
+    .table-scroll-hint::before { content: "Γçä"; font-size: 13px; line-height: 1; }
 }
 
 @media (max-width: 720px) {
