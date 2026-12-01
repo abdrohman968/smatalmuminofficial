@@ -236,8 +236,13 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString('Kelas Peserta', $output);
         $this->assertStringContainsString('Publikasikan', $output);
         $this->assertStringContainsString('/admin/exams/' . $this->examId . '/status', $output);
-        $this->assertStringContainsString('href="/admin/exams/' . $this->examId . '/tokens"', $output);
-        $this->assertStringContainsString('data-tip="Kelola token ujian"', $output);
+        // Token dibuka lewat modal di kartu, bukan halaman khusus.
+        $this->assertStringContainsString("openModal('modalToken{$this->examId}')", $output);
+        $this->assertStringContainsString('data-tip="Token ujian"', $output);
+        $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/tokens"', $output);
+        // Pintasan monitoring & rekap dihapus dari kartu; akses via sidebar.
+        $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/monitoring"', $output);
+        $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/recap"', $output);
         $this->assertStringContainsString('class="exam-form-grid"', $output);
     }
 
@@ -376,7 +381,8 @@ final class ExamWebRoutesTest extends TestCase
             'usage_limit' => '',
         ]));
 
-        $this->assertSame("/admin/exams/{$this->examId}/tokens", Response::$lastRedirect);
+        // Terbit/rotasi token kembali ke daftar jadwal (modal), bukan halaman token.
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
         $stored = $this->db->query("SELECT expires_at FROM exam_tokens WHERE exam_id = {$this->examId} ORDER BY id DESC LIMIT 1")->fetchColumn();
         $this->assertSame('2030-01-01 09:00:00', $stored);
     }
@@ -1145,6 +1151,106 @@ final class ExamWebRoutesTest extends TestCase
         $poolStmt = $this->db->prepare('SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = ?');
         $poolStmt->execute([$examId]);
         $this->assertSame(3, (int)$poolStmt->fetchColumn());
+    }
+
+    public function testChangingExamSubjectResyncsQuestionPool(): void
+    {
+        $subjectA = $this->createScopeSubject('SubjChgA');
+        $subjectB = $this->createScopeSubject('SubjChgB');
+        $adminId = (int)($_SESSION['user']['id'] ?? 0);
+
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, 'single_choice', ?, 1.00, 1)"
+        );
+        for ($i = 1; $i <= 2; $i++) {
+            $insertQ->execute([$subjectA, $adminId, "Soal Mapel A {$i}"]);
+            $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+        }
+        for ($i = 1; $i <= 3; $i++) {
+            $insertQ->execute([$subjectB, $adminId, "Soal Mapel B {$i}"]);
+            $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+        }
+
+        $title = 'Ujian Ganti Mapel ' . strtoupper(substr(uniqid(), -6));
+        $body = $this->examStoreBody($subjectA, $title);
+        $body['opens_at'] = '2020-01-01 00:00';
+        $body['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams', $body));
+        $this->assertStringContainsString('2 soal tersinkron', (string)($_SESSION['flash_success'] ?? ''));
+
+        $examStmt = $this->db->prepare('SELECT id FROM exams WHERE title = ? ORDER BY id DESC LIMIT 1');
+        $examStmt->execute([$title]);
+        $examId = (int)$examStmt->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        // Ganti mapel: pool lama tidak berlaku dan harus disinkronkan ulang ke
+        // mapel baru (3 soal), bukan dibiarkan kosong tanpa pemberitahuan.
+        $updateBody = $this->examStoreBody($subjectB, $title);
+        $updateBody['opens_at'] = '2020-01-01 00:00';
+        $updateBody['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams/' . $examId, $updateBody));
+
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $this->assertStringContainsString(
+            'Bank soal disinkronkan ulang: 3 soal',
+            (string)($_SESSION['flash_success'] ?? ''),
+            'Ganti mapel harus resync bank soal dan memberi tahu jumlahnya.'
+        );
+
+        $poolStmt = $this->db->prepare('SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = ?');
+        $poolStmt->execute([$examId]);
+        $this->assertSame(3, (int)$poolStmt->fetchColumn());
+    }
+
+    public function testAllocationPageShowsClassLabelForQuestions(): void
+    {
+        $subjectId = $this->createScopeSubject('AllocLabel');
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $this->db->prepare(
+            "INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2099/2100', 99, 1)"
+        )->execute(["ALLOC-{$suffix}"]);
+        $classId = (int)$this->db->lastInsertId();
+        $this->dedupeClassIds[] = $classId;
+
+        $adminId = (int)($_SESSION['user']['id'] ?? 0);
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, class_id, default_points, is_active)
+             VALUES (?, ?, 'single_choice', ?, ?, 1.00, 1)"
+        );
+        $insertQ->execute([$subjectId, $adminId, "Soal Umum Alokasi {$suffix}", null]);
+        $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+        $insertQ->execute([$subjectId, $adminId, "Soal Kelas Alokasi {$suffix}", $classId]);
+        $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+
+        $title = 'Ujian Alokasi ' . $suffix;
+        $body = $this->examStoreBody($subjectId, $title);
+        $body['opens_at'] = '2020-01-01 00:00';
+        $body['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams', $body));
+
+        $examStmt = $this->db->prepare('SELECT id FROM exams WHERE title = ? ORDER BY id DESC LIMIT 1');
+        $examStmt->execute([$title]);
+        $examId = (int)$examStmt->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $html = $this->dispatch(new Request([
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => "/admin/exams/{$examId}/questions",
+        ]));
+
+        $this->assertStringContainsString(
+            'XCIX',
+            $html,
+            'Soal kelas berjenjang harus menampilkan label jenjang romawi.'
+        );
+        $this->assertStringContainsString(
+            'Umum',
+            $html,
+            'Soal tanpa kelas harus menampilkan label Umum.'
+        );
     }
 }
 

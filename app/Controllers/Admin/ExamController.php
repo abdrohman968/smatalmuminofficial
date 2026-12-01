@@ -419,6 +419,12 @@ final class ExamController
             throw new HttpException(422, 'Durasi ujian tidak boleh melebihi rentang waktu buka hingga selesai ujian.');
         }
 
+        $subjectChanged = (int)$exam['subject_id'] !== $subjectId;
+        // Mapel berubah = bank soal lama tidak berlaku; repository menghapus
+        // pool lama, jadi sinkronkan ulang dari mapel baru agar jadwal tidak
+        // menyimpan bank kosong tanpa pemberitahuan.
+        $questionPool = $subjectChanged ? $this->bankPool($subjectId, $classIds) : null;
+
         $this->exams->update((int)$id, [
             'subject_id' => $subjectId,
             'title' => $title,
@@ -432,21 +438,48 @@ final class ExamController
             'proctor_camera' => $proctorCamera,
             'is_practice' => $isPractice,
             'max_attempts' => $maxAttempts,
-        ], $classIds);
+        ], $classIds, $questionPool);
 
         $this->audit->log('exams.update', 'exams', (int)$id, [
             'title' => $title,
             'subject_id' => $subjectId,
         ]);
-        if ((int)$exam['subject_id'] !== $subjectId) {
+        if ($subjectChanged) {
             $this->audit->log('exams.pool_cleared', 'exams', (int)$id, [
                 'from_subject_id' => (int)$exam['subject_id'],
                 'to_subject_id' => $subjectId,
             ]);
         }
 
-        $_SESSION['flash_success'] = 'Konfigurasi ujian diperbarui. Kelola token melalui menu Token Ujian.';
+        if ($subjectChanged) {
+            $count = count($questionPool ?? []);
+            $_SESSION['flash_success'] = $count > 0
+                ? "Mata pelajaran ujian diubah. Bank soal disinkronkan ulang: {$count} soal dari mapel baru. Periksa Alokasi Bank Soal bila perlu penyesuaian."
+                : 'Mata pelajaran ujian diubah, tetapi belum ada soal aktif di mapel baru untuk kelas peserta. Tambahkan soal melalui Alokasi Bank Soal sebelum menerbitkan ujian.';
+        } else {
+            $_SESSION['flash_success'] = 'Konfigurasi ujian diperbarui. Kelola token melalui menu Token Ujian.';
+        }
         Response::redirect('/admin/exams');
+    }
+
+    /**
+     * Label kelas untuk baris soal: "Umum" tanpa kelas, nama jenjang
+     * romawi (XII) untuk kelas berjenjang, atau nama kelas bila tanpa jenjang.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function questionClassLabel(array $row): string
+    {
+        $classId = (int)($row['class_id'] ?? 0);
+        if ($classId <= 0) {
+            return 'Umum';
+        }
+        $grade = (int)($row['grade_level'] ?? 0);
+        if ($grade > 0) {
+            return \App\Support\GradeLabel::roman($grade);
+        }
+
+        return (string)($row['class_name'] ?? '-');
     }
 
     public function showQuestions(Request $request, string $id): void
@@ -460,17 +493,24 @@ final class ExamController
 
         TeacherScope::assertExamAccess($this->db, (int)$exam['id'], (int)$user['id'], (string)$user['role']);
 
-        // Available questions from bank for this subject
+        // Available questions from bank for this subject. Label kelas memakai
+        // nama jenjang (XII) untuk kelas sejajar, konsisten dengan menu Bank Soal.
         $qStmt = $this->db->prepare(
             "SELECT q.id, q.question_type, q.question_text, q.difficulty, q.default_points, q.created_at,
+                    q.class_id, c.name AS class_name, c.grade_level,
                     u.full_name AS creator_name
              FROM questions q
              JOIN users u ON u.id = q.created_by
+             LEFT JOIN classes c ON c.id = q.class_id
              WHERE q.subject_id = ? AND q.is_active = 1
              ORDER BY q.id DESC"
         );
         $qStmt->execute([$exam['subject_id']]);
         $availableQuestions = $qStmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($availableQuestions as &$row) {
+            $row['class_label'] = $this->questionClassLabel($row);
+        }
+        unset($row);
 
         Response::view('admin/exams/questions', [
             'user' => $user,
@@ -610,7 +650,7 @@ final class ExamController
 
         $_SESSION['new_token_' . $id] = $plain;
         $_SESSION['flash_success'] = 'Token baru diterbitkan. Segera bagikan ke peserta.';
-        Response::redirect("/admin/exams/{$id}/tokens");
+        Response::redirect('/admin/exams');
     }
 
     public function rotateToken(Request $request, string $id): void
@@ -635,7 +675,7 @@ final class ExamController
 
         $_SESSION['new_token_' . $id] = $plain;
         $_SESSION['flash_success'] = 'Token lama dicabut, token baru diterbitkan.';
-        Response::redirect("/admin/exams/{$id}/tokens");
+        Response::redirect('/admin/exams');
     }
 
     public function revokeToken(Request $request, string $id, string $tokenId): void

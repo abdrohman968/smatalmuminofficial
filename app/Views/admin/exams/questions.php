@@ -92,12 +92,13 @@ $limit = (int)($exam['question_limit'] ?? 0);
                         <th style="width:64px;">ID</th>
                         <th>Naskah Soal</th>
                         <th style="width:110px;">Tipe</th>
+                        <th style="width:80px;">Kelas</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($availableQuestions)): ?>
                         <tr>
-                            <td colspan="4">
+                            <td colspan="5">
                                 <div class="empty-state" style="padding:44px 16px;">
                                     <span class="empty-icon">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
@@ -125,6 +126,9 @@ $limit = (int)($exam['question_limit'] ?? 0);
                                 </td>
                                 <td>
                                     <span class="badge <?= \App\Support\QuestionTypes::badge((string)$question['question_type']) ?>"><?= htmlspecialchars(\App\Support\QuestionTypes::shortLabel((string)$question['question_type']), ENT_QUOTES, 'UTF-8') ?></span>
+                                </td>
+                                <td>
+                                    <span class="cell-sub" style="font-weight:600;"><?= htmlspecialchars((string)($question['class_label'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

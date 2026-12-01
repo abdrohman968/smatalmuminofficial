@@ -108,29 +108,18 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
             <article class="exam-card <?= $isPublished ? 'is-published' : 'is-inactive' ?>">
                 <div class="exam-card-head">
                     <div class="exam-card-heading">
-                        <a class="exam-card-title" href="<?= $detailUrl ?>" title="<?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>">
+                        <a class="exam-card-title" href="<?= $detailUrl ?>" title="Atur soal ujian ini">
                             <?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>
                         </a>
                         <span class="exam-card-subject"><?= htmlspecialchars((string)($exam['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                         <span class="exam-card-classes">Kelas: <?= htmlspecialchars($classNames !== '' ? $classNames : 'Belum ditetapkan', ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
                     <div class="exam-card-tools">
-                        <a class="exam-card-tool" href="<?= $detailUrl ?>" data-tip="Bank soal ujian" aria-label="Bank soal ujian">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
-                        </a>
-                        <a class="exam-card-tool" href="/admin/exams/<?= $examId ?>/tokens" data-tip="Kelola token ujian" aria-label="Kelola token ujian">
+                        <?php /* Pintasan kartu hanya token (modal). Monitoring & rekap
+                                 diakses dari menu sidebar; alokasi soal lewat judul kartu. */ ?>
+                        <a class="exam-card-tool" href="#" onclick="openModal('modalToken<?= $examId ?>'); return false;" data-tip="Token ujian" aria-label="Token ujian">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 5l3 3M15 7l3 3"/></svg>
                         </a>
-                        <?php if ($isPublished): ?>
-                            <a class="exam-card-tool" href="/admin/exams/<?= $examId ?>/monitoring" data-tip="Monitoring ujian" aria-label="Monitoring ujian">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-                            </a>
-                        <?php endif; ?>
-                        <?php if ($sessionsCount > 0): ?>
-                            <a class="exam-card-tool" href="/admin/exams/<?= $examId ?>/recap" data-tip="Rekap nilai" aria-label="Rekap nilai">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg>
-                            </a>
-                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -155,11 +144,11 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                         <span class="exam-card-label">Token</span>
                         <span class="exam-card-value">
                             <?php if (!empty($exam['active_token'])): ?>
-                                <code class="exam-card-token" title="Token ujian aktif"><?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?></code>
+                                <code class="exam-card-token" style="cursor:pointer;" title="Kelola token ujian" onclick="openModal('modalToken<?= $examId ?>')"><?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?></code>
                             <?php elseif ($hasToken): ?>
-                                <a class="exam-card-token" href="/admin/exams/<?= $examId ?>/tokens">Token aktif tersedia</a>
+                                <a class="exam-card-token" href="#" onclick="openModal('modalToken<?= $examId ?>'); return false;">Token aktif tersedia</a>
                             <?php else: ?>
-                                <a class="muted" href="/admin/exams/<?= $examId ?>/tokens">Belum ada token</a>
+                                <a class="muted" href="#" onclick="openModal('modalToken<?= $examId ?>'); return false;">Belum ada token</a>
                             <?php endif; ?>
                         </span>
                     </div>
@@ -222,6 +211,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
             <?php
             ob_start();
             require __DIR__ . '/_edit_modal.php';
+            require __DIR__ . '/_token_modal.php';
             $editModals .= ob_get_clean();
             ?>
         <?php endforeach; ?>

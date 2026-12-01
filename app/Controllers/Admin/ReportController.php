@@ -55,6 +55,16 @@ final class ReportController
             ],
             'classes' => $this->db->query('SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC),
             'subjects' => $this->db->query('SELECT id, code, name FROM subjects WHERE is_active = 1 ORDER BY code ASC, name ASC')->fetchAll(PDO::FETCH_ASSOC),
+            'recapExams' => $this->db->query(
+                "SELECT e.id, e.title
+                 FROM exams e
+                 JOIN exam_sessions s ON s.exam_id = e.id
+                 WHERE e.status IN ('published', 'archived')
+                   AND e.is_practice = 0
+                 GROUP BY e.id, e.title, e.opens_at
+                 ORDER BY e.opens_at DESC, e.id DESC
+                 LIMIT 50"
+            )->fetchAll(PDO::FETCH_ASSOC),
             'filters' => [
                 'search' => trim((string)$request->query('search', '')),
                 'class_id' => (string)($request->query('class_id', '')),
