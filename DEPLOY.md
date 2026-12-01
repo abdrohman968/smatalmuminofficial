@@ -173,7 +173,10 @@ Sebelum unggah berikutnya, pastikan:
   `QuestionImportDuplicateDetector.php`, dan `QuestionImportFingerprint.php`
   (tiga service baru ini wajib ikut; tanpa salah satunya import akan 500);
 - halaman Pratinjau Import menampilkan metrik dan status **Perlu perbaikan**;
-- `/health` mengembalikan 200 setelah deploy.
+- `/health` mengembalikan 200 setelah deploy;
+- Fix 92 (`b33aad9`): modal **Buat Jadwal Baru** tidak lagi mewarisi kunci
+  ujian terbit — setelah ada ujian terbit di halaman, semua field modal
+  create tetap aktif (hanya modal edit ujian terbit yang terkunci).
 
 ## 8. Cek Fungsi (checklist hari-H)
 

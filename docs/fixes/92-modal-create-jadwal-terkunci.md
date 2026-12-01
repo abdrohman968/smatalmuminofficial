@@ -1,7 +1,7 @@
 # Fix 92 — Modal "Buat Jadwal Baru" Terkunci Setelah Ada Ujian Terbit
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 08:36 WIB).
 Ruang lingkup: `app/Views/admin/exams/index.php`, `tests/Integration/ExamWebRoutesTest.php`.
 Tanpa migrasi database, tanpa perubahan data.
 
@@ -61,3 +61,18 @@ filter pencarian), sehingga pewarisan tidak pernah terjadi pada tes itu.
   berlaku; yang diperbaiki hanya kebocoran state ke modal create.
 - Regresi ini bukan akibat deploy Fix 90/91 (1 Desember 07:41 WIB); bug
   sudah ada sejak Fix 87 terdeploy.
+
+## Deploy produksi
+
+- Waktu: 1 Desember 2026, 08:36 WIB, via FTP ke `public_html`.
+- Satu berkas `app/Views/admin/exams/index.php` diunggah; backup berkas
+  lama ke `storage/backups/manual/app_Views_admin_exams_index.php.20261201-083630.bak`.
+- Verifikasi SHA-256 lokal = produksi:
+  `7C739AB62F22DAC3E51C76997044762239B60567268E81246C49E583717C5B2E`.
+- `GET /health` → `200 {"status":"ok"}`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
+
+## Commit Git
+
+- Branch `main`, commit `b33aad9` dengan pesan
+  `Fix 92: modal create jadwal tidak mewarisi kunci ujian terbit`.
