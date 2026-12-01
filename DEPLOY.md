@@ -139,7 +139,7 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
   `29`-`35`, `37`, `38`, `40`, `41`, `56`-`58`, `72`-`74`, `77`, `84`; catatan
   `36`, `39`, `75`, `76`, `78`, `79`, dan `80` tidak mengubah aset;
 - jejak Fix `84` tercatat lengkap di
-  [`docs/fixes/84-kartu-jadwal-ujian-samakan-bank-soal.md`](docs/fixes/84-kartu-jadwal-ujian-samakan-bank-soal.md):
+  [`docs/fixes/ARSIP-FIX.md#fix-84`](docs/fixes/ARSIP-FIX.md#fix-84):
   verifikasi lokal, deploy produksi, dan commit `1a254b3`;
 - tautan `Kembali ke Bank Soal` berada di kanan atas dan sejajar dengan `h1`,
   tetap menempel ke kanan tanpa overflow pada layar 390 px (catatan `33` dan `35`);
@@ -169,7 +169,8 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 
 ### Catatan rilis 1 Desember 2026 (Fix 90 + 91, P2.2)
 
-Detail lengkap ada di [`docs/fixes/91-import-p22-tahap-1-5.md`](docs/fixes/91-import-p22-tahap-1-5.md).
+Ringkasan ada di [`docs/fixes/ARSIP-FIX.md#fix-91`](docs/fixes/ARSIP-FIX.md#fix-91);
+aturan yang masih mengikat ada di [`docs/fixes/ATURAN-TETAP.md`](docs/fixes/ATURAN-TETAP.md).
 Sebelum unggah berikutnya, pastikan:
 
 - tidak ada migrasi baru pada paket ini (`migrate:status` tetap `UP-TO-DATE`);
@@ -196,7 +197,7 @@ Sebelum unggah berikutnya, pastikan:
 ### Catatan rilis 1 Desember 2026 (Fix 98, lanjutan)
 
 Detail lengkap ada di
-[`docs/fixes/98-modal-kartu-jadwal-rapi.md`](docs/fixes/98-modal-kartu-jadwal-rapi.md).
+[`docs/fixes/ARSIP-FIX.md#fix-98`](docs/fixes/ARSIP-FIX.md#fix-98).
 Modal create/edit jadwal memakai `is-lg` 760px dengan panel flat, header kartu
 lebih besar dan rata tengah, serta baris **Soal** menampilkan rincian per tipe.
 Commit `a33158a`; deploy 1 Desember 2026 18:34 WIB dengan 6/6 SHA-256 MATCH
