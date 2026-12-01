@@ -260,8 +260,14 @@ final class ExamWebRoutesTest extends TestCase
         $sessionId = (int)$this->db->lastInsertId();
 
         try {
-            $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams']);
+            $request = new Request(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+                ['search' => 'Integration Web Exam Test']
+            );
             $output = $this->dispatch($request);
+
+            // Kartu ujian harus tampil agar pewarisan lock benar-benar diuji.
+            $this->assertStringContainsString('modalEditExam', $output);
 
             $createPos = strpos($output, 'id="modalCreateExam"');
             $this->assertNotFalse($createPos);
@@ -277,6 +283,35 @@ final class ExamWebRoutesTest extends TestCase
         } finally {
             $this->db->prepare('DELETE FROM exam_sessions WHERE id = ?')->execute([$sessionId]);
         }
+    }
+
+    public function testCreateModalIgnoresPublishedLockFromLastExam(): void
+    {
+        // Ujian terbit tanpa sesi aktif membuat modal edit memakai
+        // published_locked. Modal create di bawahnya tidak boleh mewarisi
+        // status itu (regresi Fix 87: form create jadi terkunci/disabled).
+        $this->db->prepare("UPDATE exams SET status = 'published' WHERE id = ?")
+            ->execute([$this->examId]);
+
+        $request = new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+            ['search' => 'Integration Web Exam Test']
+        );
+        $output = $this->dispatch($request);
+
+        // Kartu ujian terbit harus tampil agar ujiannya bermakna.
+        $this->assertStringContainsString('modalEditExam', $output);
+
+        $createPos = strpos($output, 'id="modalCreateExam"');
+        $this->assertNotFalse($createPos);
+        $createHtml = substr($output, $createPos);
+        $formEnd = strpos($createHtml, '</form>');
+        $this->assertNotFalse($formEnd);
+        $createHtml = substr($createHtml, 0, $formEnd + 7);
+
+        $this->assertStringContainsString('id="exam_title"', $createHtml);
+        $this->assertStringContainsString('id="exam_subject_id"', $createHtml);
+        $this->assertStringNotContainsString('disabled', $createHtml);
     }
 
     public function testPublishesDraftExamThroughStatusRoute(): void

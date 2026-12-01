@@ -259,9 +259,14 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
 
 <?php
 /* Reset konteks hasil loop sebelum modal create. Partial _form_fields memakai
-   variabel-variabel ini, dan require berbagi scope dengan file ini. */
+   variabel-variabel ini, dan require berbagi scope dengan file ini.
+   $hardLocked/$publishedLocked ikut direset: keduanya diatur oleh
+   _edit_modal.php (Fix 87) dan kalau tidak direset, field modal create
+   jadi disabled bila kartu ujian terakhir berstatus terbit/bersejarah. */
 $exam = null;
 $locked = false;
+$hardLocked = false;
+$publishedLocked = false;
 $fieldPrefix = 'exam';
 ?>
 <div id="modalCreateExam" class="modal-backdrop">
