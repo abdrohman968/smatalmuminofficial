@@ -179,7 +179,11 @@ Sebelum unggah berikutnya, pastikan:
   create tetap aktif (hanya modal edit ujian terbit yang terkunci);
 - Fix 93 (`27b63d1`): sub folder kelas sejajar (XII A+B) digabung jadi satu
   folder dan `bankPool()` menyerap soal rombel saudara — impor cukup sekali,
-  jadwal per kelas tidak pernah kosong.
+  jadwal per kelas tidak pernah kosong;
+- Fix 94+95 (`af3409a`): ganti mapel jadwal otomatis resync bank soal;
+  alokasi dapat kolom kelas; kartu jadwal hanya 1 ikon (token→modal
+  sederhana: Salin + Token Baru); rekap per ujian lewat dropdown di
+  Hasil Ujian.
 
 ## 8. Cek Fungsi (checklist hari-H)
 

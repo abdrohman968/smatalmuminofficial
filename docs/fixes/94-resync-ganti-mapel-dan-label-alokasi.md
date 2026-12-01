@@ -1,7 +1,7 @@
 # Fix 94 — Resync Bank Saat Ganti Mapel Jadwal + Label Kelas di Alokasi Soal
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 14:08 WIB, bersama Fix 95).
 Ruang lingkup: `ExamController`, `QuestionController`, view
 `exams/questions.php`, support baru `GradeLabel`, dan dua tes integrasi.
 Tanpa migrasi database, tanpa perubahan data.
@@ -59,3 +59,13 @@ per rombel) — sudah benar, tidak diubah.
   tidak ditimpa.
 - Label kelas di alokasi memakai jenjang romawi; soal kelas tanpa
   `grade_level` tampil sebagai nama kelas apa adanya.
+
+## Deploy produksi & Commit Git
+
+- Commit: `af3409a` (bersama Fix 95 — file berbagi).
+- Deploy: 1 Desember 2026, 14:08 WIB; `QuestionController.php` →
+  `C237FF6D82E12D3580DD409CAED6F26953FE7C71DACE74F557D93B3D634DE41E`,
+  `ExamController.php` → `1299E248BC3E903205C2FBDD1BFBFD8FA597CC3115AAAA52D714076F269DC09D`,
+  `exams/questions.php` → `11AE3A35B196ED9174E774A8FA7C538B2AD743C03B8BF8420917D7ECF46A5935`,
+  `GradeLabel.php` → `25A52F5641A36E9FB77E79C7488C061E78A497F3625631C471979B89EC1CBABF`.
+- `/health` → 200.

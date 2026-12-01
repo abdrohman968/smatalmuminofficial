@@ -1,7 +1,7 @@
 # Fix 95 — Kartu Jadwal Dipangkas & Token Jadi Modal Sederhana
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi (bersama Fix 94).
+Status: **Deploy produksi selesai** (1 Desember 2026, 14:08 WIB, bersama Fix 94).
 Ruang lingkup: view `exams/index.php`, `_token_modal.php` (baru),
 `ExamController`, `ReportController`, view `reports/results.php`, dan
 perbaruan tes.
@@ -71,3 +71,17 @@ Tanpa migrasi database, tanpa perubahan data.
   dihapus nanti, beberapa tes lama perlu dipindah ke modal.
 - Dropdown rekap membatasi 50 ujian terakhir yang punya peserta; lewat dari
   itu tetap bisa lewat halaman Analisis/picker lain bila dibutuhkan.
+
+## Deploy produksi & Commit Git
+
+- Commit: `af3409a` (bersama Fix 94 — file berbagi).
+- Deploy: 1 Desember 2026, 14:08 WIB, 8/8 SHA-256 MATCH:
+  - `exams/index.php` → `8AABBAEEEE216ED7B760E27687AFD8CB3804517CFAF0B615C5E96EBC22F7643B`
+  - `_token_modal.php` (baru) → `546B933F3AD3CCF51FBDF0C130CB3416D95F8C5E3FE5022861C6D135A1A1DBDE`
+  - `ReportController.php` → `5D5AE0CFBD3CDFD66ECAB777D4A16A015DA96A9317D38CD3950E5FA4E07DA6B0`
+  - `reports/results.php` → `3F2F2A8DDCCA6DD7A4A304B1AB782FD941AE5E5E06A90E92D10574ECF1CB9DC8`
+  - (4 berkas lain tercatat di catatan Fix 94)
+- Backup berkas lama ke `storage/backups/manual/*20261201-*.bak`; 2 berkas
+  baru tidak punya versi lama.
+- `GET /health` → `200 {"status":"ok"}`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
