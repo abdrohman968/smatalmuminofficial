@@ -160,6 +160,21 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - `storage/proctor/` writable dan direktori tersebut tidak ikut terhapus saat
   membersihkan `storage/`.
 
+### Catatan rilis 1 Desember 2026 (Fix 90 + 91, P2.2)
+
+Detail lengkap ada di [`docs/fixes/91-import-p22-tahap-1-5.md`](docs/fixes/91-import-p22-tahap-1-5.md).
+Sebelum unggah berikutnya, pastikan:
+
+- tidak ada migrasi baru pada paket ini (`migrate:status` tetap `UP-TO-DATE`);
+- `php vendor/bin/phpunit` lulus (`OK (406 tests, 2267 assertions)`);
+- cache-buster terbaru `app.css?v=20261201a` di layout admin dan siswa;
+- route baru `POST /admin/questions/import/batch/{batch}/row/{index}/edit`
+  ikut terdeploy bersama `QuestionImportBatchHelper.php`,
+  `QuestionImportDuplicateDetector.php`, dan `QuestionImportFingerprint.php`
+  (tiga service baru ini wajib ikut; tanpa salah satunya import akan 500);
+- halaman Pratinjau Import menampilkan metrik dan status **Perlu perbaikan**;
+- `/health` mengembalikan 200 setelah deploy.
+
 ## 8. Cek Fungsi (checklist hari-H)
 
 - [ ] `/health` mengembalikan 200 `{"status":"ok"}`

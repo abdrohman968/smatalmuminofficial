@@ -1,7 +1,8 @@
 # Fix 90 — Deteksi Duplikat Import Soal (P2.2)
 
 Tanggal: 1 Desember 2026
-Status: Implementasi lokal selesai, belum dideploy ke produksi.
+Status: Deploy produksi selesai (1 Desember 2026, bersama Fix 91 — lihat
+[91-import-p22-tahap-1-5.md](91-import-p22-tahap-1-5.md)).
 Lingkup: `QuestionImportService` (Excel/CSV), `WordQuestionImportService`
 (.docx), preview/commit, audit log, dan tampilan pratinjau.
 
@@ -162,4 +163,5 @@ database tes; alur dan asersinya tidak berubah.
   batch. Pada bank soal yang sangat besar, biaya query tumbuh sesuai jumlah
   kombinasi, bukan seluruh bank.
 - Tidak ada migrasi database, `ALTER TABLE`, atau unique index baru.
-- Belum dideploy ke produksi. Deploy menunggu persetujuan setelah review lokal.
+- Terdeploy ke produksi 1 Desember 2026 bersama Fix 91; 14/14 berkas
+  terverifikasi SHA-256 MATCH dan `/health` 200 (lihat catatan 91).
