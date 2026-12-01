@@ -1,7 +1,7 @@
 # Fix 97 — Judul Tab Browser Mengikuti Menu Aktif
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 16:20 WIB).
 Ruang lingkup: `layouts/admin.php`, `layouts/student.php`,
 `exams/index.php`, dan satu tes integrasi.
 Tanpa migrasi database, tanpa perubahan data.
@@ -55,3 +55,15 @@ mis. `Jadwal Ujian | SMATA-EDU V.2`.
   `Panel Admin` / `Portal Siswa` — tambahkan kuncinya ke peta.
 - Halaman publik (`public.php`) dan PPDB publik memakai `$pageTitle`
   masing-masing dan tidak diubah (di luar lingkup aplikasi internal).
+
+## Deploy produksi & Commit Git
+
+- Commit: `f044b7f`.
+- Deploy: 1 Desember 2026, 16:20 WIB, **3/3 SHA-256 MATCH**:
+  - `layouts/admin.php` → `1BCA62D8223B8BC2B716706D2156B5BA601C23BDAB5F6155B538C6086BBC1B17`
+  - `layouts/student.php` → `A4BBC097C1311CFC9052675CC31867D178C51BF0B8ABBBFDF91D1EBC08D7DD5F`
+  - `exams/index.php` → `A4C85BE204FDB2D3B3F6BE25CEB53A5DF3969890C1F353F1C058400AB21C34A7`
+- Backup berkas lama ke `storage/backups/manual/*20261201-*.bak`.
+- `GET /health` → 200; halaman login produksi tetap
+  `Masuk portal administrator | SMA Terpadu Al-Mu'min`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
