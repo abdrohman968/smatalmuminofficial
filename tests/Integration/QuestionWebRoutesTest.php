@@ -198,7 +198,7 @@ final class QuestionWebRoutesTest extends TestCase
         $output = ob_get_clean();
 
         $this->assertStringContainsString('Buat Soal Baru', $output);
-        $this->assertStringContainsString('Sub Folder Soal per Kelas', $output);
+        $this->assertStringContainsString('Sub Folder Soal per Kelompok Kelas', $output);
 
         foreach ([
             'Pilih sub folder kelas untuk melihat daftar soalnya.',
@@ -684,6 +684,68 @@ final class QuestionWebRoutesTest extends TestCase
                 $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$questionId]);
             }
             $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
+        }
+    }
+
+    public function testParallelClassFoldersAreMergedAndFilterExpands(): void
+    {
+        $code = 'QPAR-' . bin2hex(random_bytes(4));
+        $stmt = $this->db->prepare(
+            "INSERT INTO subjects (code, name, curriculum_group, is_active) VALUES (?, 'Mapel Uji Kelas Sejajar', 'dinas', 1)"
+        );
+        $stmt->execute([$code]);
+        $subjectId = (int)$this->db->lastInsertId();
+
+        // Jenjang + tahun ajaran unik agar hanya pasangan ini yang bergabung.
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $insertClass = $this->db->prepare(
+            'INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, ?, ?, 1)'
+        );
+        $insertClass->execute(["XII A-{$suffix}", '2099/2100', 99]);
+        $classA = (int)$this->db->lastInsertId();
+        $insertClass->execute(["XII B-{$suffix}", '2099/2100', 99]);
+        $classB = (int)$this->db->lastInsertId();
+
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, ?, 'single_choice', ?, 1.00, 1)"
+        );
+        $insertQ->execute([$subjectId, $classA, $this->adminUser['id'], "Soal sejajar A {$suffix}"]);
+        $qidA = (int)$this->db->lastInsertId();
+        $insertQ->execute([$subjectId, $classB, $this->adminUser['id'], "Soal sejajar B {$suffix}"]);
+        $qidB = (int)$this->db->lastInsertId();
+
+        try {
+            // Halaman sub folder: kedua kelas sejajar tampil sebagai SATU folder.
+            ob_start();
+            $this->dispatch(new Request(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions'],
+                ['subject_id' => (string)$subjectId]
+            ));
+            $foldersHtml = ob_get_clean();
+            $this->assertStringContainsString(
+                "XII A-{$suffix}, XII B-{$suffix}",
+                $foldersHtml,
+                'Kelas sejajar harus digabung menjadi satu sub folder.'
+            );
+
+            // Menyaring satu kelas ikut menampilkan soal kelas sejajar lain.
+            ob_start();
+            $this->dispatch(new Request(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions'],
+                ['subject_id' => (string)$subjectId, 'class_id' => (string)$classA]
+            ));
+            $listHtml = ob_get_clean();
+            $this->assertStringContainsString("Soal sejajar A {$suffix}", $listHtml);
+            $this->assertStringContainsString(
+                "Soal sejajar B {$suffix}",
+                $listHtml,
+                'Filter satu kelas harus memperluas ke seluruh kelas sejajar.'
+            );
+        } finally {
+            $this->db->prepare('DELETE FROM questions WHERE id IN (?, ?)')->execute([$qidA, $qidB]);
+            $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
+            $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
         }
     }
 

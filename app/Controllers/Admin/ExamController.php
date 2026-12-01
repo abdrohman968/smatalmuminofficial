@@ -171,6 +171,37 @@ final class ExamController
     }
 
     /**
+     * Perluas daftar kelas peserta ke seluruh kelas sejajar (jenjang dan
+     * tahun ajaran sama). Kelas tanpa jenjang/tahun ajaran tidak diperluas
+     * agar tidak mencampur lingkup akademik yang berbeda.
+     *
+     * @param array<int, int> $classIds
+     * @return array<int, int>
+     */
+    private function parallelClassIds(array $classIds): array
+    {
+        $pool = array_values(array_unique($classIds));
+        $placeholders = implode(',', array_fill(0, count($pool), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT DISTINCT c2.id
+             FROM classes c1
+             JOIN classes c2 ON c2.grade_level = c1.grade_level AND c2.academic_year = c1.academic_year
+             WHERE c1.id IN ({$placeholders})
+               AND c1.grade_level > 0
+               AND c1.academic_year <> ''"
+        );
+        $stmt->execute($pool);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $siblingId) {
+            $pool[] = (int)$siblingId;
+        }
+
+        $pool = array_values(array_unique($pool));
+        sort($pool, SORT_NUMERIC);
+
+        return $pool;
+    }
+
+    /**
      * Ambil soal aktif Bank Soal untuk mapel dan kelas yang dipilih saat jadwal dibuat.
      * Kelas 0 berarti folder Umum, jadi ikut tersinkron untuk setiap kelas ujian.
      * Soal yang isinya sama di beberapa kelas, misalnya XII A dan XII B, hanya
@@ -185,9 +216,14 @@ final class ExamController
         $params = [$subjectId];
 
         if ($classIds !== []) {
-            $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+            // Kelas sejajar (jenjang + tahun ajaran sama, misalnya XII A dan
+            // XII B) berbagi satu kumpulan soal: soal yang tersimpan di
+            // salah satu rombel ikut terpakai, sehingga rombel lain tidak
+            // pernah mendapat paket kosong hanya karena impor dilakukan sekali.
+            $poolClassIds = $this->parallelClassIds($classIds);
+            $placeholders = implode(',', array_fill(0, count($poolClassIds), '?'));
             $where .= " AND (class_id IS NULL OR class_id = 0 OR class_id IN ({$placeholders}))";
-            $params = [...$params, ...$classIds];
+            $params = [...$params, ...$poolClassIds];
         }
 
         $stmt = $this->db->prepare(

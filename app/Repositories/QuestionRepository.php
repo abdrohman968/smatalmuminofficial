@@ -22,7 +22,7 @@ final class QuestionRepository
         ?int $isActive = null,
         ?int $createdBy = null,
         ?string $topic = null,
-        ?int $classId = null
+        int|array|null $classId = null
     ): array {
         $offset = max(0, ($page - 1) * $perPage);
         [$where, $params] = $this->buildWhere($search, $subjectId, $questionType, $difficulty, $isActive, $createdBy, null, $topic, $classId);
@@ -154,7 +154,7 @@ final class QuestionRepository
         ?int $createdBy,
         ?array $ids = null,
         ?string $topic = null,
-        ?int $classId = null
+        int|array|null $classId = null
     ): array {
         $where = [];
         $params = [];
@@ -171,7 +171,18 @@ final class QuestionRepository
             $params[] = $subjectId;
         }
 
-        if ($classId !== null) {
+        if (is_array($classId)) {
+            // Filter banyak kelas (folder gabungan kelas sejajar).
+            $classIds = array_values(array_unique(array_filter(
+                array_map('intval', $classId),
+                static fn(int $value): bool => $value > 0
+            )));
+            if ($classIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+                $where[] = "q.class_id IN ({$placeholders})";
+                $params = [...$params, ...$classIds];
+            }
+        } elseif ($classId !== null) {
             if ($classId === 0) {
                 $where[] = 'q.class_id IS NULL';
             } elseif ($classId > 0) {

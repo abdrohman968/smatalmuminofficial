@@ -128,6 +128,19 @@ final class QuestionController
         $classIdFilter = $rawClassId === 'all' ? null : (int)$rawClassId;
         $selectedClass = ($classIdFilter !== null && $classIdFilter > 0) ? $this->classes->find($classIdFilter) : null;
 
+        // Folder gabungan: menyaring satu kelas ikut menampilkan soal seluruh
+        // kelas sejajar (jenjang + tahun ajaran sama), misalnya XII A dan XII B.
+        $classFilter = $classIdFilter;
+        if ($classIdFilter !== null && $classIdFilter > 0) {
+            $groupIds = $this->parallelClassIds($classIdFilter);
+            if (count($groupIds) > 1) {
+                $classFilter = $groupIds;
+                if ($selectedClass !== null) {
+                    $selectedClass['name'] = $this->parallelClassNames($groupIds);
+                }
+            }
+        }
+
         $page = max(1, (int)($request->query('page') ?? 1));
         $search = $request->query('search') ?: null;
         $questionType = QuestionTypes::normalize($request->query('type') ?: null);
@@ -143,7 +156,7 @@ final class QuestionController
             $isActive,
             $createdBy,
             null,
-            $classIdFilter
+            $classFilter
         );
 
         Response::view('admin/questions/index', [
@@ -152,7 +165,7 @@ final class QuestionController
             'pagination' => $pagination,
             'subject' => $subject,
             'selectedClass' => $selectedClass,
-            'classFolders' => $this->questions->classSummaries($subjectId, $createdBy),
+            'classFolders' => $this->mergeParallelClassRows($this->questions->classSummaries($subjectId, $createdBy)),
             'filters' => [
                 'search' => $search ?? '',
                 'subject_id' => $subjectId,
@@ -167,44 +180,217 @@ final class QuestionController
     /**
      * Lengkapi ringkasan kelas yang punya soal dengan kelas aktif yang masih kosong.
      * Baris "Umum" hanya tampil bila masih menyimpan soal tanpa kelas.
+     * Kelas sejajar (jenjang + tahun ajaran sama, misalnya XII A dan XII B)
+     * digabung menjadi satu sub folder.
      *
      * @param array<int, array<string, mixed>> $summaries
      * @return array<int, array<string, mixed>>
      */
     private function buildClassGroups(array $summaries): array
     {
-        $byClass = [];
+        $meta = $this->classMeta();
+        $withQuestions = [];
         foreach ($summaries as $row) {
-            $byClass[(int)($row['class_id'] ?? 0)] = $row;
+            $classId = (int)($row['class_id'] ?? 0);
+            if ($classId > 0) {
+                $withQuestions[$classId] = $row;
+            }
         }
 
-        $groups = [];
-        if (isset($byClass[0])) {
-            $groups[] = $byClass[0];
+        $rows = [];
+        foreach ($summaries as $row) {
+            if ((int)($row['class_id'] ?? 0) === 0) {
+                $rows[] = $row; // Umum tetap di urutan pertama.
+            }
         }
 
-        $seen = [];
-        foreach ($this->classes->allActive() as $class) {
-            $classId = (int)$class['id'];
-            $seen[$classId] = true;
-            $groups[] = [
+        // Kelas aktif selalu tampil, dengan atau tanpa soal.
+        foreach ($meta as $classId => $info) {
+            if ((int)$info['is_active'] !== 1) {
+                continue;
+            }
+            $rows[] = $withQuestions[$classId] ?? [
                 'class_id' => $classId,
-                'class_name' => (string)$class['name'],
-                'question_count' => (int)($byClass[$classId]['question_count'] ?? 0),
-                'active_count' => (int)($byClass[$classId]['active_count'] ?? 0),
-                'last_updated' => $byClass[$classId]['last_updated'] ?? null,
+                'class_name' => $info['name'],
+                'question_count' => 0,
+                'active_count' => 0,
+                'last_updated' => null,
             ];
         }
 
-        // Kelas nonaktif tetap tampil bila masih menyimpan soal.
-        foreach ($byClass as $classId => $summary) {
-            if ($classId === 0 || isset($seen[$classId])) {
+        // Kelas nonaktif yang masih menyimpan soal tetap tampil.
+        foreach ($withQuestions as $classId => $row) {
+            if (isset($meta[$classId]) && (int)$meta[$classId]['is_active'] === 1) {
                 continue;
             }
-            $groups[] = $summary;
+            $rows[] = $row;
         }
 
-        return $groups;
+        return $this->mergeParallelClassRows($rows);
+    }
+
+    /**
+     * Seluruh kelas: id => nama, jenjang, tahun ajaran, status aktif.
+     *
+     * @return array<int, array{name:string, grade_level:int, academic_year:string, is_active:int}>
+     */
+    private function classMeta(): array
+    {
+        $stmt = $this->db->query(
+            'SELECT id, name, grade_level, academic_year, is_active FROM classes ORDER BY grade_level ASC, name ASC'
+        );
+        $meta = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $meta[(int)$row['id']] = [
+                'name' => (string)$row['name'],
+                'grade_level' => (int)$row['grade_level'],
+                'academic_year' => trim((string)$row['academic_year']),
+                'is_active' => (int)$row['is_active'],
+            ];
+        }
+
+        return $meta;
+    }
+
+    /**
+     * Gabungkan baris per kelas menjadi baris per kelompok kelas sejajar.
+     * Nama folder memuat seluruh kelas sejajar (termasuk yang belum punya
+     * soal), jumlah dijumlahkan, dan class_id memakai kelas terkecil sebagai
+     * tautan representatif.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function mergeParallelClassRows(array $rows): array
+    {
+        $meta = $this->classMeta();
+        $umum = [];
+        $groups = [];
+
+        foreach ($rows as $row) {
+            $classId = (int)($row['class_id'] ?? 0);
+            if ($classId <= 0) {
+                $umum[] = $row;
+                continue;
+            }
+
+            $info = $meta[$classId] ?? null;
+            $grade = $info !== null ? (int)$info['grade_level'] : 0;
+            $year = $info !== null ? (string)$info['academic_year'] : '';
+            $key = ($grade > 0 && $year !== '') ? "g:{$grade}:{$year}" : 'c:' . $classId;
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = [
+                    'grade' => $grade,
+                    'year' => $year,
+                    'ids' => [],
+                    'count' => 0,
+                    'active' => 0,
+                    'last' => null,
+                    'row_name' => (string)($row['class_name'] ?? ''),
+                ];
+            }
+            $groups[$key]['ids'][$classId] = true;
+            $groups[$key]['count'] += (int)($row['question_count'] ?? 0);
+            $groups[$key]['active'] += (int)($row['active_count'] ?? 0);
+            $last = trim((string)($row['last_updated'] ?? ''));
+            if ($last !== '' && ($groups[$key]['last'] === null || strcmp($last, (string)$groups[$key]['last']) > 0)) {
+                $groups[$key]['last'] = $last;
+            }
+        }
+
+        $merged = [];
+        foreach ($groups as $key => $group) {
+            $ids = array_keys($group['ids']);
+            $names = [];
+
+            if (str_starts_with($key, 'g:')) {
+                // Satukan nama seluruh kelas sejajar, termasuk yang belum
+                // menyimpan soal, agar label mencerminkan isi folder gabungan.
+                foreach ($meta as $id => $info) {
+                    if ((int)$info['grade_level'] === $group['grade']
+                        && (string)$info['academic_year'] === (string)$group['year']
+                    ) {
+                        $ids[] = (int)$id;
+                        $names[] = (string)$info['name'];
+                    }
+                }
+            }
+
+            if ($names === []) {
+                $classId = (int)substr($key, 2);
+                $names[] = (string)($meta[$classId]['name'] ?? $group['row_name'] ?? ('Kelas ' . $classId));
+            }
+
+            sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+            $ids = array_values(array_unique($ids));
+            sort($ids, SORT_NUMERIC);
+
+            $merged[] = [
+                'class_id' => min($ids),
+                'class_name' => implode(', ', $names),
+                'question_count' => $group['count'],
+                'active_count' => $group['active'],
+                'last_updated' => $group['last'],
+                'class_ids' => $ids,
+                'grade_level' => $group['grade'],
+            ];
+        }
+
+        usort($merged, static function (array $a, array $b): int {
+            $gradeA = (int)($a['grade_level'] ?? 0);
+            $gradeB = (int)($b['grade_level'] ?? 0);
+            if ($gradeA !== $gradeB) {
+                return $gradeA <=> $gradeB;
+            }
+
+            return strnatcasecmp((string)$a['class_name'], (string)$b['class_name']);
+        });
+
+        return array_merge($umum, $merged);
+    }
+
+    /**
+     * ID seluruh kelas sejajar dengan kelas tertentu (jenjang + tahun ajaran
+     * sama), termasuk kelas itu sendiri. Bila tidak ada kelompok, kembalikan
+     * kelas itu saja.
+     *
+     * @return array<int, int>
+     */
+    private function parallelClassIds(int $classId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT c2.id
+             FROM classes c1
+             JOIN classes c2 ON c2.grade_level = c1.grade_level AND c2.academic_year = c1.academic_year
+             WHERE c1.id = ? AND c1.grade_level > 0 AND c1.academic_year <> \'\''
+        );
+        $stmt->execute([$classId]);
+        $ids = array_values(array_unique(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))));
+
+        return $ids === [] ? [$classId] : $ids;
+    }
+
+    /**
+     * Nama gabungan untuk satu kelompok kelas sejajar.
+     *
+     * @param array<int, int> $classIds
+     */
+    private function parallelClassNames(array $classIds): string
+    {
+        $meta = $this->classMeta();
+        $names = [];
+        foreach ($classIds as $classId) {
+            if (isset($meta[$classId])) {
+                $names[] = $meta[$classId]['name'];
+            }
+        }
+        if ($names === []) {
+            return '';
+        }
+        sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return implode(', ', $names);
     }
 
     /**

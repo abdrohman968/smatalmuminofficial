@@ -44,8 +44,8 @@ $subjectId = (int)($subject['id'] ?? 0);
     <div class="table-card class-folder-card">
         <div class="table-heading">
             <div>
-                <h2>Sub Folder Soal per Kelas</h2>
-                <p>Klik nama kelas untuk membuka daftar soal. Tombol Tambah Soal langsung memilih kelas tersebut.</p>
+                <h2>Sub Folder Soal per Kelompok Kelas</h2>
+                <p>Kelas sejajar (misalnya XII A dan XII B) digabung dalam satu folder. Klik nama kelompok untuk membuka daftar soal. Tombol Tambah Soal langsung memilih kelas tersebut.</p>
             </div>
         </div>
         <div class="table-responsive">

@@ -1096,6 +1096,56 @@ final class ExamWebRoutesTest extends TestCase
             }
         }
     }
+
+    public function testSeparateExamForParallelClassIncludesSiblingQuestions(): void
+    {
+        // Impor soal hanya ke kelas A; jadwal untuk kelas B SAJA tetap mendapat
+        // soal karena kelas sejajar (jenjang + tahun ajaran sama) berbagi satu
+        // kumpulan soal — kelas B tidak pernah mendapat paket kosong.
+        $subjectId = $this->createScopeSubject('ParSibling');
+        $suffix = strtoupper(substr(uniqid(), -6));
+        foreach (['PAR-A', 'PAR-B'] as $prefix) {
+            $this->db->prepare(
+                "INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, '2099/2100', 99, 1)"
+            )->execute(["{$prefix}-{$suffix}"]);
+            $this->dedupeClassIds[] = (int)$this->db->lastInsertId();
+        }
+        [$classA, $classB] = array_slice($this->dedupeClassIds, -2);
+
+        $adminId = (int)($_SESSION['user']['id'] ?? 0);
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, class_id, default_points, is_active)
+             VALUES (?, ?, 'single_choice', ?, ?, 1.00, 1)"
+        );
+        for ($i = 1; $i <= 3; $i++) {
+            $insertQ->execute([$subjectId, $adminId, "Soal Saudara {$i} {$suffix}", $classA]);
+            $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+        }
+
+        $title = "Ujian Saudara {$suffix}";
+        $body = $this->examStoreBody($subjectId, $title);
+        $body['class_ids'] = [(string)$classB]; // hanya kelas B, tanpa kelas A
+        $body['opens_at'] = '2020-01-01 00:00';
+        $body['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams', $body));
+
+        $this->assertSame('/admin/exams', (string)Response::$lastRedirect);
+        $this->assertStringContainsString(
+            '3 soal tersinkron',
+            (string)($_SESSION['flash_success'] ?? ''),
+            'Jadwal kelas B harus menyerap soal yang tersimpan di kelas sejajar A.'
+        );
+
+        $examStmt = $this->db->prepare('SELECT id FROM exams WHERE title = ? ORDER BY id DESC LIMIT 1');
+        $examStmt->execute([$title]);
+        $examId = (int)$examStmt->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $poolStmt = $this->db->prepare('SELECT COUNT(*) FROM exam_question_pool WHERE exam_id = ?');
+        $poolStmt->execute([$examId]);
+        $this->assertSame(3, (int)$poolStmt->fetchColumn());
+    }
 }
 
 

@@ -1,0 +1,76 @@
+# Fix 93 — Sub Folder Kelas Sejajar Digabung + Soal Berbagi Antar Rombel
+
+Tanggal: 1 Desember 2026
+Status: Selesai di lokal, menunggu deploy produksi.
+Ruang lingkup: `QuestionController`, `ExamController`, `QuestionRepository`,
+`class_folders.php`, dan dua tes integrasi.
+Tanpa migrasi database, tanpa perubahan data.
+
+## Masalah
+
+Untuk kelas paralel (misalnya XII A dan XII B) guru mengimpor soal ke XII A,
+lalu mengimpor file yang sama ke XII B dan ditandai **duplikat** oleh dedupe
+lintas rombel (P2.2 Tahap 3). Akibatnya folder XII B kosong: saat jadwal
+dibuat untuk kelas B saja, `bankPool()` menemukan 0 soal dan siswa kelas B
+mendapat paket kosong.
+
+## Keputusan Desain
+
+Kelas sejajar (jenjang + tahun ajaran sama) diperlakukan sebagai **satu
+kelompok soal**:
+
+1. **Satu sub folder gabungan** — Bank Soal menampilkan satu baris
+   "XII A, XII B" (nama dan jumlah soal digabung), bukan dua folder terpisah.
+   Impor cukup sekali lewat folder itu.
+2. **Filter melebar** — menyaring/membuka satu kelas otomatis menampilkan
+   soal seluruh kelas sejajar dalam kelompoknya.
+3. **Bank pool berbagi** — `bankPool()` memperluas kelas peserta ujian ke
+   seluruh kelas sejajar, sehingga jadwal untuk kelas B saja tetap menyerap
+   soal yang tersimpan di kelas A. Paket tidak pernah kosong hanya karena
+   impor dilakukan sekali.
+4. **Dedupe tetap berlaku** — impor file identik kedua kali tetap ditandai
+   duplikat karena isi folder sudah sama; ini disengaja agar konten tidak
+   tergandakan (P2.2 Tahap 3 tidak diubah).
+
+Kelas tanpa jenjang/tahun ajaran (`grade_level = 0` atau tahun kosong) tidak
+digabung; tetap per kelas. Folder "Umum (Tanpa Kelas)" tidak berubah.
+
+## Perubahan
+
+- `app/Controllers/Admin/QuestionController.php`:
+  - `mergeParallelClassRows()` menggabungkan baris per kelas menjadi baris
+    per kelompok (nama digabung natural-sort, jumlah dijumlahkan,
+    `class_id` representatif = id terkecil);
+  - `buildClassGroups()` menyusun kandidat (kelas aktif + kelas nonaktif
+    ber-soal) lalu menggabungkannya;
+  - filter `class_id` diperluas ke `parallelClassIds()` (IN clause) dan
+    judul halaman memakai nama gabungan.
+- `app/Repositories/QuestionRepository.php`: `paginate()`/`buildWhere()`
+  menerima `int|array $classId` (filter banyak kelas).
+- `app/Controllers/Admin/ExamController.php`: `parallelClassIds()` +
+  `bankPool()` memakai himpunan kelas sejajar saat menyusun paket ujian.
+- `app/Views/admin/questions/class_folders.php`: judul dan penjelasan
+  "Sub Folder Soal per Kelompok Kelas".
+- Tes baru:
+  - `QuestionWebRoutesTest::testParallelClassFoldersAreMergedAndFilterExpands`
+    (folder gabungan + filter melebar);
+  - `ExamWebRoutesTest::testSeparateExamForParallelClassIncludesSiblingQuestions`
+    (jadwal kelas B saja tetap mendapat soal kelas A);
+  - judul folder pada tes lama disesuaikan.
+
+## Verifikasi
+
+- `php -l` seluruh berkas yang diubah: lolos.
+- `php vendor/bin/phpunit` → `OK (409 tests, 2281 assertions)`.
+- Manual di browser lokal: halaman sub folder MAT-W menampilkan satu baris
+  **"XII A, XII B"** (tergabung) dengan tombol Lihat/Tambah/Import.
+
+## Risiko yang Tersisa
+
+- Bila ada kelas sejajar yang sengaja memakai soal berbeda per rombel
+  (misal kelas akselerasi dalam satu jenjang sama), paket ujian kelas itu
+  kini ikut memuat soal rombel saudaranya. Selaras dengan keputusan P2.2
+  bahwa rombel paralel berbagi satu kumpulan soal; bila dibedakan nanti,
+  pisahkan lewat `grade_level`/`academic_year` yang berbeda.
+- Pilihan kelas pada saat membuat jadwal tidak berubah; hanya isi paket
+  yang diperluas ke kelompok sejajar.
