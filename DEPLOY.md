@@ -176,7 +176,10 @@ Sebelum unggah berikutnya, pastikan:
 - `/health` mengembalikan 200 setelah deploy;
 - Fix 92 (`b33aad9`): modal **Buat Jadwal Baru** tidak lagi mewarisi kunci
   ujian terbit — setelah ada ujian terbit di halaman, semua field modal
-  create tetap aktif (hanya modal edit ujian terbit yang terkunci).
+  create tetap aktif (hanya modal edit ujian terbit yang terkunci);
+- Fix 93 (`27b63d1`): sub folder kelas sejajar (XII A+B) digabung jadi satu
+  folder dan `bankPool()` menyerap soal rombel saudara — impor cukup sekali,
+  jadwal per kelas tidak pernah kosong.
 
 ## 8. Cek Fungsi (checklist hari-H)
 

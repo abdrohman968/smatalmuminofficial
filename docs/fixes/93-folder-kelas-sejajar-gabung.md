@@ -1,7 +1,7 @@
 # Fix 93 — Sub Folder Kelas Sejajar Digabung + Soal Berbagi Antar Rombel
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 09:31 WIB).
 Ruang lingkup: `QuestionController`, `ExamController`, `QuestionRepository`,
 `class_folders.php`, dan dua tes integrasi.
 Tanpa migrasi database, tanpa perubahan data.
@@ -74,3 +74,17 @@ digabung; tetap per kelas. Folder "Umum (Tanpa Kelas)" tidak berubah.
   pisahkan lewat `grade_level`/`academic_year` yang berbeda.
 - Pilihan kelas pada saat membuat jadwal tidak berubah; hanya isi paket
   yang diperluas ke kelompok sejajar.
+
+## Deploy produksi
+
+- Waktu: 1 Desember 2026, 09:31 WIB, via FTP ke `public_html`.
+- Empat berkas diunggah; backup berkas lama ke
+  `storage/backups/manual/*20261201-093159.bak`.
+- Verifikasi SHA-256 lokal = produksi: **4/4 MATCH (MISMATCH 0)**.
+- `GET /health` → `200 {"status":"ok"}`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
+
+## Commit Git
+
+- Branch `main`, commit `27b63d1` dengan pesan
+  `Fix 93: gabungkan sub folder kelas sejajar dan bagikan soal ke bank pool rombel`.
