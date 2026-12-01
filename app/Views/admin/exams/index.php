@@ -102,14 +102,14 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
             $hasToken = (int)($exam['usable_tokens_count'] ?? 0) > 0;
             $sessionsCount = (int)($exam['sessions_count'] ?? 0);
             $questionsCount = (int)($exam['questions_count'] ?? 0);
-            $title = (string)($exam['title'] ?? '');
+            $examTitle = (string)($exam['title'] ?? '');
             $detailUrl = '/admin/exams/' . $examId . '/questions';
             ?>
             <article class="exam-card <?= $isPublished ? 'is-published' : 'is-inactive' ?>">
                 <div class="exam-card-head">
                     <div class="exam-card-heading">
                         <a class="exam-card-title" href="<?= $detailUrl ?>" title="Atur soal ujian ini">
-                            <?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars($examTitle, ENT_QUOTES, 'UTF-8') ?>
                         </a>
                         <span class="exam-card-subject"><?= htmlspecialchars((string)($exam['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                         <span class="exam-card-classes">Kelas: <?= htmlspecialchars($classNames !== '' ? $classNames : 'Belum ditetapkan', ENT_QUOTES, 'UTF-8') ?></span>
@@ -190,7 +190,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                 <?php endif; ?>
 
                 <div class="exam-card-footer">
-                    <button type="button" class="exam-card-btn is-edit" onclick="openModal('modalEditExam<?= $examId ?>')" aria-label="Edit jadwal <?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="button" class="exam-card-btn is-edit" onclick="openModal('modalEditExam<?= $examId ?>')" aria-label="Edit jadwal <?= htmlspecialchars($examTitle, ENT_QUOTES, 'UTF-8') ?>">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         Edit
                     </button>

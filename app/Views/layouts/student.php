@@ -19,6 +19,17 @@ $appName = htmlspecialchars((string)($settings['app_name'] ?? 'CBT Sekolah'), EN
 $userName = htmlspecialchars((string)($user['name'] ?? 'Siswa'), ENT_QUOTES, 'UTF-8');
 $csrfToken = $csrf ?? Csrf::token();
 $activeMenu = $activeMenu ?? 'home';
+
+/* Judul tab browser: nama menu aktif | nama aplikasi. */
+$pageTitleMap = [
+    'home' => 'Beranda',
+    'exams' => 'Daftar Ujian',
+    'history' => 'Riwayat Ujian',
+    'account' => 'Akun Saya',
+];
+$pageTitle = trim((string)($title ?? '')) !== ''
+    ? (string)$title
+    : ($pageTitleMap[$activeMenu] ?? 'Portal Siswa');
 $successMsg = $_SESSION['flash_success'] ?? $_GET['success'] ?? null;
 $errorMsg = $_SESSION['flash_error'] ?? $_GET['error'] ?? null;
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
@@ -42,7 +53,7 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-    <title><?= htmlspecialchars($title ?? 'Portal Siswa', ENT_QUOTES, 'UTF-8') ?> - <?= $appName ?></title>
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | <?= $appName ?></title>
     <link rel="icon" href="<?= htmlspecialchars($faviconPath, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

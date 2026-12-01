@@ -22,6 +22,47 @@ $role = (string)($user['role'] ?? 'admin');
 $csrfToken = $csrf ?? Csrf::token();
 $activeMenu = $activeMenu ?? 'dashboard';
 
+/* Judul tab browser: nama menu aktif | nama aplikasi. Nilai $title dari view
+   tetap dipakai bila ingin judul spesifik halaman. */
+$pageTitleMap = [
+    'dashboard' => 'Dashboard',
+    'students' => 'Data Siswa',
+    'teachers' => 'Data Guru',
+    'classes' => 'Data Kelas',
+    'majors' => 'Data Jurusan',
+    'subjects' => 'Mata Pelajaran',
+    'questions' => 'Bank Soal',
+    'exams' => 'Jadwal Ujian',
+    'monitoring' => 'Monitoring',
+    'results' => 'Hasil Ujian',
+    'leger' => 'Leger Nilai',
+    'analysis' => 'Analisis Soal',
+    'reports' => 'Rekap & Penilaian',
+    'settings' => 'Pengaturan',
+    'audit_log' => 'Log Aktivitas',
+    'users' => 'Pengguna',
+    'account' => 'Akun Saya',
+    'content' => 'Konten Situs',
+    'content_pages' => 'Halaman',
+    'content_posts' => 'Berita & Konten',
+    'content_categories' => 'Kategori',
+    'content_media' => 'Media',
+    'content_messages' => 'Pesan Kontak',
+    'content_profile' => 'Profil Sekolah',
+    'content_faqs' => 'Tanya Jawab',
+    'ppdb_dashboard' => 'Dashboard PPDB',
+    'ppdb_pendaftar' => 'Data Pendaftar',
+    'ppdb_verifikasi' => 'Verifikasi Berkas',
+    'ppdb_seleksi' => 'Seleksi & Kelulusan',
+    'ppdb_periode' => 'Periode',
+    'ppdb_halaman' => 'Halaman Publik',
+    'ppdb_laporan' => 'Laporan PPDB',
+    'ppdb_pengaturan' => 'Pengaturan PPDB',
+];
+$pageTitle = trim((string)($title ?? '')) !== ''
+    ? (string)$title
+    : ($pageTitleMap[$activeMenu] ?? 'Panel Admin');
+
 $successMsg = $_SESSION['flash_success'] ?? $_GET['success'] ?? null;
 $errorMsg = $_SESSION['flash_error'] ?? $_GET['error'] ?? null;
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
@@ -61,7 +102,7 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-    <title><?= htmlspecialchars($title ?? 'Panel Admin', ENT_QUOTES, 'UTF-8') ?> - <?= $appName ?></title>
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | <?= $appName ?></title>
     <link rel="icon" href="<?= htmlspecialchars($faviconPath, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

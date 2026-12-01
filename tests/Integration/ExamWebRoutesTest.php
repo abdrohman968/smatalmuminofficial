@@ -249,6 +249,25 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString('grid.dataset.timeCalc', $output);
     }
 
+    public function testBrowserTitleFollowsActiveMenu(): void
+    {
+        // Judul tab: "Nama Menu | Nama Aplikasi" — bagian awal mengikuti menu aktif.
+        $exams = $this->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams']
+        ));
+        $this->assertMatchesRegularExpression('/<title>Jadwal Ujian \| /', $exams);
+
+        $results = $this->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results']
+        ));
+        $this->assertMatchesRegularExpression('/<title>Hasil Ujian \| /', $results);
+
+        $bank = $this->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions']
+        ));
+        $this->assertMatchesRegularExpression('/<title>Bank Soal \| /', $bank);
+    }
+
     public function testSubjectOptionsDropRedundantCodePrefix(): void
     {
         $html = $this->dispatch(new Request([
