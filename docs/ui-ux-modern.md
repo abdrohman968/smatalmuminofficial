@@ -1,4 +1,4 @@
-# UI/UX Modern Specification — Ujiantadz v2
+# UI/UX Modern Specification — Nama Aplikasi
 
 Dokumen ini berisi arahan implementasi UX yang lebih operasional daripada design tokens. Gunakan bersama `design.md` untuk membangun setiap halaman.
 
@@ -36,7 +36,7 @@ Jangan tampilkan data operasional yang memerlukan login pada landing page.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│ Logo + Ujiantadz v2        Konteks/Tanggal     Akun + Pengaturan │
+│ Logo + Nama Aplikasi        Konteks/Tanggal     Akun + Pengaturan │
 ├────────────────┬────────────────────────────────────────────────┤
 │ Profil/Role    │ Breadcrumb                                      │
 │                │ Judul halaman + deskripsi       [Primary Action] │
@@ -129,36 +129,25 @@ disamarkan sampai tombol **Tampilkan** ditekan dan tidak tersedia di portal sisw
 - Untuk relasi kelas/mapel, sediakan pencarian pada dropdown bila jumlah opsi besar.
 - Saat menyimpan, tombol berubah menjadi loading dan tidak bisa ditekan berulang.
 
-## 5. Import Excel
+## 5. Import data
 
-Import harus berupa wizard bertahap, bukan satu tombol yang langsung mengubah database.
+Import berjalan dua tahap: **pratinjau/validasi** lalu **konfirmasi simpan**.
+Jangan mengubah database sebelum pengguna meninjau ringkasan.
 
-### Step 1 — Download template dan pilih file
+### Tahap 1 — Unggah & pratinjau
 
-- Deskripsi format yang didukung (`.xlsx`, `.csv` jika disediakan).
-- Tombol unduh template resmi.
-- Batas ukuran dan jumlah baris.
-- Dropzone dengan fallback input file biasa.
+- Gunakan template resmi sesuai jenis data (siswa, guru, kelas, mapel, jurusan, soal).
+- Tampilkan format yang didukung, batas ukuran/baris, dan dropzone + input file biasa.
+- Sistem memvalidasi header/kolom wajib; baris bermasalah ditandai, bukan disimpan diam-diam.
+- Pratinjau menampilkan total baris, valid, warning/error, dan alasan per baris.
 
-### Step 2 — Mapping kolom
+### Tahap 2 — Konfirmasi simpan
 
-- Tampilkan nama header Excel yang ditemukan.
-- Petakan ke field sistem.
-- Tandai field wajib yang belum cocok.
-- Berikan contoh satu baris.
-
-### Step 3 — Preview validasi
-
-- Total baris, valid, warning, error.
-- Tabel preview dengan nomor baris dan alasan validasi.
-- Pilihan strategi konflik yang jelas jika relevan: lewati duplikat, perbarui data, atau batalkan import.
-- Jangan commit sebelum pengguna meninjau ringkasan.
-
-### Step 4 — Hasil import
-
-- Jumlah berhasil, dilewati, dan gagal.
-- Tautan unduh file error jika diperlukan.
-- Simpan import batch ID agar proses dapat diaudit.
+- Simpan hanya baris valid sesuai strategi yang ditampilkan (lewati duplikat/error).
+- Tampilkan hasil: berhasil, dilewati, gagal; sediakan detail error yang bisa diaudit.
+- Untuk import soal Word/Excel, dukung status **Perlu perbaikan** (
+eeds_fix) dan
+  edit manual sebelum commit, sesuai aturan P2.2.
 
 Untuk bank soal, preview harus menunjukkan mapel, tipe soal, ringkasan pertanyaan, opsi, kunci, dan bobot tanpa membocorkan kunci ke siswa.
 
@@ -232,7 +221,7 @@ Jangan meminta izin kamera/mikrofon karena bukan bagian dari kebutuhan inti sist
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
-│ Ujiantadz v2 | Ujian: Informatika             Sisa waktu 01:24:35│
+│ Portal CBT | Ujian: Informatika               Sisa waktu 01:24:35│
 │ Peserta: Nama Siswa · XII ...                 Status: Tersimpan  │
 ├───────────────────────────────────────┬────────────────────────┤
 │                                       │ Navigasi Soal           │

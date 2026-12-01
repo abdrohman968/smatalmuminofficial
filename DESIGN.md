@@ -1,36 +1,30 @@
-# DESIGN.md - SMA Terpadu Al-Mu'min
+# DESIGN.md — SMA Terpadu Al-Mu'min
 
-## Arah desain
+Dokumen ringkas arah desain. **Sumber kanonik detail** adalah
+[`docs/design.md`](docs/design.md).
 
-- Produk: Website SMA Terpadu Al-Mu'min.
-- Karakter: Modern, profesional, dan edukatif.
-- Nada visual: Minimalis, tetapi tetap punya identitas dan tidak terasa kosong.
-- Navigasi: Mudah dipahami, konsisten di seluruh halaman dan fitur.
-- Responsif: Desktop dan mobile dirancang sebagai layout yang utuh, bukan salinan ukuran berbeda.
-- Gerak: Animasi halus dan fungsional, tidak berlebihan.
+## Arah
 
-## Palet
+- **Produk**: Website sekolah + portal admin/guru/siswa/CBT SMA Terpadu Al-Mu'min.
+- **Karakter**: Modern, profesional, edukatif; minimalis dengan identitas jelas.
+- **Palet identitas**: hijau sekolah, emas, krem, hijau gelap (nilai token final di
+  `docs/design.md` / CSS variables).
+- **Dial**: ENERGY 3 / RHYTHM 3 / MOTION 2.
+- **Bahasa utama**: Indonesia.
 
-- Hijau sekolah: warna utama identitas.
-- Emas: aksen dan penanda fokus.
-- Krem: latar/netral hangat.
-- Hijau gelap: teks kuat, anchor, dan area kontras.
+## Prinsip
 
-Catatan: nilai hex final ditetapkan saat implementasi UI. Semua pasangan teks/latar harus memenuhi kontras WCAG AA (minimal 4.5:1 untuk teks normal).
-
-## Dial
-
-Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
-
-- ENERGY 3 (Bold): tampilan percaya diri, dengan satu focal point yang jelas di setiap layar.
-- RHYTHM 3 (Varied): komposisi antar bagian bervariasi; hindari pola kartu identik yang berulang tanpa alasan konten.
-- MOTION 2 (Balanced): transisi dan scroll-reveal secukupnya untuk mengarahkan perhatian, bukan dekorasi.
-
-## Catatan implementasi
-
-- Setiap keputusan visual utama diberi alasan satu baris.
-- Hindari pola UI generik tanpa tujuan; teknik visual dipakai karena melayani hierarki, identitas, atau keterbacaan.
-- State mobile diperiksa sebagai layout tersendiri, termasuk target sentuh minimal 44px.
-- Kontrol interaktif harus bisa dipakai keyboard dan punya indikator fokus yang terlihat.
+- Design system adalah sumber kebenaran, bukan mockup dekoratif.
+- Tidak ada klaim palsu, statistik dummy, atau angka tanpa sumber.
+- Semua aksi UI punya perilaku nyata, status, dan feedback.
+- Aksesibilitas wajib: kontras WCAG AA, focus-visible, target sentuh 44px, responsif.
 - Hormati `prefers-reduced-motion: reduce` untuk gerak non-esensial.
-- Tampilan data menyiapkan state kosong, loading, dan error.
+- Jangan pakai `localStorage`/`sessionStorage` untuk data sensitif.
+
+## Rujukan
+
+- [`docs/design.md`](docs/design.md) — token visual, komponen, layout (kanonik).
+- [`docs/ui-ux-modern.md`](docs/ui-ux-modern.md) — alur dan perilaku UX.
+- [`docs/anti-slop.md`](docs/anti-slop.md) — batas kualitas implementasi.
+- [`docs/prd.md`](docs/prd.md) — kebutuhan fitur dan acceptance criteria.
+- [`docs/V2-CONTRACT.md`](docs/V2-CONTRACT.md) — guardrail refactor v2.0.

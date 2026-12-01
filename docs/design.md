@@ -1,6 +1,6 @@
-# Design System — Ujiantadz v2
+# Design System — SMA Terpadu Al-Mu'min
 
-> Dokumen ini menerjemahkan referensi visual yang dilampirkan menjadi sistem desain yang konsisten. Screenshot referensi menampilkan identitas contoh “Smart Belva”; identitas tersebut tidak dipakai sebagai nama produk. Brand aplikasi dan sekolah harus berasal dari pengaturan sistem.
+> Dokumen ini adalah acuan visual kanonik untuk website sekolah dan portal CBT SMA Terpadu Al-Mu'min. Brand/nama sekolah/aplikasi di UI harus berasal dari pengaturan sistem, bukan hardcode contoh.
 
 ## 1. Arah visual
 
@@ -27,7 +27,7 @@
 
 ## 3. Identitas produk
 
-- Nama default: **Ujiantadz v2**.
+- Nama produk di repo: **SMA Terpadu Al-Mu'min** (website sekolah + CBT).
 - Nama sekolah default untuk lingkungan implementasi: **SMA Terpadu Al-Mu'min**.
 - Logo, favicon, nama sekolah, dan nama aplikasi dapat diganti melalui Pengaturan Sistem.
 - Jangan menuliskan nama sekolah sebagai teks permanen di komponen jika nilainya seharusnya berasal dari `school_settings`.
@@ -176,7 +176,7 @@ Gunakan label yang konsisten dan jangan menciptakan sinonim status yang membingu
 ## 9. Navigasi dan information architecture
 
 ```text
-Ujiantadz v2
+SMA Terpadu Al-Mu'min
 ├── Dashboard
 ├── Data Master
 │   ├── Data Siswa
