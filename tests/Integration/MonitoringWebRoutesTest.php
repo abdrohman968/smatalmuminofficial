@@ -516,10 +516,12 @@ final class MonitoringWebRoutesTest extends TestCase
              VALUES (?, ?, 'in_progress', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         )->execute([$otherExamId, $studentId]);
 
+        $studentName = (string)$this->db->query("SELECT u.full_name FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = {$studentId}")->fetchColumn();
+
         ob_start();
         $this->router->dispatch(new Request(
-            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring'],
-            ['subject_id' => $subjectId]
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring?subject_id=' . $subjectId . '&search=' . urlencode($studentName)],
+            ['subject_id' => (string)$subjectId, 'search' => $studentName]
         ));
         $output = (string)ob_get_clean();
 
@@ -529,12 +531,18 @@ final class MonitoringWebRoutesTest extends TestCase
 
     public function testBulkResetCheckboxCoversActiveAndClosedSessions(): void
     {
+        $studentId = (int)$this->db->query("SELECT student_id FROM exam_sessions WHERE id = {$this->sessionId}")->fetchColumn();
+        $studentName = (string)$this->db->query("SELECT u.full_name FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = {$studentId}")->fetchColumn();
+
         foreach (['in_progress', 'submitted', 'expired', 'cancelled'] as $status) {
             $this->db->prepare('UPDATE exam_sessions SET status = ? WHERE id = ?')
                 ->execute([$status, $this->sessionId]);
 
             ob_start();
-            $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring']));
+            $this->router->dispatch(new Request(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring?search=' . urlencode($studentName)],
+                ['search' => $studentName]
+            ));
             $output = (string)ob_get_clean();
             $this->assertStringContainsString('class="row-check" value="' . $this->sessionId . '"', $output, "Status {$status} harus bisa dicentang.");
         }

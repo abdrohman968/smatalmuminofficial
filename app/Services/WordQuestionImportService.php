@@ -2346,6 +2346,8 @@ final class WordQuestionImportService
             ['text' => '• Satu soal untuk setiap nomor. Tulis 1. soal atau Nomor 1 pada baris sendiri; boleh memakai numbering otomatis Word.'],
             ['text' => '• Opsi diawali A. sampai H. pada baris terpisah.'],
             ['text' => '• Kunci ditulis tepat setelah soal: Kunci: B, Kunci: A, C, atau Jawaban: Kelvin.'],
+            ['text' => '• Teks soal dengan daftar pernyataan (misal 1), 2), 3)) akan utuh sebagai satu soal utama dan tidak terpecah.'],
+            ['text' => '• Gambar, tabel, rumus matematika (OMML), dan teks Arab/harakat (RTL) didukung penuh.'],
             ['text' => '• Hapus atau timpa contoh di halaman kedua dengan soal Anda.'],
             ['text' => '3. Cara sistem mengenali tipe tanpa penanda'],
             ['text' => '• PG: beberapa opsi dengan satu huruf kunci.'],

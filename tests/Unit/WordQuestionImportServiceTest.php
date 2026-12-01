@@ -62,6 +62,7 @@ final class WordQuestionImportServiceTest extends TestCase
                 'SELECT id FROM questions WHERE id > ' . $this->maxQuestionId
             )->fetchAll(PDO::FETCH_COLUMN);
             foreach ($ids as $id) {
+                $this->db->exec('DELETE FROM exam_question_pool WHERE question_id = ' . (int)$id);
                 $this->db->exec('DELETE FROM question_options WHERE question_id = ' . (int)$id);
                 $this->db->exec('DELETE FROM questions WHERE id = ' . (int)$id);
             }

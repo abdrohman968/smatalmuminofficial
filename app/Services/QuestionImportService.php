@@ -1003,7 +1003,7 @@ final class QuestionImportService
             [],
             ['Contoh Benar/Salah: "Air mendidih pada 100 derajat Celsius" kuncinya BENAR; "Subuh empat rakaat" kuncinya SALAH.'],
             ['Topik opsional, contoh: Aljabar.'],
-            ['Periksa pratinjau sebelum menyimpan. Baris bermasalah tidak diimpor.'],
+            ['Periksa pratinjau sebelum menyimpan. Baris yang perlu perbaikan dapat langsung diedit di layar pratinjau.'],
         ]);
         $guide->mergeCells('A1:C1');
         $guide->mergeCells('A2:C2');
