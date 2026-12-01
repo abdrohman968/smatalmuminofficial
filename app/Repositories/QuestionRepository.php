@@ -525,7 +525,7 @@ final class QuestionRepository
         ?int $createdBy = null,
         ?string $search = null,
         ?int $subjectId = null,
-        ?int $classId = null,
+        int|array|null $classId = null,
         ?string $group = null
     ): array {
         $join = 'LEFT JOIN questions q ON q.subject_id = s.id';
@@ -551,7 +551,18 @@ final class QuestionRepository
             $params[] = $subjectId;
         }
 
-        if ($classId !== null && $classId > 0) {
+        if (is_array($classId)) {
+            // Filter kelompok kelas sejajar (banyak id).
+            $classIds = array_values(array_unique(array_filter(
+                array_map('intval', $classId),
+                static fn(int $value): bool => $value > 0
+            )));
+            if ($classIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+                $where[] = "s.class_id IN ({$placeholders})";
+                $params = [...$params, ...$classIds];
+            }
+        } elseif ($classId !== null && $classId > 0) {
             $where[] = 's.class_id = ?';
             $params[] = $classId;
         }

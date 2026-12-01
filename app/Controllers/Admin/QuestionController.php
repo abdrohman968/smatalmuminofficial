@@ -89,11 +89,14 @@ final class QuestionController
                     $createdBy,
                     $search,
                     $mapelId > 0 ? $mapelId : null,
-                    $classId > 0 ? $classId : null,
+                    $classId > 0 ? $this->parallelClassIds($classId) : null,
                     $groupFilter
                 ),
                 'subjects' => $this->subjects->allActive(),
-                'classes' => $this->classes->allActive(),
+                'classOptions' => $this->groupedClassOptions(
+                    $this->classOptionsForPrefill($classId),
+                    $classId > 0 ? $classId : null
+                ),
                 'csrf' => Csrf::token(),
                 'groupLabels' => SubjectGroup::labels(),
                 'filters' => [
@@ -317,18 +320,25 @@ final class QuestionController
                 }
             }
 
-            if ($names === []) {
-                $classId = (int)substr($key, 2);
-                $names[] = (string)($meta[$classId]['name'] ?? $group['row_name'] ?? ('Kelas ' . $classId));
-            }
-
-            sort($names, SORT_NATURAL | SORT_FLAG_CASE);
             $ids = array_values(array_unique($ids));
             sort($ids, SORT_NUMERIC);
 
+            // Kelompok multi-rombel cukup memakai nama jenjang (mis. "XII");
+            // nama rombel per kelas tetap terlihat di menu Data Kelas.
+            if (count($ids) > 1 && $group['grade'] > 0) {
+                $className = $this->gradeLabel((int)$group['grade']);
+            } else {
+                if ($names === []) {
+                    $classId = (int)substr($key, 2);
+                    $names[] = (string)($meta[$classId]['name'] ?? $group['row_name'] ?? ('Kelas ' . $classId));
+                }
+                sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+                $className = implode(', ', $names);
+            }
+
             $merged[] = [
                 'class_id' => min($ids),
-                'class_name' => implode(', ', $names),
+                'class_name' => $className,
                 'question_count' => $group['count'],
                 'active_count' => $group['active'],
                 'last_updated' => $group['last'],
@@ -372,7 +382,9 @@ final class QuestionController
     }
 
     /**
-     * Nama gabungan untuk satu kelompok kelas sejajar.
+     * Nama gabungan untuk satu kelompok kelas sejajar. Kelompok dengan lebih
+     * dari satu kelas memakai nama jenjang saja (mis. "XII"), bukan daftar
+     * nama rombel; data kelas tetap mengikuti menu Data Kelas.
      *
      * @param array<int, int> $classIds
      */
@@ -380,17 +392,49 @@ final class QuestionController
     {
         $meta = $this->classMeta();
         $names = [];
+        $grade = 0;
         foreach ($classIds as $classId) {
             if (isset($meta[$classId])) {
                 $names[] = $meta[$classId]['name'];
+                $grade = max($grade, (int)$meta[$classId]['grade_level']);
             }
         }
         if ($names === []) {
             return '';
         }
+        if (count($names) > 1 && $grade > 0) {
+            return $this->gradeLabel($grade);
+        }
+
         sort($names, SORT_NATURAL | SORT_FLAG_CASE);
 
         return implode(', ', $names);
+    }
+
+    /**
+     * Label jenjang dalam angka romawi (10 → X, 12 → XII).
+     */
+    private function gradeLabel(int $grade): string
+    {
+        if ($grade <= 0) {
+            return '';
+        }
+
+        $map = [
+            1000 => 'M', 900 => 'CM', 500 => 'D', 400 => 'CD',
+            100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
+            10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
+        ];
+
+        $label = '';
+        foreach ($map as $value => $symbol) {
+            while ($grade >= $value) {
+                $label .= $symbol;
+                $grade -= $value;
+            }
+        }
+
+        return $label;
     }
 
     /**
@@ -421,17 +465,19 @@ final class QuestionController
     }
 
     /**
-     * Opsi dropdown kelas untuk halaman import: kelas sejajar (jenjang +
-     * tahun ajaran sama) digabung menjadi SATU opsi berlabel gabungan, agar
-     * import cukup memilih satu kelompok — selaras dengan sub folder gabungan.
+     * Opsi dropdown kelas untuk halaman import dan form soal: kelas sejajar
+     * (jenjang + tahun ajaran sama) digabung menjadi SATU opsi berlabel
+     * nama jenjang (mis. "XII"), selaras dengan sub folder gabungan. Data
+     * kelas sendiri tetap mengikuti menu Data Kelas.
      *
-     * Nilai opsi memakai id kelas terkecil dalam kelompok (representatif);
-     * prefill dianggap cocok bila id-nya termasuk anggota kelompok.
+     * Nilai opsi memakai id kelas tujuan (prefill) bila termasuk anggota
+     * kelompok — sehingga edit soal tidak memindahkan kelas diam-diam —
+     * atau id terkecil dalam kelompok sebagai representatif.
      *
      * @param array<int, array<string, mixed>> $classes
      * @return array<int, array{value:int, label:string, ids: array<int, int>}>
      */
-    private function groupedClassOptions(array $classes): array
+    private function groupedClassOptions(array $classes, ?int $preferredId = null): array
     {
         $groups = [];
         foreach ($classes as $class) {
@@ -441,7 +487,7 @@ final class QuestionController
             $key = ($grade > 0 && $year !== '') ? "g:{$grade}:{$year}" : 'c:' . $classId;
 
             if (!isset($groups[$key])) {
-                $groups[$key] = ['ids' => [], 'names' => []];
+                $groups[$key] = ['grade' => $grade, 'ids' => [], 'names' => []];
             }
             $groups[$key]['ids'][] = $classId;
             $groups[$key]['names'][] = (string)$class['name'];
@@ -453,9 +499,14 @@ final class QuestionController
             sort($ids, SORT_NUMERIC);
             $names = $group['names'];
             sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+            $value = ($preferredId !== null && in_array($preferredId, $ids, true))
+                ? $preferredId
+                : min($ids);
             $options[] = [
-                'value' => min($ids),
-                'label' => implode(', ', $names),
+                'value' => $value,
+                'label' => count($ids) > 1 && $group['grade'] > 0
+                    ? $this->gradeLabel((int)$group['grade'])
+                    : implode(', ', $names),
                 'ids' => $ids,
             ];
         }
@@ -510,7 +561,10 @@ final class QuestionController
             'user' => $user,
             'question' => $draft,
             'subjects' => $allSubjects,
-            'classes' => $this->classOptionsForPrefill($prefillClassId),
+            'classOptions' => $this->groupedClassOptions(
+                $this->classOptionsForPrefill($prefillClassId),
+                $prefillClassId > 0 ? $prefillClassId : null
+            ),
             'csrf' => Csrf::token(),
             'ai_enabled' => $this->ai()->isConfigured(),
             'form_error' => $formError,
@@ -585,7 +639,10 @@ final class QuestionController
             'user' => $user,
             'question' => $formQuestion,
             'subjects' => $this->subjectOptionsForQuestion($subjectId),
-            'classes' => $this->classOptionsForPrefill($classId),
+            'classOptions' => $this->groupedClassOptions(
+                $this->classOptionsForPrefill($classId),
+                $classId > 0 ? $classId : null
+            ),
             'csrf' => Csrf::token(),
             'ai_enabled' => $this->ai()->isConfigured(),
             'form_error' => $formError,
@@ -992,7 +1049,10 @@ final class QuestionController
         Response::view('admin/questions/import', [
             'user' => $user,
             'subjects' => $this->subjects->allActive(),
-            'classOptions' => $this->groupedClassOptions($this->classOptionsForPrefill($prefillClassId)),
+            'classOptions' => $this->groupedClassOptions(
+                $this->classOptionsForPrefill($prefillClassId),
+                $prefillClassId > 0 ? $prefillClassId : null
+            ),
             'prefill_subject_id' => $prefillSubjectId > 0 ? $prefillSubjectId : null,
             'prefill_class_id' => $prefillClassId > 0 ? $prefillClassId : null,
             'import_error' => $importError,

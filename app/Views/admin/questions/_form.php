@@ -5,7 +5,7 @@
  * @var string $mode 'create' | 'edit'
  * @var array|null $question
  * @var array $subjects
- * @var array $classes
+ * @var array<int, array{value:int, label:string, ids: array<int, int>}> $classOptions
  * @var string $csrf
  * @var string|null $form_error
  * @var bool $ai_enabled
@@ -135,9 +135,9 @@ if ((int)($question['subject_id'] ?? 0) > 0) {
                     <label class="field-label" for="class_id">Kelompok Kelas <span class="muted">(Opsional)</span></label>
                     <select id="class_id" name="class_id" class="form-control">
                         <option value="" <?= ((int)($question['class_id'] ?? 0) === 0) ? 'selected' : '' ?>>-- Umum (Tanpa Kelas) --</option>
-                        <?php foreach (($classes ?? []) as $cls): ?>
-                            <option value="<?= (int)$cls['id'] ?>" <?= ((int)($question['class_id'] ?? 0) === (int)$cls['id']) ? 'selected' : '' ?>>
-                                <?= $e((string)($cls['name'] ?? '')) ?>
+                        <?php foreach (($classOptions ?? []) as $opt): ?>
+                            <option value="<?= (int)$opt['value'] ?>" <?= (int)($question['class_id'] ?? 0) > 0 && in_array((int)($question['class_id'] ?? 0), $opt['ids'], true) ? 'selected' : '' ?>>
+                                <?= $e($opt['label']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

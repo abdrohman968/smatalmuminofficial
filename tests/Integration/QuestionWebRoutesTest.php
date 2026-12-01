@@ -270,17 +270,63 @@ final class QuestionWebRoutesTest extends TestCase
             $this->router->dispatch($request);
             $output = ob_get_clean();
 
-            // Kelas sejajar tampil sebagai SATU opsi gabungan di dropdown kelas.
-            $groupLabel = "IMP A-{$suffix}, IMP B-{$suffix}";
+            // Kelas sejajar tampil sebagai SATU opsi berlabel nama jenjang
+            // (XCIX = jenjang 99), bukan dua pilihan terpisah.
             $this->assertSame(
                 1,
-                preg_match('/<option[^>]*>\s*' . preg_quote($groupLabel, '/') . '\s*<\/option>/', $output),
-                'Dropdown import harus menawarkan kelompok kelas sejajar sebagai satu opsi.'
+                preg_match('/<option[^>]*>\s*XCIX\s*<\/option>/', $output),
+                'Dropdown import harus menawarkan kelompok kelas sejajar sebagai satu opsi jenjang.'
             );
             $this->assertSame(
                 0,
                 preg_match('/<option[^>]*>\s*' . preg_quote("IMP B-{$suffix}", '/') . '\s*<\/option>/', $output),
                 'Kelas sejajar tidak boleh tampil sebagai opsi terpisah.'
+            );
+        } finally {
+            $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
+        }
+    }
+
+    public function testQuestionFormAndFolderFilterUseGradeGroupLabel(): void
+    {
+        // "Semuanya": form Buat Soal dan filter kelas di halaman akar Bank
+        // Soal juga memakai satu opsi berlabel jenjang untuk kelas sejajar.
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $insertClass = $this->db->prepare(
+            'INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, ?, ?, 1)'
+        );
+        $insertClass->execute(["FRM A-{$suffix}", '2099/2100', 99]);
+        $classA = (int)$this->db->lastInsertId();
+        $insertClass->execute(["FRM B-{$suffix}", '2099/2100', 99]);
+        $classB = (int)$this->db->lastInsertId();
+
+        try {
+            ob_start();
+            $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions/create']));
+            $createHtml = ob_get_clean();
+            $this->assertSame(
+                1,
+                preg_match('/<option[^>]*>\s*XCIX\s*<\/option>/', $createHtml),
+                'Form Buat Soal harus menawarkan opsi jenjang gabungan.'
+            );
+            $this->assertSame(
+                0,
+                preg_match('/<option[^>]*>\s*' . preg_quote("FRM B-{$suffix}", '/') . '\s*<\/option>/', $createHtml),
+                'Form Buat Soal tidak boleh menampilkan rombel terpisah.'
+            );
+
+            ob_start();
+            $this->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions']));
+            $foldersHtml = ob_get_clean();
+            $this->assertSame(
+                1,
+                preg_match('/<option[^>]*>\s*XCIX\s*<\/option>/', $foldersHtml),
+                'Filter kelas halaman akar Bank Soal harus memakai opsi jenjang gabungan.'
+            );
+            $this->assertSame(
+                0,
+                preg_match('/<option[^>]*>\s*' . preg_quote("FRM B-{$suffix}", '/') . '\s*<\/option>/', $foldersHtml),
+                'Filter kelas tidak boleh menampilkan rombel terpisah.'
             );
         } finally {
             $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
@@ -751,7 +797,8 @@ final class QuestionWebRoutesTest extends TestCase
         $qidB = (int)$this->db->lastInsertId();
 
         try {
-            // Halaman sub folder: kedua kelas sejajar tampil sebagai SATU folder.
+            // Halaman sub folder: kedua kelas sejajar tampil sebagai SATU
+            // folder berlabel nama jenjang (XCIX = jenjang 99).
             ob_start();
             $this->dispatch(new Request(
                 ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions'],
@@ -759,10 +806,16 @@ final class QuestionWebRoutesTest extends TestCase
             ));
             $foldersHtml = ob_get_clean();
             $this->assertStringContainsString(
-                "XII A-{$suffix}, XII B-{$suffix}",
+                'XCIX',
                 $foldersHtml,
-                'Kelas sejajar harus digabung menjadi satu sub folder.'
+                'Kelas sejajar harus digabung menjadi satu sub folder berlabel jenjang.'
             );
+            $this->assertStringNotContainsString(
+                "XII A-{$suffix}",
+                $foldersHtml,
+                'Nama rombel terpisah tidak boleh tampil di halaman sub folder.'
+            );
+            $this->assertStringNotContainsString("XII B-{$suffix}", $foldersHtml);
 
             // Menyaring satu kelas ikut menampilkan soal kelas sejajar lain.
             ob_start();

@@ -3,7 +3,7 @@ ob_start();
 /**
  * @var array $user
  * @var array<int, array<string, mixed>> $subjects
- * @var array<int, array<string, mixed>> $classes
+ * @var array<int, array<string, mixed>> $classOptions
  * @var int|null $prefill_subject_id
  * @var int|null $prefill_class_id
  * @var array<string, mixed>|null $import_error

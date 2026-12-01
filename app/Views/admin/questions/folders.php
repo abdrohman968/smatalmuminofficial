@@ -67,9 +67,9 @@ $typeAbbr = [
         </select>
         <select name="class_id" class="filter-select" aria-label="Filter kelas">
             <option value="">Semua Kelas</option>
-            <?php foreach ($classes as $classOption): ?>
-                <option value="<?= (int)$classOption['id'] ?>" <?= (int)($filters['class_id'] ?? 0) === (int)$classOption['id'] ? 'selected' : '' ?>>
-                    <?= htmlspecialchars((string)$classOption['name'], ENT_QUOTES, 'UTF-8') ?>
+            <?php foreach (($classOptions ?? []) as $opt): ?>
+                <option value="<?= (int)$opt['value'] ?>" <?= (int)($filters['class_id'] ?? 0) > 0 && in_array((int)($filters['class_id'] ?? 0), $opt['ids'], true) ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($opt['label'], ENT_QUOTES, 'UTF-8') ?>
                 </option>
             <?php endforeach; ?>
         </select>

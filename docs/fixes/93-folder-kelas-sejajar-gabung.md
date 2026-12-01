@@ -123,3 +123,36 @@ browser lokal menampilkan opsi `XII A, XII B` tunggal di dropdown import.
 - Commit Git: `63c21b4`
   `Fix 93b: gabungkan opsi kelas sejajar di dropdown import`.
 - Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
+
+## Lanjutan 93c — Semua pilihan kelas di menu soal berlabel nama jenjang
+
+Permintaan: "semuanya terapkan menjadi satu (kelas 'XII' saja) namun
+integrasi soal sesuai di menu Data Kelas" — semua pilihan kelas pada menu
+soal menampilkan SATU opsi per jenjang (mis. `XII`, bukan
+`XII A, XII B`), sementara data kelas dan penyimpanan soal tetap mengikuti
+menu Data Kelas (XII A dan XII B tetap ada sebagai record).
+
+Perubahan:
+
+- `QuestionController::gradeLabel()` — konversi jenjang ke angka romawi
+  (12 → XII, 99 → XCIX).
+- Label gabungan kini memakai nama jenjang bila kelompok berisi >1 kelas;
+  kelas tunggal tetap memakai nama kelasnya (mis. `XII-MIPA-1`).
+- Berlaku di: sub folder Bank Soal, pill daftar soal, judul halaman,
+  dropdown Import, dropdown form Buat/Edit Soal, dan filter kelas halaman
+  akar Bank Soal.
+- `groupedClassOptions(..., $preferredId)` — nilai opsi memakai kelas
+  tujuan (prefill) bila termasuk kelompok, sehingga edit soal tidak
+  memindahkan `class_id` secara diam-diam.
+- `subjectSummaries()` menerima filter `class_id` array (IN) agar filter
+  kelompok menemukan mapel yang terikat kelas saudara mana pun.
+- Form Buat/Edit Soal (`_form.php`) dan filter `folders.php` berpindah ke
+  opsi gabungan.
+
+Verifikasi: `php vendor/bin/phpunit` → `OK (411 tests, 2289 assertions)`;
+browser lokal: keempat titik (filter akar, sub folder, dropdown import,
+form buat soal) menampilkan `X`, `XI`, `XII` tunggal.
+
+Catatan: checkbox kelas pada form **Jadwal Ujian** tidak diubah — pemilihan
+peserta ujian tetap per rombel (Data Kelas), sesuai permintaan "integrasi
+soal sesuai di menu Data Kelas".
