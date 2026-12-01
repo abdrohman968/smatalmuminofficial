@@ -83,9 +83,9 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
                     <label class="field-label" for="retryClassId">Kelas</label>
                     <select id="retryClassId" name="class_id" class="form-control">
                         <option value="">-- Umum --</option>
-                        <?php foreach (($classes ?? []) as $cls): ?>
-                            <option value="<?= (int)$cls['id'] ?>" <?= $retryClassId === (int)$cls['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars((string)$cls['name'], ENT_QUOTES, 'UTF-8') ?>
+                        <?php foreach (($classOptions ?? []) as $opt): ?>
+                            <option value="<?= (int)$opt['value'] ?>" <?= in_array($retryClassId, $opt['ids'], true) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($opt['label'], ENT_QUOTES, 'UTF-8') ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -122,13 +122,13 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
                     <label for="import_class_id" class="field-label">Kelas <span class="muted">(opsional)</span></label>
                     <select id="import_class_id" name="class_id" class="form-control">
                         <option value="" <?= $prefillClassId === 0 ? 'selected' : '' ?>>-- Umum --</option>
-                        <?php foreach (($classes ?? []) as $cls): ?>
-                            <option value="<?= (int)$cls['id'] ?>" <?= $prefillClassId === (int)$cls['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars((string)$cls['name'], ENT_QUOTES, 'UTF-8') ?>
+                        <?php foreach (($classOptions ?? []) as $opt): ?>
+                            <option value="<?= (int)$opt['value'] ?>" <?= in_array($prefillClassId, $opt['ids'], true) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($opt['label'], ENT_QUOTES, 'UTF-8') ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="field-help">Sub-folder tujuan hasil import.</p>
+                    <p class="field-help">Sub-folder tujuan hasil import; kelas sejajar digabung jadi satu pilihan.</p>
                 </div>
             </div>
 

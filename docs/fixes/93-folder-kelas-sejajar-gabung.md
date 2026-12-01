@@ -88,3 +88,25 @@ digabung; tetap per kelas. Folder "Umum (Tanpa Kelas)" tidak berubah.
 
 - Branch `main`, commit `27b63d1` dengan pesan
   `Fix 93: gabungkan sub folder kelas sejajar dan bagikan soal ke bank pool rombel`.
+
+## Lanjutan 93b — Dropdown kelas di halaman Import ikut tergabung
+
+Masalah susulan: dropdown **Kelas** pada halaman Import (form utama dan
+form baca-ulang/retry) masih menampilkan kelas terpisah, padahal import
+sudah dijalankan dari folder gabungan.
+
+Perubahan:
+
+- `QuestionController::groupedClassOptions()` — opsi dropdown dikelompokkan
+  per jenjang + tahun ajaran; satu opsi berlabel gabungan (mis.
+  `XII A, XII B`) dengan nilai = id representatif (terkecil) dan seluruh
+  id anggota untuk pencocokan prefill.
+- `showImport()` mengirim `classOptions` (data `classes` lama dihapus karena
+  tidak terpakai).
+- `import.php` — kedua dropdown memakai opsi gabungan; help text
+  "kelas sejajar digabung jadi satu pilihan".
+- Tes baru `QuestionWebRoutesTest::testImportPageGroupsParallelClassOptions`
+  (kelas uji jenjang/tahun unik, membersihkan diri sendiri).
+
+Verifikasi: `php vendor/bin/phpunit` → `OK (410 tests, 2283 assertions)`;
+browser lokal menampilkan opsi `XII A, XII B` tunggal di dropdown import.

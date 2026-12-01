@@ -252,6 +252,41 @@ final class QuestionWebRoutesTest extends TestCase
         );
     }
 
+    public function testImportPageGroupsParallelClassOptions(): void
+    {
+        // Jenjang + tahun ajaran unik agar hanya pasangan ini yang bergabung.
+        $suffix = strtoupper(substr(uniqid(), -6));
+        $insertClass = $this->db->prepare(
+            'INSERT INTO classes (name, academic_year, grade_level, is_active) VALUES (?, ?, ?, 1)'
+        );
+        $insertClass->execute(["IMP A-{$suffix}", '2099/2100', 99]);
+        $classA = (int)$this->db->lastInsertId();
+        $insertClass->execute(["IMP B-{$suffix}", '2099/2100', 99]);
+        $classB = (int)$this->db->lastInsertId();
+
+        try {
+            ob_start();
+            $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/questions/import']);
+            $this->router->dispatch($request);
+            $output = ob_get_clean();
+
+            // Kelas sejajar tampil sebagai SATU opsi gabungan di dropdown kelas.
+            $groupLabel = "IMP A-{$suffix}, IMP B-{$suffix}";
+            $this->assertSame(
+                1,
+                preg_match('/<option[^>]*>\s*' . preg_quote($groupLabel, '/') . '\s*<\/option>/', $output),
+                'Dropdown import harus menawarkan kelompok kelas sejajar sebagai satu opsi.'
+            );
+            $this->assertSame(
+                0,
+                preg_match('/<option[^>]*>\s*' . preg_quote("IMP B-{$suffix}", '/') . '\s*<\/option>/', $output),
+                'Kelas sejajar tidak boleh tampil sebagai opsi terpisah.'
+            );
+        } finally {
+            $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
+        }
+    }
+
     public function testImportPreviewCancelKeepsSubjectPrefill(): void
     {
         $subject = $this->db->query('SELECT id, code FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetch(PDO::FETCH_ASSOC);

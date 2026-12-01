@@ -421,6 +421,49 @@ final class QuestionController
     }
 
     /**
+     * Opsi dropdown kelas untuk halaman import: kelas sejajar (jenjang +
+     * tahun ajaran sama) digabung menjadi SATU opsi berlabel gabungan, agar
+     * import cukup memilih satu kelompok — selaras dengan sub folder gabungan.
+     *
+     * Nilai opsi memakai id kelas terkecil dalam kelompok (representatif);
+     * prefill dianggap cocok bila id-nya termasuk anggota kelompok.
+     *
+     * @param array<int, array<string, mixed>> $classes
+     * @return array<int, array{value:int, label:string, ids: array<int, int>}>
+     */
+    private function groupedClassOptions(array $classes): array
+    {
+        $groups = [];
+        foreach ($classes as $class) {
+            $classId = (int)$class['id'];
+            $grade = (int)($class['grade_level'] ?? 0);
+            $year = trim((string)($class['academic_year'] ?? ''));
+            $key = ($grade > 0 && $year !== '') ? "g:{$grade}:{$year}" : 'c:' . $classId;
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = ['ids' => [], 'names' => []];
+            }
+            $groups[$key]['ids'][] = $classId;
+            $groups[$key]['names'][] = (string)$class['name'];
+        }
+
+        $options = [];
+        foreach ($groups as $group) {
+            $ids = $group['ids'];
+            sort($ids, SORT_NUMERIC);
+            $names = $group['names'];
+            sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+            $options[] = [
+                'value' => min($ids),
+                'label' => implode(', ', $names),
+                'ids' => $ids,
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
      * Mapel nonaktif tetap tampil di form edit bila soal masih memakainya.
      *
      * @return array<int, array<string, mixed>>
@@ -949,7 +992,7 @@ final class QuestionController
         Response::view('admin/questions/import', [
             'user' => $user,
             'subjects' => $this->subjects->allActive(),
-            'classes' => $this->classOptionsForPrefill($prefillClassId),
+            'classOptions' => $this->groupedClassOptions($this->classOptionsForPrefill($prefillClassId)),
             'prefill_subject_id' => $prefillSubjectId > 0 ? $prefillSubjectId : null,
             'prefill_class_id' => $prefillClassId > 0 ? $prefillClassId : null,
             'import_error' => $importError,
