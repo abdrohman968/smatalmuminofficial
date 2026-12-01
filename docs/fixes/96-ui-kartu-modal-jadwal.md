@@ -1,7 +1,7 @@
 # Fix 96 — Penyempurnaan UI Kartu & Modal Jadwal Ujian
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 15:36 WIB).
 Ruang lingkup: `_form_fields.php`, `_token_modal.php`, `exams/index.php`,
 `ExamController`, support baru `SubjectLabel`, tiga view label mapel,
 `app.css`, cache-buster, dan perbaruan tes.
@@ -82,3 +82,16 @@ Tanpa migrasi database, tanpa perubahan data.
   lalu mengedit Waktu Tutup secara manual setelahnya (edit manual tidak
   ditimpa sampai Buka/Durasi disentuh lagi).
 - Klik-salin bergantung Clipboard API; fallback `execCommand` tersedia.
+
+## Deploy produksi & Commit Git
+
+- Commit: `a2766a0`.
+- Deploy: 1 Desember 2026, 15:36 WIB, **11/11 SHA-256 MATCH** (2 berkas baru
+  tanpa versi lama: `SubjectLabel.php`, sisanya backup ke
+  `storage/backups/manual/*20261201-*.bak`).
+- Berkas unggah: `SubjectLabel.php`, `ExamController.php`, `_form_fields.php`,
+  `_token_modal.php`, `exams/index.php`, `reports/results.php`,
+  `_subject_checkboxes.php`, `_subject_options.php`, `layouts/admin.php`,
+  `layouts/student.php`, `public/assets/css/app.css`.
+- `GET /health` → `200 {"status":"ok"}`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
