@@ -50,6 +50,36 @@ final class ExamController
             $examRow['token_meta'] = $tokenInfo;
         }
         unset($examRow);
+
+        // Rincian jumlah soal per tipe untuk kartu jadwal (mis. Pilgan 30 · Esai 5).
+        $examIds = array_values(array_map('intval', array_column($pagination['data'], 'id')));
+        $typeCounts = [];
+        if ($examIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($examIds), '?'));
+            $typeStmt = $this->db->prepare(
+                "SELECT pq.exam_id, q.question_type, COUNT(*) AS qty
+                 FROM exam_question_pool pq
+                 JOIN questions q ON q.id = pq.question_id
+                 WHERE pq.exam_id IN ({$placeholders})
+                 GROUP BY pq.exam_id, q.question_type"
+            );
+            $typeStmt->execute($examIds);
+            foreach ($typeStmt->fetchAll(PDO::FETCH_ASSOC) as $countRow) {
+                $typeCounts[(int)$countRow['exam_id']][(string)$countRow['question_type']] = (int)$countRow['qty'];
+            }
+        }
+        foreach ($pagination['data'] as &$examRow) {
+            $counts = $typeCounts[(int)$examRow['id']] ?? [];
+            if ($counts !== []) {
+                uksort($counts, static function (string $a, string $b): int {
+                    return (\App\Support\QuestionTypes::SORT_ORDER[$a] ?? 99)
+                        <=> (\App\Support\QuestionTypes::SORT_ORDER[$b] ?? 99);
+                });
+            }
+            $examRow['question_type_counts'] = $counts;
+        }
+        unset($examRow);
+
         $allSubjects = $this->subjects->allActive();
         if ($scopedSubjectIds !== null) {
             $allSubjects = array_values(array_filter(

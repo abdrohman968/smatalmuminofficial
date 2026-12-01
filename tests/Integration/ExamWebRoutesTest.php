@@ -247,6 +247,47 @@ final class ExamWebRoutesTest extends TestCase
         // Waktu Tutup dihitung otomatis dari Buka + Durasi.
         $this->assertStringContainsString('data-exam-form="create"', $output);
         $this->assertStringContainsString('grid.dataset.timeCalc', $output);
+        // Modal jadwal memakai lebar is-lg (760px), bukan is-xl (840px).
+        $this->assertStringContainsString('class="modal is-lg"', $output);
+        $this->assertStringNotContainsString('modal is-xl', $output);
+    }
+
+    public function testExamCardShowsQuestionTypeBreakdown(): void
+    {
+        $subjectId = $this->createScopeSubject('TypeBreak');
+        $adminId = (int)($_SESSION['user']['id'] ?? 0);
+
+        $insertQ = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, ?, ?, 1.00, 1)"
+        );
+        for ($i = 1; $i <= 2; $i++) {
+            $insertQ->execute([$subjectId, $adminId, 'single_choice', "Soal Rincian Pilgan {$i}"]);
+            $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+        }
+        $insertQ->execute([$subjectId, $adminId, 'essay', 'Soal Rincian Esai 1']);
+        $this->dedupeQuestionIds[] = (int)$this->db->lastInsertId();
+
+        $title = 'Ujian Rincian Tipe ' . strtoupper(substr(uniqid(), -6));
+        $body = $this->examStoreBody($subjectId, $title);
+        $body['opens_at'] = '2030-01-01 00:00';
+        $body['closes_at'] = '2035-12-31 23:59';
+        $this->dispatch($this->post('/admin/exams', $body));
+
+        $examStmt = $this->db->prepare('SELECT id FROM exams WHERE title = ? ORDER BY id DESC LIMIT 1');
+        $examStmt->execute([$title]);
+        $examId = (int)$examStmt->fetchColumn();
+        $this->createdExamId = $examId;
+        $this->assertGreaterThan(0, $examId);
+
+        $html = $this->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/exams'],
+            ['search' => $title]
+        ));
+
+        // Kartu menampilkan rincian jumlah soal per tipe (Pilgan dulu, lalu Esai).
+        $this->assertStringContainsString('Pilgan 2', $html, 'Kartu harus menampilkan jumlah soal pilihan ganda.');
+        $this->assertStringContainsString('Esai 1', $html, 'Kartu harus menampilkan jumlah soal esai.');
     }
 
     public function testBrowserTitleFollowsActiveMenu(): void

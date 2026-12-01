@@ -20,7 +20,7 @@ $locked = $hardLocked;
 $fieldPrefix = 'exam' . $examId; // ID unik per modal agar tidak duplikat di satu halaman
 ?>
 <div id="modalEditExam<?= $examId ?>" class="modal-backdrop">
-    <div class="modal is-xl">
+    <div class="modal is-lg">
         <div class="modal-header">
             <h3>Edit Jadwal Ujian</h3>
             <button type="button" class="modal-close" onclick="closeModal('modalEditExam<?= $examId ?>')" aria-label="Tutup">&times;</button>

@@ -138,7 +138,18 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                     </div>
                     <div class="exam-card-row">
                         <span class="exam-card-label">Soal</span>
-                        <span class="exam-card-value"><?= $questionsCount ?> butir</span>
+                        <span class="exam-card-value">
+                            <?= $questionsCount ?> butir
+                            <?php if (!empty($exam['question_type_counts'])): ?>
+                                <span class="exam-card-typebreakdown"><?php
+                                    $breakdown = [];
+                                    foreach ($exam['question_type_counts'] as $typeKey => $typeQty) {
+                                        $breakdown[] = \App\Support\QuestionTypes::shortLabel($typeKey) . ' ' . $typeQty;
+                                    }
+                                    echo htmlspecialchars(implode(' · ', $breakdown), ENT_QUOTES, 'UTF-8');
+                                ?></span>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <div class="exam-card-row">
                         <span class="exam-card-label">Token</span>
@@ -262,7 +273,7 @@ $publishedLocked = false;
 $fieldPrefix = 'exam';
 ?>
 <div id="modalCreateExam" class="modal-backdrop">
-    <div class="modal is-xl">
+    <div class="modal is-lg">
         <div class="modal-header">
             <h3>Buat Jadwal Ujian Baru</h3>
             <button type="button" class="modal-close" onclick="closeModal('modalCreateExam')" aria-label="Tutup">&times;</button>

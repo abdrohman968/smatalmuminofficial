@@ -1337,11 +1337,12 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 
 .exam-card-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: 12px;
+    padding: 10px 16px;
     background: linear-gradient(135deg, var(--brand-700), var(--brand-900));
+    border-bottom: 1px solid rgb(255 255 255 / 14%);
 }
 .exam-card.is-inactive .exam-card-head {
     /* Abu-abu gelap agar teks putih di atasnya tetap >= 4.5:1 */
@@ -1350,15 +1351,15 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-card-heading {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     min-width: 0;
 }
 .exam-card-title {
     color: #fff;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 800;
     letter-spacing: -0.01em;
-    line-height: 1.25;
+    line-height: 1.3;
     text-decoration: none;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1367,7 +1368,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-card-title:hover { color: #e7f4ec; }
 .exam-card-subject {
     color: #e3f2ea;
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 600;
     line-height: 1.35;
     overflow: hidden;
@@ -1376,7 +1377,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 }
 .exam-card-classes {
     color: #edf6f1;
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 600;
     line-height: 1.35;
     overflow: hidden;
@@ -1453,6 +1454,15 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     font-weight: 700;
     letter-spacing: .08em;
 }
+/* Rincian jumlah soal per tipe pada kartu jadwal (Pilgan 30 · Esai 5). */
+.exam-card-typebreakdown {
+    display: block;
+    margin-top: 1px;
+    color: #6b7480;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.4;
+}
 .exam-token-chip {
     display: inline-flex;
     align-items: center;
@@ -1515,7 +1525,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-card-btn.is-edit:hover { background: #e08c06; color: #3f2a00; }
 .exam-card-btn.is-delete { background: #dc2626; color: #fff; }
 .exam-card-btn.is-delete:hover { background: #b91c1c; color: #fff; }
-.exam-card-status-form { display: flex; margin: 0 14px 8px; }
+.exam-card-status-form { display: flex; margin: 10px 14px 10px; }
 .exam-card-publish-hint { margin: 0 14px 8px; font-size: 11.5px; color: var(--ink-500); }
 .exam-card-btn.is-publish { background: #e3f7ee; color: #047857; }
 .exam-card-btn.is-publish:hover { background: #cceedd; color: #046449; }
@@ -1532,8 +1542,20 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     margin-bottom: 0;
 }
 .exam-modal-body .section-head { margin-bottom: 5px; }
-.exam-modal-body .section-head h2 { font-size: 13px; }
-.exam-modal-body .form-panel { padding: 8px 10px; border-radius: var(--radius-sm); }
+.exam-modal-body .section-head h2 {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: #4b5563;
+}
+/* Panel flat modern: tanpa border baku, latar lembut — tampilan lebih padat
+   dan tidak kaku dibanding form-panel berbingkai. */
+.exam-modal-body .form-panel {
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #f5f7f6;
+}
 .exam-modal-body .grid-2,
 .exam-modal-body .grid-3,
 .exam-modal-body .grid-4 { gap: 8px 10px; align-items: start; }
@@ -1549,7 +1571,9 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-modal-body textarea.form-control { min-height: 60px; }
 .exam-modal-body .check-inline-grid { gap: 6px 10px; margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .exam-modal-body .check-inline-grid--compact { grid-template-columns: repeat(1, minmax(0, 1fr)); }
-.exam-modal-body .check-inline { font-size: 11.5px; }
+.exam-modal-body .check-inline {
+    font-size: 11px;
+}
 .exam-modal-body .check-inline-grid--scroll { max-height: 118px; }
 .exam-modal-body .form-group { margin-bottom: 0; }
 .exam-setting-grid { align-items: end; }
@@ -1583,7 +1607,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     grid-column: span 1;
 }
 .exam-modal-body .exam-form-grid > .form-section:last-child .check-inline-grid--scroll {
-    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
     max-height: none;
     overflow: visible;
 }
