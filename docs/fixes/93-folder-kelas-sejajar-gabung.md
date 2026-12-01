@@ -110,3 +110,16 @@ Perubahan:
 
 Verifikasi: `php vendor/bin/phpunit` → `OK (410 tests, 2283 assertions)`;
 browser lokal menampilkan opsi `XII A, XII B` tunggal di dropdown import.
+
+### Deploy produksi 93b
+
+- Waktu: 1 Desember 2026, 10:00 WIB, via FTP ke `public_html`.
+- Dua berkas diunggah (`QuestionController.php`, `import.php`); backup lama
+  ke `storage/backups/manual/*20261201-1000*.bak`.
+- Verifikasi SHA-256 lokal = produksi: **2/2 MATCH**:
+  - `QuestionController.php` → `7E6BF7A7730838B71D0945725054B64D7EC3640628B5ADEF6FEAB360D98B1879`
+  - `import.php` → `CFB3F92009086F30CA5062CABFFC1D67EBEFE15C2BAE09C047B607C5228C8132`
+- `GET /health` → `200 {"status":"ok"}`.
+- Commit Git: `63c21b4`
+  `Fix 93b: gabungkan opsi kelas sejajar di dropdown import`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
