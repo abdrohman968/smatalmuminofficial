@@ -5,6 +5,9 @@
 **Status:** Selesai. Tidak ada migrasi database dan tidak ada route lama yang dihapus.
 **Cache-buster:** `20261127p` pada layout admin dan siswa, menggantikan `20261127o`.
 
+> Catatan arsip: catatan Fix 40 (cakupan header sub folder saja) sudah digabung
+> ke sini dan dihapus. Fix 41 adalah aturan final untuk seluruh tabel.
+
 ## Design Read
 
 ENERGY 1 / RHYTHM 1 / MOTION 1. Ukuran header dan isi tabel disamakan di semua menu memakai skala design system yang sudah ada, tanpa menambah elemen visual baru.

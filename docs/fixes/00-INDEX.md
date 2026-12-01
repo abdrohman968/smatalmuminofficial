@@ -1,7 +1,9 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (336 tests, 1941 assertions).
+Status: Selesai, seluruh suite pengujian lulus (416 tests, 2319 assertions).
+Catatan: dokumen instruksi `P2.2.md` sudah diarsipkan; aturan finalnya ada di
+Fix 90, Fix 91, dan `DEPLOY.md`.
 
 Fase 0 berisi perbaikan bug fungsional nyata dan celah otorisasi yang ditemukan
 pada audit penuh platform (website sekolah + PPDB/SPMB + CBT). Setiap perbaikan
@@ -50,7 +52,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 37 | [37-auto-format-rumus-dan-arab-saat-import.md](37-auto-format-rumus-dan-arab-saat-import.md) | Rumus MTK/IPA dan teks Arab terbaca otomatis saat import tanpa petunjuk baru: teks polos jadi HTML aman, Arab dapat arah tulis, kunci jawaban rumus tetap cocok; cache-buster `20261127m` | `MathText.php`, `HtmlSanitizer.php`, `QuestionImportService.php`, `DocxReader.php`, `GradingService.php`, `app.css`, tes |
 | 38 | [38-audit-lihat-edit-soal.md](38-audit-lihat-edit-soal.md) | Audit Lihat/Edit Soal: rumus terbaca di daftar, pembahasan tampil di pratinjau, draf edit tidak menimpa identitas atau bocor, mapel/kelas nonaktif tetap terpilih, area sentuh 44 px; cache-buster `20261127n` | `HtmlSanitizer.php`, `GradingService.php`, `QuestionController.php`, `_preview_modal.php`, `index.php`, `edit.php`, `app.css`, tes |
 | 39 | [39-sembunyikan-folder-umum-kosong.md](39-sembunyikan-folder-umum-kosong.md) | Folder `Umum (Tanpa Kelas)` tidak muncul saat kosong, tetap muncul saat masih menyimpan soal tanpa kelas; cache-buster `20261127n` saat itu | `QuestionController.php`, `QuestionWebRoutesTest.php` |
-| 40 | [40-ukuran-font-header-tabel-sub-folder.md](40-ukuran-font-header-tabel-sub-folder.md) | Header tabel sub folder Bank Soal naik dari 10 px menjadi 12 px, cakupan scoped, cache-buster `20261127o`, diperluas di Fix 41 | `app.css`, layout admin, layout siswa |
+| 40 | diarsipkan → [41-font-tabel-semua-menu.md](41-font-tabel-semua-menu.md) | Header tabel sub folder Bank Soal naik dari 10 px menjadi 12 px; cakupan scoped ini sudah digabung ke Fix 41 | `app.css`, layout admin, layout siswa |
 | 41 | [41-font-tabel-semua-menu.md](41-font-tabel-semua-menu.md) | Ukuran font tabel dinaikkan di semua menu: isi 13,5 px dan header 12 px, termasuk ponsel dan tabel integritas; cache-buster `20261127p` | `app.css`, layout admin, layout siswa |
 | 42 | [42-modal-jadwal-ujian-padat-rapih.md](42-modal-jadwal-ujian-padat-rapih.md) | Modal Jadwal Ujian dipadatkan jadi grid tiga kolom, reset `$locked`/`$fieldPrefix` agar form create tidak disable, area sentuh 44 px di ponsel; cache-buster `20261127q` | `index.php`, `_form_fields.php`, `app.css`, layout admin, layout siswa, `ExamWebRoutesTest` |
 | 43 | [43-audit-jadwal-ujian-validasi-dan-pengamanan.md](43-audit-jadwal-ujian-validasi-dan-pengamanan.md) | Sisa 13 temuan audit Jadwal Ujian: validasi kelas/batas server, publish aman, token hanya tampil sekali, rate-limit tebakan, guard sesi aktif antar-TOR, rotasi transaksional, status kedaluwarsa, audit token awal | `ExamController.php`, `ExamRepository.php`, `ExamService.php`, `TokenService.php`, `StudentExamController.php`, `TokenAttemptLimiter.php`, views exams, tes |
@@ -79,7 +81,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 70 | [70-format-template-excel-word-diperbarui.md](70-format-template-excel-word-diperbarui.md) | Template Word bawaan memakai format tanpa penanda tipe (halaman 1 petunjuk, halaman 2 area soal, 6 contoh otomatis); petunjuk Excel menambahkan deteksi otomatis untuk kolom `tipe_soal` | `WordQuestionImportService.php`, `QuestionImportService.php`, tes import |
 | 71 | [71-opsi-jawaban-word-mengikuti-huruf-asli.md](71-opsi-jawaban-word-mengikuti-huruf-asli.md) | Opsi Word tidak lagi diberi huruf ulang atau kehilangan karakter awal: huruf asli dipertahankan, numbering otomatis Word terbaca utuh, huruf ganda memunculkan peringatan | `WordQuestionImportService.php`, tes import |
 | 72 | [72-tampilan-pratinjau-import.md](72-tampilan-pratinjau-import.md) | Pratinjau import disusun ulang sebagai ringkasan keputusan: metrik tiga kolom, meter validasi, panel catatan, header tabel, opsi berkunci, dan kartu konfirmasi; semua inline style dihapus, area sentuh ponsel 44 px, cache-buster CSS `20261130a` | `import_preview.php`, `app.css`, layout, tes pratinjau |
-| 73 | [73-tampilan-bank-soal-pilih-kelas.md](73-tampilan-bank-soal-pilih-kelas.md) | Halaman mapel Bank Soal kembali memakai tombol `Buat Soal Baru` dan dropdown `Pilih Kelas`; tabel subfolder dan menu `Lihat/Edit Soal` tetap ada, cache-buster CSS `20261130b` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
+| 73 | diarsipkan → [74-halaman-mapel-bank-soal-disederhanakan.md](74-halaman-mapel-bank-soal-disederhanakan.md) | Versi antara: tombol `Buat Soal Baru` dan dropdown `Pilih Kelas`; kontrol dropdown sudah dihapus di Fix 74 | `class_folders.php`, `app.css`, layout, tes Bank Soal |
 | 74 | [74-halaman-mapel-bank-soal-disederhanakan.md](74-halaman-mapel-bank-soal-disederhanakan.md) | Halaman mapel Bank Soal disederhanakan: meta dan deskripsi mapel, ringkasan `Total soal`/`Soal aktif`/`Sub folder terisi`, `Lihat semua soal`, dan `Pilih Kelas` dihapus; `Buat Soal Baru` dan tabel subfolder tetap ada, cache-buster CSS `20261130c` | `class_folders.php`, `app.css`, layout, tes Bank Soal |
 | 75 | [75-pernyataan-bernomor-tidak-jadi-soal-baru.md](75-pernyataan-bernomor-tidak-jadi-soal-baru.md) | Daftar pernyataan bernomor setelah kalimat `Perhatikan Pernyataan berikut!` tidak lagi dipecah menjadi soal baru; seluruh butir masuk satu batang soal beserta opsi dan kuncinya | `WordQuestionImportService.php`, tes import Word |
 | 76 | [76-redirect-import-ke-kelas-tujuan.md](76-redirect-import-ke-kelas-tujuan.md) | Setelah import berhasil, aplikasi diarahkan ke daftar soal kelas tujuan atau ke sub folder mapel, bukan ke dashboard Bank Soal | `QuestionController.php`, dua service import, tes route |
@@ -104,7 +106,7 @@ memiliki satu file catatan tersendiri di folder ini.
 | 95 | [95-kartu-jadwal-token-modal.md](95-kartu-jadwal-token-modal.md) | Kartu jadwal: 4 ikon pintasan dipangkas jadi 1 (token→modal); alokasi via judul kartu, monitoring via sidebar, rekap via dropdown "Buka Rekap Ujian" di Hasil Ujian. Modal token sederhana (token + Salin + Token Baru/Terbitkan), redirect ke daftar jadwal. Terdeploy 1 Des 2026. | `exams/index.php`, `_token_modal.php`, `ExamController`, `ReportController`, `results.php`, tes |
 | 96 | [96-ui-kartu-modal-jadwal.md](96-ui-kartu-modal-jadwal.md) | Penyempurnaan UI jadwal: baris token kartu = klik-salin langsung; modal token padat + info masa berlaku/pemakaian; label mapel tanpa kode dobel (`SubjectLabel`); Waktu Tutup otomatis Buka+Durasi; layout Pengaturan satu baris, Batas berdampingan, Kelas rapat. Cache-buster `20261201b`. Terdeploy 1 Des 2026. | `_form_fields.php`, `_token_modal.php`, `exams/index.php`, `ExamController`, `SubjectLabel.php`, `app.css`, layouts, tes |
 | 97 | [97-judul-tab-menu-aktif.md](97-judul-tab-menu-aktif.md) | Judul tab browser dinamis `{Menu} \| {Nama Aplikasi}` mengikuti `$activeMenu` (peta 33 kunci di layout admin + 4 di student); perbaiki clobber `$title` di loop kartu jadwal. Halaman auth/error sudah memakai pola serupa. Terdeploy 1 Des 2026. | `layouts/admin.php`, `layouts/student.php`, `exams/index.php`, tes |
-| 98 | [98-modal-kartu-jadwal-rapi.md](98-modal-kartu-jadwal-rapi.md) | Putaran 2 UI jadwal: modal create/edit `is-lg` 760px + panel flat modern; header kartu teks besar & ikon kunci rata tengah; jarak tombol status seimbang; kartu baris Soal menampilkan rincian per tipe (Pilgan 3 · Benar/Salah 1 · Esai 1). Cache-buster `20261201c`. | `ExamController`, `exams/index.php`, `_edit_modal.php`, `app.css`, layouts, tes |
+| 98 | [98-modal-kartu-jadwal-rapi.md](98-modal-kartu-jadwal-rapi.md) | Putaran 2 UI jadwal: modal create/edit `is-lg` 760px + panel flat modern; header kartu teks besar & ikon kunci rata tengah; jarak tombol status seimbang; kartu baris Soal menampilkan rincian per tipe (Pilgan 3 · Benar/Salah 1 · Esai 1). Cache-buster `20261201c`. Terdeploy 1 Des 2026. | `ExamController`, `exams/index.php`, `_edit_modal.php`, `app.css`, layouts, tes |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 
@@ -302,7 +304,8 @@ memiliki satu file catatan tersendiri di folder ini.
 
 ## Hasil Verifikasi
 
-`php vendor/bin/phpunit` → `OK (333 tests, 1932 assertions)`, exit code 0.
+`php vendor/bin/phpunit` → `OK (333 tests, 1932 assertions)`, exit code 0
+(snapshot saat fase ini; status terbaru ada di header).
 `php bin/console migrate:status` → `UP-TO-DATE` dengan 11 migrasi terapan.
 
 Migrasi baru yang wajib dipakai sebelum rilis:

@@ -1,5 +1,9 @@
 # Fix 74 - Halaman mapel Bank Soal disederhanakan
 
+> Catatan arsip: catatan Fix 73 (versi antara yang menambahkan `Pilih Kelas`)
+> sudah digabung ke sini dan dihapus. Fix 74 adalah status final halaman mapel
+> Bank Soal.
+
 ## Masalah
 
 Hasil Fix 73 menambahkan ringkasan dan dropdown `Pilih Kelas` di halaman

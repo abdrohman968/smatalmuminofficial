@@ -119,6 +119,27 @@ dan dua admin yang mengimpor batch identik bersamaan bisa menggandakan soal.
     teardown stability
 - Paket ini bersama Fix 90 (`c534747`) dan pembersihan dokumen (`01d05ab`).
 
+## Aturan tetap (dari dokumen P2.2 yang diarsipkan)
+
+Dokumen instruksi `P2.2.md` sudah diarsipkan karena seluruh tahapnya
+terimplementasi dan terdeploy di Fix 90/91. Aturan berikut tetap berlaku:
+
+- Tidak ada migrasi database, `ALTER TABLE`, atau unique index untuk paket P2.2.
+- Satu nomor soal utama pada dokumen harus tetap menjadi satu soal utama;
+  opsi, pasangan menjodohkan, dan item pengurutan tidak dihitung sebagai soal baru.
+- Word (.docx) adalah jalur utama; Excel/CSV tetap menjadi alternatif.
+- Baris yang tidak terbaca atau parsial tetap muncul di pratinjau dengan status
+  **Perlu perbaikan** dan dapat diedit manual, bukan dibuang diam-diam.
+- Deteksi duplikat berjalan saat pratinjau dan saat commit; duplikat dilewati
+  dan jumlahnya dilaporkan, tanpa menimpa soal existing.
+- Lingkup duplikat adalah `grade_level + academic_year` (atau `umum`), bukan
+  `class_id` rombel; `QuestionFingerprint` untuk pool ujian tidak diubah.
+- `GET_LOCK`/`RELEASE_LOCK` dilepas di `finally`; kegagalan lock menghasilkan 409.
+- Rombel paralel yang memakai bank soal sama tetap menerima 45 butir unik,
+  bukan 135; pool dan sesi lama tidak ditulis ulang.
+- Jangan mengubah soal existing, jawaban, nilai, snapshot, atau riwayat siswa,
+  dan jangan mengganggu CBT, monitoring, penilaian, maupun laporan.
+
 ## Risiko yang Tersisa
 
 - Gambar yang tidak dapat dibaca hanya menghasilkan peringatan manual; baris

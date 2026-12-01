@@ -113,6 +113,12 @@ Panduan penjadwalan Windows, salinan offsite, verifikasi, dan restore ada di
 [`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md). Repo GitHub bersifat public,
 jadi jangan pernah mengunggah bundled `.sql` atau `.zip` ke sana.
 
+> **Status terkini (1 Desember 2026, setelah Fix 98):** `php vendor/bin/phpunit`
+> → `OK (416 tests, 2319 assertions)`; `php bin/console migrate:status` =
+> `UP-TO-DATE`; cache-buster aktif `app.css?v=20261201c` dan
+> `app.js?v=20261129a` di layout admin dan siswa. Angka dan cache-buster pada
+> catatan rilis di bawah adalah snapshot pada saat rilis tersebut.
+
 ### Catatan rilis CBT/Ujian (27 November 2026)
 
 Paket perubahan CBT/Ujian tercatat di
@@ -124,7 +130,8 @@ merangkum penyesuaian kartu Bank Soal jadi 3 kolom. Sebelum unggah, pastikan:
 - migrasi wajib `2026_11_27_000070_drop_session_option_source_fk.php`,
   `2026_11_29_000071_add_monitoring_session_indexes.php`,
   `2026_11_29_000072_store_local_timezone.php`, dan
-  `2026_11_29_000073_remove_empty_seeded_class.php` ikut, lalu
+  `2026_11_29_000073_remove_empty_seeded_class.php`, dan
+  `2026_11_29_000074_rename_default_major_to_umum.php` ikut, lalu
   `php bin/console migrate:status` kembali `UP-TO-DATE`;
 - `php vendor/bin/phpunit` lulus (`OK (336 tests, 1941 assertions)`);
 - cache-buster aset `app.css?v=20261130e` dan `app.js?v=20261129a` sudah
@@ -167,7 +174,8 @@ Sebelum unggah berikutnya, pastikan:
 
 - tidak ada migrasi baru pada paket ini (`migrate:status` tetap `UP-TO-DATE`);
 - `php vendor/bin/phpunit` lulus (`OK (406 tests, 2267 assertions)`);
-- cache-buster terbaru `app.css?v=20261201a` di layout admin dan siswa;
+- cache-buster pada saat rilis ini `app.css?v=20261201a` (lihat status terkini
+  di atas untuk versi aktif) di layout admin dan siswa;
 - route baru `POST /admin/questions/import/batch/{batch}/row/{index}/edit`
   ikut terdeploy bersama `QuestionImportBatchHelper.php`,
   `QuestionImportDuplicateDetector.php`, dan `QuestionImportFingerprint.php`
@@ -185,6 +193,15 @@ Sebelum unggah berikutnya, pastikan:
   sederhana: Salin + Token Baru); rekap per ujian lewat dropdown di
   Hasil Ujian.
 
+### Catatan rilis 1 Desember 2026 (Fix 98, lanjutan)
+
+Detail lengkap ada di
+[`docs/fixes/98-modal-kartu-jadwal-rapi.md`](docs/fixes/98-modal-kartu-jadwal-rapi.md).
+Modal create/edit jadwal memakai `is-lg` 760px dengan panel flat, header kartu
+lebih besar dan rata tengah, serta baris **Soal** menampilkan rincian per tipe.
+Commit `a33158a`; deploy 1 Desember 2026 18:34 WIB dengan 6/6 SHA-256 MATCH
+dan `GET /health` 200. Cache-buster `app.css?v=20261201c`.
+
 ## 8. Cek Fungsi (checklist hari-H)
 
 - [ ] `/health` mengembalikan 200 `{"status":"ok"}`
@@ -198,7 +215,7 @@ Sebelum unggah berikutnya, pastikan:
 - [ ] Bank Soal: folder `Umum (Tanpa Kelas)` kosong tidak tampil, dan bila ada soal tanpa kelas folder itu masih bisa dibuka
 - [ ] Bank Soal: halaman mapel hanya memuat `Buat Soal Baru` dan tabel subfolder; ringkasan, meta mapel, `Lihat semua soal`, dan `Pilih Kelas` tidak tampil, `Lihat/Edit Soal` tetap tersedia
 - [ ] Semua menu: header tabel terbaca 12 px dan isi tabel 13,5 px, termasuk pada layar ponsel
-- [ ] Aset memakai `app.css?v=20261130e` dan `app.js?v=20261129a` di layout admin dan siswa
+- [ ] Aset memakai `app.css?v=20261201c` dan `app.js?v=20261129a` di layout admin dan siswa
 - [ ] Jadwal Ujian menampilkan 3 kartu per baris dengan tinggi seperti kartu Bank Soal, dan paginasi 12 kartu per halaman tetap berfungsi (catatan `84`)
 - [ ] Saat checkbox soal dicentang, bilah aksi mengambang di tengah bawah layar tanpa menggeser tabel; pilihan dibatalkan membuat bilah hilang (catatan `77`)
 - [ ] Impor soal berhasil diarahkan ke daftar soal kelas tujuan, atau ke sub folder mapel bila tidak memilih kelas, bukan ke dashboard Bank Soal
