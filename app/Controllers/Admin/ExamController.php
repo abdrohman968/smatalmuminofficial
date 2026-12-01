@@ -45,7 +45,9 @@ final class ExamController
 
         $pagination = $this->exams->paginate($page, 12, $search, $subjectId, $status, null, $scopedSubjectIds);
         foreach ($pagination['data'] as &$examRow) {
-            $examRow['active_token'] = $this->activeToken((int)$examRow['id']);
+            $tokenInfo = $this->activeTokenInfo((int)$examRow['id']);
+            $examRow['active_token'] = $tokenInfo['plain'] ?? null;
+            $examRow['token_meta'] = $tokenInfo;
         }
         unset($examRow);
         $allSubjects = $this->subjects->allActive();
@@ -254,18 +256,33 @@ final class ExamController
         return $pool;
     }
 
-    private function activeToken(int $examId): ?string
+    /**
+     * Token aktif beserta metanya (masa berlaku & pemakaian) untuk kartu
+     * jadwal dan modal token.
+     *
+     * @return array{plain:?string, expires_at:?string, usage_limit:?int, usage_count:int}|null
+     */
+    private function activeTokenInfo(int $examId): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT token_encrypted FROM exam_tokens
+            "SELECT token_encrypted, expires_at, usage_limit, usage_count FROM exam_tokens
              WHERE exam_id = ? AND status = 'active'
              AND (expires_at IS NULL OR expires_at > NOW())
              AND (usage_limit IS NULL OR usage_count < usage_limit)
              ORDER BY id DESC LIMIT 1"
         );
         $stmt->execute([$examId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return null;
+        }
 
-        return Crypto::decrypt($stmt->fetchColumn() ?: null);
+        return [
+            'plain' => Crypto::decrypt($row['token_encrypted'] ?: null),
+            'expires_at' => $row['expires_at'] !== null ? (string)$row['expires_at'] : null,
+            'usage_limit' => $row['usage_limit'] !== null ? (int)$row['usage_limit'] : null,
+            'usage_count' => (int)$row['usage_count'],
+        ];
     }
 
     public function showEdit(Request $request, string $id): void

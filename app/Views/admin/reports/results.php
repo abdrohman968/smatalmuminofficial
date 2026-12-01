@@ -55,7 +55,7 @@ ob_start();
         <select name="subject_id" class="filter-select" aria-label="Filter mapel">
             <option value="">Semua Mapel</option>
             <?php foreach ($subjects as $subject): ?>
-                <option value="<?= (int)$subject['id'] ?>" <?= (string)$subject['id'] === $filters['subject_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$subject['code'] . ' - ' . (string)$subject['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                <option value="<?= (int)$subject['id'] ?>" <?= (string)$subject['id'] === $filters['subject_id'] ? 'selected' : '' ?>><?= htmlspecialchars(\App\Support\SubjectLabel::of($subject['code'] ?? '', $subject['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></option>
             <?php endforeach; ?>
         </select>
         <button type="submit" class="sr-only">Terapkan filter</button>

@@ -244,6 +244,35 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/monitoring"', $output);
         $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/recap"', $output);
         $this->assertStringContainsString('class="exam-form-grid"', $output);
+        // Waktu Tutup dihitung otomatis dari Buka + Durasi.
+        $this->assertStringContainsString('data-exam-form="create"', $output);
+        $this->assertStringContainsString('grid.dataset.timeCalc', $output);
+    }
+
+    public function testSubjectOptionsDropRedundantCodePrefix(): void
+    {
+        $html = $this->dispatch(new Request([
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/admin/exams/create',
+        ]));
+
+        // Kode = versi kapital nama → tampilkan nama saja (tidak dobel).
+        $this->assertSame(
+            1,
+            preg_match('/<option[^>]*>\s*Sejarah\s*<\/option>/', $html),
+            'Mapel dengan kode identik nama cukup menampilkan nama.'
+        );
+        $this->assertSame(
+            0,
+            preg_match('/<option[^>]*>\s*SEJARAH - Sejarah\s*<\/option>/', $html),
+            'Format "SEJARAH - Sejarah" tidak boleh muncul lagi.'
+        );
+        // Kode memberi informasi tambahan → tetap "Kode - Nama".
+        $this->assertSame(
+            1,
+            preg_match('/<option[^>]*>\s*MAT-W - Matematika Wajib\s*<\/option>/', $html),
+            'Kode yang berbeda dari nama tetap ditampilkan.'
+        );
     }
 
     public function testCreateModalIgnoresLockedStateFromLastExam(): void
@@ -696,6 +725,9 @@ final class ExamWebRoutesTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^[A-F0-9]{8}$/', $plain);
         $this->assertStringContainsString('>' . $plain . '</code>', $index);
+        // Baris token pada kartu: klik = salin langsung, bukan pindah halaman.
+        $this->assertStringContainsString('data-copy-token', $index);
+        $this->assertStringContainsString('copyExamToken(this)', $index);
         $this->assertStringNotContainsString($plain, $questions);
     }
 

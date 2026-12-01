@@ -20,7 +20,7 @@ foreach (\App\Core\SubjectGroup::labels() as $subjectOptionsKey => $subjectOptio
     <optgroup label="<?= htmlspecialchars($subjectOptionsLabel, ENT_QUOTES, 'UTF-8') ?>">
         <?php foreach ($subjectOptionsItems as $subject): ?>
             <option value="<?= (int)$subject['id'] ?>" <?= $subjectOptionsSelected === (string)$subject['id'] ? 'selected' : '' ?>>
-                <?= htmlspecialchars(trim((string)($subject['code'] ?? '') . ' - ' . (string)($subject['name'] ?? '')) . (isset($subject['is_active']) && (int)$subject['is_active'] !== 1 ? ' (nonaktif)' : ''), ENT_QUOTES, 'UTF-8') ?>
+                <?= htmlspecialchars(\App\Support\SubjectLabel::of($subject['code'] ?? '', $subject['name'] ?? '') . (isset($subject['is_active']) && (int)$subject['is_active'] !== 1 ? ' (nonaktif)' : ''), ENT_QUOTES, 'UTF-8') ?>
             </option>
         <?php endforeach; ?>
     </optgroup>

@@ -27,7 +27,7 @@ foreach (\App\Core\SubjectGroup::labels() as $subjectCheckboxGroupKey => $subjec
     <?php foreach ($subjectCheckboxItems as $subject): ?>
         <label style="display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;font-size:13px;cursor:pointer;">
             <input type="checkbox" class="<?= htmlspecialchars($subjectCheckboxClass, ENT_QUOTES, 'UTF-8') ?>" name="subject_ids[]" value="<?= (int)$subject['id'] ?>" <?= in_array((int)$subject['id'], $subjectCheckboxIds, true) ? 'checked' : '' ?>>
-            <span><?= htmlspecialchars(trim((string)($subject['code'] ?? '') . ' - ' . (string)($subject['name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></span>
+            <span><?= htmlspecialchars(\App\Support\SubjectLabel::of($subject['code'] ?? '', $subject['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
         </label>
     <?php endforeach; ?>
 <?php endforeach; ?>

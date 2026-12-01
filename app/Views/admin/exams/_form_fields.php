@@ -19,7 +19,7 @@ $activeClassIds = $isEdit ? array_map('intval', (array)($exam['class_ids'] ?? []
 $disabled = $hardLocked ? 'disabled' : '';
 $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
 ?>
-<div class="exam-form-grid">
+<div class="exam-form-grid" data-exam-form="<?= $isEdit ? 'edit' : 'create' ?>">
 <div class="form-section">
     <div class="section-head">
         <h2>Informasi Ujian</h2>
@@ -107,13 +107,15 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
     </div>
 
     <div class="form-panel">
-        <div class="field mb-0">
-            <label class="field-label" for="<?= $prefix ?>_max_tab_warnings">Maks. Peringatan Pindah Tab</label>
-            <input type="number" id="<?= $prefix ?>_max_tab_warnings" name="max_tab_warnings" class="form-control" value="<?= $isEdit ? (int)$exam['max_tab_warnings'] : 3 ?>" min="1" max="20" required <?= $structuralDisabled ?>>
-        </div>
-        <div class="field mb-0" style="margin-top:8px;">
-            <label class="field-label" for="<?= $prefix ?>_max_attempts">Maks. Percobaan (Remedial)</label>
-            <input type="number" id="<?= $prefix ?>_max_attempts" name="max_attempts" class="form-control" value="<?= $isEdit ? (int)($exam['max_attempts'] ?? 1) : 1 ?>" min="1" max="10" required <?= $structuralDisabled ?>>
+        <div class="grid-2">
+            <div class="field mb-0">
+                <label class="field-label" for="<?= $prefix ?>_max_tab_warnings">Maks. Peringatan Pindah Tab</label>
+                <input type="number" id="<?= $prefix ?>_max_tab_warnings" name="max_tab_warnings" class="form-control" value="<?= $isEdit ? (int)$exam['max_tab_warnings'] : 3 ?>" min="1" max="20" required <?= $structuralDisabled ?>>
+            </div>
+            <div class="field mb-0">
+                <label class="field-label" for="<?= $prefix ?>_max_attempts">Maks. Percobaan (Remedial)</label>
+                <input type="number" id="<?= $prefix ?>_max_attempts" name="max_attempts" class="form-control" value="<?= $isEdit ? (int)($exam['max_attempts'] ?? 1) : 1 ?>" min="1" max="10" required <?= $structuralDisabled ?>>
+            </div>
         </div>
     </div>
 </div>
@@ -143,3 +145,49 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
     </div>
 </div>
 </div>
+<script>
+(function () {
+    'use strict';
+    /* Waktu Tutup dihitung otomatis = Waktu Buka + Durasi. Saat form create
+       dihitung ulang saat dimuat; saat edit hanya saat Buka/Durasi diubah
+       (nilai jendela yang sudah tersimpan tidak berubah sampai disentuh). */
+    document.querySelectorAll('.exam-form-grid').forEach(function (grid) {
+        if (grid.dataset.timeCalc === '1') {
+            return;
+        }
+        grid.dataset.timeCalc = '1';
+        var form = grid.closest('form');
+        if (!form) {
+            return;
+        }
+        var opens = form.querySelector('input[name="opens_at"]');
+        var closes = form.querySelector('input[name="closes_at"]');
+        var dur = form.querySelector('input[name="duration_minutes"]');
+        if (!opens || !closes || !dur) {
+            return;
+        }
+        function recalc() {
+            if (!opens.value || !dur.value) {
+                return;
+            }
+            var mins = parseInt(dur.value, 10);
+            if (!mins || mins < 1) {
+                return;
+            }
+            var t = new Date(opens.value);
+            if (isNaN(t.getTime())) {
+                return;
+            }
+            t.setMinutes(t.getMinutes() + mins);
+            var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+            closes.value = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate())
+                + 'T' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+        }
+        if (grid.dataset.examForm === 'create') {
+            recalc();
+        }
+        opens.addEventListener('change', recalc);
+        dur.addEventListener('input', recalc);
+    });
+})();
+</script>

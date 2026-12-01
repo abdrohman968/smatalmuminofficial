@@ -144,7 +144,9 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                         <span class="exam-card-label">Token</span>
                         <span class="exam-card-value">
                             <?php if (!empty($exam['active_token'])): ?>
-                                <code class="exam-card-token" style="cursor:pointer;" title="Kelola token ujian" onclick="openModal('modalToken<?= $examId ?>')"><?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?></code>
+                                <code class="exam-card-token" style="cursor:pointer;" title="Klik untuk salin token"
+                                      data-copy-token="<?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?>"
+                                      onclick="copyExamToken(this)"><?= htmlspecialchars((string)$exam['active_token'], ENT_QUOTES, 'UTF-8') ?></code>
                             <?php elseif ($hasToken): ?>
                                 <a class="exam-card-token" href="#" onclick="openModal('modalToken<?= $examId ?>'); return false;">Token aktif tersedia</a>
                             <?php else: ?>
@@ -358,6 +360,33 @@ ob_start();
         });
     });
 })();
+
+/* Klik token pada baris kartu = salin langsung (tanpa pindah halaman). */
+function copyExamToken(el) {
+    var token = el.getAttribute('data-copy-token') || '';
+    if (!token) return;
+    var done = function () {
+        var old = el.textContent;
+        el.textContent = 'Tersalin!';
+        setTimeout(function () { el.textContent = old; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(token).then(done).catch(function () { copyExamTokenFallback(token); done(); });
+    } else {
+        copyExamTokenFallback(token);
+        done();
+    }
+}
+function copyExamTokenFallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+}
 </script>
 <style>
 @keyframes spin { to { transform: rotate(360deg); } }
