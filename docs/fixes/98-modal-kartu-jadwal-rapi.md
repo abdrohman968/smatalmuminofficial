@@ -1,7 +1,7 @@
 # Fix 98 — Penyempurnaan Modal & Kartu Jadwal Ujian (Putaran 2)
 
 Tanggal: 1 Desember 2026
-Status: Selesai di lokal, menunggu deploy produksi.
+Status: **Deploy produksi selesai** (1 Desember 2026, 18:34 WIB).
 Ruang lingkup: `ExamController::index`, view `exams/index.php`,
 `_edit_modal.php`, `app.css`, cache-buster, dan perbaruan tes.
 Tanpa migrasi database, tanpa perubahan data.
@@ -70,3 +70,17 @@ Tanpa migrasi database, tanpa perubahan data.
   kelas banyak (tetap terbaca; chip rapat `minmax(56px)`).
 - Rincian tipe mengikuti isi pool saat halaman dimuat; perubahan alokasi
   dari halaman lain tercermin pada muat ulang berikutnya.
+
+## Deploy produksi & Commit Git
+
+- Commit: `a33158a`.
+- Deploy: 1 Desember 2026, 18:34 WIB, **6/6 SHA-256 MATCH**:
+  - `ExamController.php` → `E748570405C7C00BCE811401A050237BE7F04D97F1298EA405F5848CED91E78F`
+  - `_edit_modal.php` → `4599DB726680F5DC32B36E1E509F1CA7D822F4C22FF8FB6CEB9B3BEA2A7048E4`
+  - `exams/index.php` → `4ED318E34CFEBD00A1DF9D82C5E9F0352D5BF2F7F98F52CCAC59F79FE7FB7DA1`
+  - `layouts/admin.php` → `04677211391989AFFA2123C1B663355D7EF2A0AA0527E12AA895AA027A1C2C1A`
+  - `layouts/student.php` → `4795B03B294FBDCC232695A646554E76187646DB0F7DE6405B98AC04D32537AF`
+  - `public/assets/css/app.css` → `337A82A728E032A3534FC0FE3D8066F6469B630AC31968E70338AF875096A93F`
+- Backup berkas lama ke `storage/backups/manual/*20261201-*.bak`.
+- `GET /health` → `200 {"status":"ok"}`.
+- Berkas kredensial FTP di mesin lokal dihapus setelah deploy.
