@@ -15,9 +15,9 @@ Dokumen ini berisi arahan implementasi UX yang lebih operasional daripada design
 ### 2.1 Public landing
 
 1. Navbar: logo, nama aplikasi, Tentang, Fitur, FAQ, Login Siswa, Panel Admin.
-2. Hero: headline manfaat sistem, ringkasan, CTA utama “Masuk ke Portal Siswa”, CTA sekunder “Lihat Fitur”.
+2. Hero: headline manfaat sistem, ringkasan, CTA utama "Masuk ke Portal Siswa", CTA sekunder "Lihat Fitur".
 3. Feature strip: bank soal, manajemen ujian, monitoring, laporan.
-4. Alur penggunaan: persiapan guru/admin → siswa mengerjakan → hasil direkap.
+4. Alur penggunaan: persiapan guru/admin -> siswa mengerjakan -> hasil direkap.
 5. FAQ: token, jadwal, perangkat, gangguan koneksi, hasil ujian.
 6. Footer: identitas sekolah, kontak resmi, versi aplikasi.
 
@@ -35,18 +35,18 @@ Jangan tampilkan data operasional yang memerlukan login pada landing page.
 ### 2.3 Admin/Guru application shell
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│ Logo + Nama Aplikasi        Konteks/Tanggal     Akun + Pengaturan │
-├────────────────┬────────────────────────────────────────────────┤
-│ Profil/Role    │ Breadcrumb                                      │
-│                │ Judul halaman + deskripsi       [Primary Action] │
-│ Dashboard      │                                                │
-│ Data Master    │ Filter / Search / Toolbar                       │
-│ Manajemen Ujian│                                                │
-│ Laporan        │ Tabel / Form / Content Panel                     │
-│ Pengaturan     │                                                │
-│                │ Pagination / Summary                             │
-└────────────────┴────────────────────────────────────────────────┘
++-----------------------------------------------------------------+
+| Logo + Nama Aplikasi        Konteks/Tanggal     Akun + Pengaturan |
++----------------+------------------------------------------------+
+| Profil/Role    | Breadcrumb                                      |
+|                | Judul halaman + deskripsi       [Primary Action] |
+| Dashboard      |                                                |
+| Data Master    | Filter / Search / Toolbar                       |
+| Manajemen Ujian|                                                |
+| Laporan        | Tabel / Form / Content Panel                     |
+| Pengaturan     |                                                |
+|                | Pagination / Summary                             |
++----------------+------------------------------------------------+
 ```
 
 - Sidebar desktop tetap terlihat; pada mobile menjadi drawer.
@@ -199,7 +199,7 @@ Tampilkan progress stepper. Pengguna dapat kembali mengubah langkah sebelumnya t
 
 - Token asli hanya terlihat saat dibuat atau diterbitkan ulang.
 - Tampilkan status aktif/dicabut/kedaluwarsa, masa berlaku, batas pemakaian, dan jumlah penggunaan.
-- Sediakan tombol salin dengan feedback “Token disalin”.
+- Sediakan tombol salin dengan feedback "Token disalin".
 - Jangan tampilkan hash token di UI.
 
 ## 8. Portal ujian siswa
@@ -220,21 +220,21 @@ Jangan meminta izin kamera/mikrofon karena bukan bagian dari kebutuhan inti sist
 ### 8.2 Layout desktop saat ujian
 
 ```text
-┌────────────────────────────────────────────────────────────────┐
-│ Portal CBT | Ujian: Informatika               Sisa waktu 01:24:35│
-│ Peserta: Nama Siswa · XII ...                 Status: Tersimpan  │
-├───────────────────────────────────────┬────────────────────────┤
-│                                       │ Navigasi Soal           │
-│  Soal 08                              │ [01][02][03][04][05]    │
-│  Teks pertanyaan ...                  │ [06][07][08][09][10]    │
-│                                       │                         │
-│  ○ A. Opsi jawaban pertama            │ Legenda:                │
-│  ○ B. Opsi jawaban kedua              │ Belum dijawab           │
-│  ○ C. Opsi jawaban ketiga             │ Sudah dijawab           │
-│  ○ D. Opsi jawaban keempat            │ Ditandai                │
-│                                       │                         │
-│ [Sebelumnya] [Tandai] [Selanjutnya]   │ [Selesaikan Ujian]      │
-└───────────────────────────────────────┴────────────────────────┘
++----------------------------------------------------------------+
+| Portal CBT | Ujian: Informatika               Sisa waktu 01:24:35|
+| Peserta: Nama Siswa · XII ...                 Status: Tersimpan  |
++---------------------------------------+------------------------+
+|                                       | Navigasi Soal           |
+|  Soal 08                              | [01][02][03][04][05]    |
+|  Teks pertanyaan ...                  | [06][07][08][09][10]    |
+|                                       |                         |
+|  ○ A. Opsi jawaban pertama            | Legenda:                |
+|  ○ B. Opsi jawaban kedua              | Belum dijawab           |
+|  ○ C. Opsi jawaban ketiga             | Sudah dijawab           |
+|  ○ D. Opsi jawaban keempat            | Ditandai                |
+|                                       |                         |
+| [Sebelumnya] [Tandai] [Selanjutnya]   | [Selesaikan Ujian]      |
++---------------------------------------+------------------------+
 ```
 
 ### 8.3 Layout mobile
@@ -265,13 +265,13 @@ Status yang wajib dibedakan:
 - `Gagal menyimpan` dengan tindakan coba lagi.
 - `Koneksi terputus` dengan penjelasan bahwa perubahan lokal belum terkonfirmasi.
 
-Gunakan request id/idempotency strategy atau urutan versi jawaban untuk mencegah request terlambat menimpa jawaban yang lebih baru. Jangan menampilkan centang “Tersimpan” hanya karena fungsi fetch berhasil dipanggil; periksa respons server.
+Gunakan request id/idempotency strategy atau urutan versi jawaban untuk mencegah request terlambat menimpa jawaban yang lebih baru. Jangan menampilkan centang "Tersimpan" hanya karena fungsi fetch berhasil dipanggil; periksa respons server.
 
 ### 8.6 Submit ujian
 
 - Buka dialog ringkasan: jumlah dijawab, belum dijawab, dan ditandai.
 - Jelaskan bahwa setelah dikirim, jawaban tidak dapat diubah.
-- Tombol utama “Kirim Jawaban” dan tombol sekunder “Periksa Kembali”.
+- Tombol utama "Kirim Jawaban" dan tombol sekunder "Periksa Kembali".
 - Setelah server mengonfirmasi, tampilkan bukti status selesai/nomor bukti bila disediakan.
 - Refresh setelah submit tidak boleh membuat sesi baru.
 
@@ -300,7 +300,7 @@ Filter: kelas, status sesi, indikator event, dan status review.
 - Riwayat check-in/absensi.
 - Tindakan yang diizinkan berdasarkan role.
 
-Gunakan copy yang netral: “3 indikator perpindahan fokus tercatat”, bukan “Siswa curang”. Beri catatan bahwa event dapat terjadi karena notifikasi, perpindahan aplikasi yang sah, atau perilaku browser/perangkat.
+Gunakan copy yang netral: "3 indikator perpindahan fokus tercatat", bukan "Siswa curang". Beri catatan bahwa event dapat terjadi karena notifikasi, perpindahan aplikasi yang sah, atau perilaku browser/perangkat.
 
 ## 10. Laporan dan analisis
 
@@ -309,7 +309,7 @@ Gunakan copy yang netral: “3 indikator perpindahan fokus tercatat”, bukan �
 - Filter ujian, mapel, kelas, rentang tanggal, status penilaian.
 - Tabel nilai dengan nama siswa, kelas, nilai, benar, salah, kosong, dan status.
 - Detail siswa menampilkan hasil per soal hanya setelah kebijakan publikasi mengizinkan.
-- Nilai esai yang belum diperiksa tampil sebagai “Belum dinilai”, bukan 0.
+- Nilai esai yang belum diperiksa tampil sebagai "Belum dinilai", bukan 0.
 
 ### Analisis soal
 
@@ -354,7 +354,7 @@ Perubahan identitas dan tema memerlukan preview sebelum disimpan. Mode maintenan
 
 | Kondisi | Pesan/aksi UI |
 |---|---|
-| Token tidak valid | “Token tidak valid atau tidak berlaku. Periksa kembali kepada pengawas.” |
+| Token tidak valid | "Token tidak valid atau tidak berlaku. Periksa kembali kepada pengawas." |
 | Ujian belum dibuka | Tampilkan waktu mulai sesuai zona waktu sekolah |
 | Ujian sudah ditutup | Jelaskan bahwa jadwal berakhir dan arahkan ke admin/guru |
 | Sesi sedang aktif di perangkat lain | Tampilkan kebijakan resume/akses dan minta bantuan pengawas; jangan membuat sesi baru |
@@ -368,17 +368,17 @@ Perubahan identitas dan tema memerlukan preview sebelum disimpan. Mode maintenan
 
 | Konteks | Copy |
 |---|---|
-| Simpan | “Simpan Data” |
-| Import | “Import dari Excel” |
-| Tambah | “Tambah Siswa” / “Tambah Soal” |
-| Terbitkan | “Terbitkan Ujian” |
-| Token | “Terbitkan Token” |
-| Hapus | “Hapus Data” dengan konfirmasi spesifik |
-| Loading | “Menyimpan...” / “Memproses import...” |
-| Empty siswa | “Belum ada data siswa pada filter ini.” |
-| Empty jadwal | “Belum ada jadwal ujian yang tersedia.” |
-| Save success | “Jawaban berhasil disimpan.” |
-| Submit success | “Ujian berhasil dikirim.” |
+| Simpan | "Simpan Data" |
+| Import | "Import dari Excel" |
+| Tambah | "Tambah Siswa" / "Tambah Soal" |
+| Terbitkan | "Terbitkan Ujian" |
+| Token | "Terbitkan Token" |
+| Hapus | "Hapus Data" dengan konfirmasi spesifik |
+| Loading | "Menyimpan..." / "Memproses import..." |
+| Empty siswa | "Belum ada data siswa pada filter ini." |
+| Empty jadwal | "Belum ada jadwal ujian yang tersedia." |
+| Save success | "Jawaban berhasil disimpan." |
+| Submit success | "Ujian berhasil dikirim." |
 
 Jangan memakai istilah teknis database kepada siswa. Pesan teknis rinci dapat disimpan di log admin dengan request ID.
 
