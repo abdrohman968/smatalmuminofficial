@@ -55,11 +55,6 @@ final class ContentTypes
         };
     }
 
-    public static function adminPath(string $type): string
-    {
-        return '/admin/konten/posts?type=' . self::normalize($type);
-    }
-
     public static function normalize(?string $type): string
     {
         $type = trim((string)$type);

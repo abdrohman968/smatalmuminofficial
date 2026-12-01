@@ -207,7 +207,7 @@ $slug = (string)($post['slug'] ?? '');
     </div>
 </form>
 
-<script src="/assets/js/rich-editor.js"></script>
+<script src="/assets/js/rich-editor.js?v=20261130a"></script>
 
 <?php
 $content = ob_get_clean();

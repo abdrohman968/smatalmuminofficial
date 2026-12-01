@@ -363,7 +363,7 @@ if ((int)($question['subject_id'] ?? 0) > 0) {
     </div>
 </template>
 
-<script src="/assets/js/rich-editor.js"></script>
+<script src="/assets/js/rich-editor.js?v=20261130a"></script>
 <script>
 (function () {
     'use strict';

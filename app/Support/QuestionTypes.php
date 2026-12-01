@@ -74,24 +74,9 @@ final class QuestionTypes
         return self::BADGES[(string)$type] ?? 'badge-neutral';
     }
 
-    public static function isMultipleSelect(?string $type): bool
-    {
-        return $type === self::MULTIPLE_CHOICE;
-    }
-
     public static function isManual(?string $type): bool
     {
         return $type === self::ESSAY;
-    }
-
-    public static function usesOptions(?string $type): bool
-    {
-        return in_array($type, [
-            self::SINGLE_CHOICE,
-            self::MULTIPLE_CHOICE,
-            self::TRUE_FALSE,
-            self::MATCHING,
-        ], true);
     }
 
     /**

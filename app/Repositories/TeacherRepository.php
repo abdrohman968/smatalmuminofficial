@@ -249,11 +249,6 @@ final class TeacherRepository
         return $reasons;
     }
 
-    public function hasAssociatedData(int $teacherId, int $userId): array
-    {
-        return $this->dependencyReasons($teacherId, $userId);
-    }
-
     public function delete(int $teacherId): bool
     {
         try {

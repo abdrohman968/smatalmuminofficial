@@ -247,12 +247,6 @@ final class PpdbRepository
         return $stmt->execute([$status, $note !== null && trim($note) !== '' ? trim($note) : null, $id]);
     }
 
-    public function linkAcceptedStudent(int $id, int $studentId): bool
-    {
-        $stmt = $this->db->prepare('UPDATE ppdb_registrants SET accepted_student_id = ? WHERE id = ?');
-        return $stmt->execute([$studentId, $id]);
-    }
-
     public function statusCounts(): array
     {
         $rows = $this->db->query('SELECT status, COUNT(*) AS total FROM ppdb_registrants GROUP BY status')->fetchAll(PDO::FETCH_ASSOC);
@@ -284,25 +278,6 @@ final class PpdbRepository
             $out[] = ['date' => $day, 'total' => $map[$day] ?? 0];
         }
         return $out;
-    }
-
-    /** Jumlah pendaftar yang tidak lengkap dokumen tertentu (masih pending). */
-    public function countIncompleteDocs(array $fields): int
-    {
-        if ($fields === []) {
-            return 0;
-        }
-        $checks = [];
-        $params = [];
-        foreach ($fields as $field) {
-            $checks[] = "(doc_{$field} IS NULL OR doc_{$field} = '')";
-        }
-        $stmt = $this->db->prepare(
-            "SELECT COUNT(*) FROM ppdb_registrants
-             WHERE status IN ('pending','verified') AND (" . implode(' OR ', $checks) . ')'
-        );
-        $stmt->execute($params);
-        return (int)$stmt->fetchColumn();
     }
 
     public function allForExport(?string $status = null): array

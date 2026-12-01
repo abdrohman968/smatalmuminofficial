@@ -134,20 +134,6 @@ final class ClassRepository
         return $stmt->execute([$id]);
     }
 
-    public function studentCount(int $id): int
-    {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM students WHERE class_id = ?');
-        $stmt->execute([$id]);
-        return (int)$stmt->fetchColumn();
-    }
-
-    public function examAssignmentCount(int $id): int
-    {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM exam_classes WHERE class_id = ?');
-        $stmt->execute([$id]);
-        return (int)$stmt->fetchColumn();
-    }
-
     /**
      * @return array<string, int>
      */

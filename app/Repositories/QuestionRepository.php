@@ -67,16 +67,6 @@ final class QuestionRepository
         ];
     }
 
-    /** Daftar topik unik pada satu mapel (untuk filter dan datalist form). */
-    public function topics(int $subjectId): array
-    {
-        $stmt = $this->db->prepare(
-            "SELECT DISTINCT topic FROM questions WHERE subject_id = ? AND topic IS NOT NULL AND topic <> '' ORDER BY topic ASC"
-        );
-        $stmt->execute([$subjectId]);
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
-    }
-
     /**
      * Ambil seluruh baris yang cocok untuk ekspor (tanpa pagination).
      *
@@ -505,13 +495,6 @@ final class QuestionRepository
         }
 
         return $result;
-    }
-
-    public function countBySubject(int $subjectId): int
-    {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM questions WHERE subject_id = ? AND is_active = 1");
-        $stmt->execute([$subjectId]);
-        return (int)$stmt->fetchColumn();
     }
 
     /**

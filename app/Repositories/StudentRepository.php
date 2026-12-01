@@ -267,11 +267,6 @@ final class StudentRepository
         return $reasons;
     }
 
-    public function hasExamSessions(int $studentId): bool
-    {
-        return ($this->dependencyCounts($studentId)['exam_sessions'] ?? 0) > 0;
-    }
-
     public function delete(int $studentId): bool
     {
         try {

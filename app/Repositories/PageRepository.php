@@ -22,15 +22,6 @@ final class PageRepository
         return $row ?: null;
     }
 
-    public function findByPathAny(string $path): ?array
-    {
-        $stmt = $this->db->prepare('SELECT * FROM pages WHERE path = ? LIMIT 1');
-        $stmt->execute([$path]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        return $row ?: null;
-    }
-
     public function find(int $id): ?array
     {
         $stmt = $this->db->prepare('SELECT * FROM pages WHERE id = ? LIMIT 1');

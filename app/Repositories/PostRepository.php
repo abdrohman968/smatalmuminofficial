@@ -83,24 +83,6 @@ final class PostRepository
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function featured(int $limit = 3): array
-    {
-        $limit = max(1, min(12, $limit));
-        $stmt = $this->db->prepare(
-            "SELECT p.*, c.name AS category_name, c.slug AS category_slug
-             FROM posts p
-             LEFT JOIN post_categories c ON c.id = p.category_id
-             WHERE p.status = 'published' AND p.is_featured = 1
-               AND " . $this->scheduled('p') . "
-             ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
-             LIMIT {$limit}"
-        );
-        $stmt->execute();
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /** @return array<int, array<string, mixed>> */
     public function upcomingAgenda(int $limit = 4): array
     {
         $limit = max(1, min(24, $limit));
@@ -168,12 +150,6 @@ final class PostRepository
         $stmt->execute([(string)$post['type'], (int)$post['id'], $post['category_id'] ?? null]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    public function galleryAlbums(int $limit = 24): array
-    {
-        return $this->latest('gallery', $limit);
     }
 
     public function paginateAdmin(

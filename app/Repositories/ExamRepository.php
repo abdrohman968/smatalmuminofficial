@@ -478,17 +478,5 @@ final class ExamRepository
             return $stmt->execute([$status, $id]);
         });
     }
-
-    public function activeTokens(int $examId): array
-    {
-        $stmt = $this->db->prepare(
-            "SELECT id, exam_id, token_hash, expires_at, usage_limit, usage_count, status, created_at
-             FROM exam_tokens
-             WHERE exam_id = ?
-             ORDER BY id DESC"
-        );
-        $stmt->execute([$examId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
 }
 
