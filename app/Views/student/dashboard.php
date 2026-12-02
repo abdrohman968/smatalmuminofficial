@@ -19,48 +19,101 @@ if ($majorName !== '') {
     $heroMeta[] = 'Jurusan: <strong>' . htmlspecialchars($majorName, ENT_QUOTES, 'UTF-8') . '</strong>';
 }
 ?>
-<div class="student-hero">
-    <div>
-        <h1>Halo, <?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?>! 👋</h1>
-        <p><?= $heroMeta ? implode(' <span class="hero-sep">|</span> ', $heroMeta) : 'Portal peserta ujian sekolah' ?></p>
-    </div>
-    <div class="nis-card">
-        <span>NISN SISWA</span>
-        <strong><?= htmlspecialchars($identity !== '' ? $identity : '-', ENT_QUOTES, 'UTF-8') ?></strong>
-    </div>
-</div>
+<style>
+.wallet-card {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 52%, #4338ca 100%);
+    color: #fff;
+    border-radius: 22px;
+    padding: 22px;
+    box-shadow: 0 16px 36px rgba(37, 99, 235, 0.24);
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+}
+.wallet-card::after {
+    content: "";
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.10);
+    pointer-events: none;
+}
+.wallet-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.wallet-name { font-size: 20px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.02em; }
+.wallet-meta { font-size: 13px; color: rgba(255,255,255,0.86); margin: 0; }
+.wallet-nisn { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.24); border-radius: 12px; padding: 6px 12px; text-align: right; }
+.wallet-nisn span { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; }
+.wallet-nisn strong { font-size: 13px; font-weight: 800; }
+.wallet-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: rgba(15, 23, 42, 0.22); border-radius: 16px; padding: 12px 14px; }
+.wallet-metric-label { font-size: 11px; color: rgba(255,255,255,0.78); display: block; }
+.wallet-metric-val { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.wallet-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+.wallet-action-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: #fff; border: 1px solid rgba(15,23,42,0.07); border-radius: 16px;
+    padding: 12px 8px; text-decoration: none; color: var(--ink-800); font-size: 12px; font-weight: 700;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.04); cursor: pointer; transition: transform .15s ease;
+}
+.wallet-action-btn:hover { transform: translateY(-2px); }
+.wallet-action-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; }
+.wallet-action-ico svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
 
-<div class="stats-grid" style="margin-bottom:24px;">
-    <div class="stat-card student-stat">
-        <span class="stat-icon tone-blue is-solid">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-        </span>
-        <span class="stat-body">
-            <span class="stat-label">Ujian Tersedia</span>
-            <span class="stat-value"><?= (int)$stats['available'] ?></span>
-            <span class="stat-desc">Aktif saat ini</span>
-        </span>
+<section class="wallet-card">
+    <div class="wallet-top">
+        <div>
+            <h1 class="wallet-name"><?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?></h1>
+            <p class="wallet-meta"><?= $heroMeta ? implode(' &bull; ', $heroMeta) : 'Peserta Ujian CBT' ?></p>
+        </div>
+        <div class="wallet-nisn">
+            <span>NISN</span>
+            <strong><?= htmlspecialchars($identity !== '' ? $identity : '-', ENT_QUOTES, 'UTF-8') ?></strong>
+        </div>
     </div>
-    <div class="stat-card student-stat">
-        <span class="stat-icon tone-green is-solid">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg>
-        </span>
-        <span class="stat-body">
-            <span class="stat-label">Sudah Selesai</span>
-            <span class="stat-value"><?= (int)$stats['completed'] ?></span>
-            <span class="stat-desc">Total ujian dikerjakan</span>
-        </span>
+    <div class="wallet-metrics">
+        <div>
+            <span class="wallet-metric-label">Ujian Aktif</span>
+            <span class="wallet-metric-val"><?= (int)$stats['available'] ?></span>
+        </div>
+        <div>
+            <span class="wallet-metric-label">Selesai</span>
+            <span class="wallet-metric-val"><?= (int)$stats['completed'] ?></span>
+        </div>
+        <div>
+            <span class="wallet-metric-label">Rata-rata</span>
+            <span class="wallet-metric-val"><?= htmlspecialchars(number_format((float)$stats['average'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
     </div>
-    <div class="stat-card student-stat">
-        <span class="stat-icon tone-amber is-solid">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/></svg>
+</section>
+
+<div class="wallet-actions">
+    <a href="/student/exams" class="wallet-action-btn">
+        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">
+            <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1.5"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 13 2 2 4-4"/></svg>
         </span>
-        <span class="stat-body">
-            <span class="stat-label">Rata-rata Nilai</span>
-            <span class="stat-value"><?= htmlspecialchars(number_format((float)$stats['average'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?></span>
-            <span class="stat-desc">Dari semua ujian</span>
+        <span>Ujian</span>
+    </a>
+    <a href="/student/history" class="wallet-action-btn">
+        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#10b981,#059669);">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
         </span>
-    </div>
+        <span>Riwayat</span>
+    </a>
+    <button type="button" class="wallet-action-btn" data-fullscreen>
+        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+            <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </span>
+        <span>Layar Penuh</span>
+    </button>
+    <button type="button" class="wallet-action-btn" onclick="location.reload()">
+        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </span>
+        <span>Muat Ulang</span>
+    </button>
 </div>
 
 <?php
