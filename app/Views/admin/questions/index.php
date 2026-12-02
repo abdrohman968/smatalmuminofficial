@@ -13,12 +13,6 @@ $subject = is_array($subject ?? null) ? $subject : [];
 $subjectId = (int)($subject['id'] ?? ($filters['subject_id'] ?? 0));
 $subjectName = (string)($subject['name'] ?? 'Bank Soal');
 
-$subjectMeta = array_values(array_filter([
-    trim((string)($subject['code'] ?? '')),
-    trim((string)($subject['major_name'] ?? '')),
-    trim((string)($subject['class_name'] ?? '')),
-], static fn(string $value): bool => $value !== ''));
-
 $baseParams = array_filter([
     'search' => $filters['search'] ?? '',
     'subject_id' => $filters['subject_id'] ?? '',
@@ -34,6 +28,11 @@ if ($rawClassId === '0') {
 } elseif (!empty($selectedClass['name'])) {
     $classLabel = (string)$selectedClass['name'];
 }
+
+$subjectMeta = \App\Support\SubjectLabel::unique(
+    [$subject['code'] ?? '', $subject['major_name'] ?? ''],
+    [$subjectName, $classLabel]
+);
 
 $classFolders = is_array($classFolders ?? null) ? $classFolders : [];
 $classSwitchUrl = static function (string $value) use ($subjectId, $baseParams): string {
@@ -63,7 +62,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
     <div class="page-title">
         <a href="/admin/questions?subject_id=<?= $subjectId ?>" class="back-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            Kelompok Kelas (<?= htmlspecialchars($subjectName, ENT_QUOTES, 'UTF-8') ?>)
+            Kelompok Kelas
         </a>
         <h1><?= htmlspecialchars($subjectName . ' — ' . $classLabel, ENT_QUOTES, 'UTF-8') ?></h1>
         <p>

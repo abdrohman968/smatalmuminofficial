@@ -14,6 +14,7 @@ use App\Core\Response;
 use App\Services\GradingService;
 use App\Services\ReportService;
 use App\Services\TeacherScope;
+use App\Support\SubjectLabel;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -416,13 +417,9 @@ final class ReportController
             $code = trim((string)($exam['subject_code'] ?? ''));
             $name = trim((string)($exam['subject_name'] ?? ''));
             $key = $subjectId > 0 ? 'id:' . $subjectId : 'name:' . $code . ':' . $name;
-            if ($name === '') {
-                $label = $code;
-            } elseif ($code === '' || strcasecmp($code, $name) === 0) {
-                $label = $name;
-            } else {
-                $label = $code . ' - ' . $name;
-            }
+            $label = $name === ''
+                ? $code
+                : SubjectLabel::of($code, $name);
 
             if (!isset($subjectIndex[$key])) {
                 $subjectIndex[$key] = count($subjects);

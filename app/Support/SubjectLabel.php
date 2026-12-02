@@ -17,15 +17,48 @@ final class SubjectLabel
         $name = trim((string)$name);
         $code = trim((string)$code);
 
-        if ($code === '') {
-            return $name;
+        if ($code === '' || $name === '') {
+            return $name !== '' ? $name : $code;
         }
 
-        if (self::normalize($code) === self::normalize($name)) {
+        if (!self::differs($code, $name)) {
             return $name;
         }
 
         return $code . ' - ' . $name;
+    }
+
+    public static function differs(mixed $code, mixed $name): bool
+    {
+        $code = trim((string)$code);
+        $name = trim((string)$name);
+
+        return $code !== '' && $name !== '' && self::normalize($code) !== self::normalize($name);
+    }
+
+
+    public static function unique(array $values, array $alreadyShown = []): array
+    {
+        $seen = [];
+        foreach ($alreadyShown as $shown) {
+            $key = self::normalize((string)$shown);
+            if ($key !== '') {
+                $seen[$key] = true;
+            }
+        }
+
+        $result = [];
+        foreach ($values as $value) {
+            $value = trim((string)$value);
+            $key = self::normalize($value);
+            if ($value === '' || isset($seen[$key])) {
+                continue;
+            }
+            $result[] = $value;
+            $seen[$key] = true;
+        }
+
+        return $result;
     }
 
     private static function normalize(string $value): string

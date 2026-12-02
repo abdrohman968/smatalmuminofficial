@@ -130,11 +130,18 @@ $typeAbbr = [
             }
 
             $detailUrl = '/admin/questions?subject_id=' . $folderId;
+            $folderCode = trim((string)($folder['code'] ?? ''));
+            $folderName = trim((string)($folder['name'] ?? ''));
+            $folderCodeAddsInfo = \App\Support\SubjectLabel::differs($folderCode, $folderName);
+            $folderLabel = $folderName === '' || $folderCodeAddsInfo ? $folderCode : $folderName;
+            if ($folderLabel === '') {
+                $folderLabel = 'Mapel';
+            }
             ?>
             <article class="subject-card">
                 <div class="subject-card-head">
-                    <a class="subject-card-code" href="<?= $detailUrl ?>" title="Buka bank soal <?= htmlspecialchars((string)($folder['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                        <?= htmlspecialchars((string)($folder['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                    <a class="subject-card-code" href="<?= $detailUrl ?>" title="Buka bank soal <?= htmlspecialchars($folderLabel, ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($folderLabel, ENT_QUOTES, 'UTF-8') ?>
                     </a>
                     <span class="subject-card-count"><?= $questionCount ?> soal</span>
                     <?php if ($isAdmin): ?>
@@ -165,9 +172,11 @@ $typeAbbr = [
                         <span class="subject-card-value" title="<?= htmlspecialchars($creatorNames, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($creatorShort, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
                     <div class="subject-card-row">
-                        <span class="subject-card-label">Mapel</span>
+                        <span class="subject-card-label"><?= $folderCodeAddsInfo ? 'Mapel' : 'Kelompok' ?></span>
                         <span class="subject-card-value">
-                            <?= htmlspecialchars((string)($folder['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                            <?php if ($folderCodeAddsInfo): ?>
+                                <?= htmlspecialchars($folderName, ENT_QUOTES, 'UTF-8') ?>
+                            <?php endif; ?>
                             <?php
                             $folderGroup = \App\Core\SubjectGroup::normalize($folder['curriculum_group'] ?? null);
                             $folderGroupBadge = $folderGroup === \App\Core\SubjectGroup::PESANTREN ? 'badge-warning' : 'badge-success';

@@ -14,7 +14,7 @@ $limit = (int)($exam['question_limit'] ?? 0);
 <div class="page-head">
     <div class="page-title">
         <h1>Alokasi Bank Soal: <?= htmlspecialchars((string)$exam['title'], ENT_QUOTES, 'UTF-8') ?></h1>
-        <p>Pilih butir soal yang akan diujikan dari bank soal <?= htmlspecialchars($exam['subject_code'] . ' - ' . $exam['subject_name'], ENT_QUOTES, 'UTF-8') ?>.</p>
+        <p>Pilih butir soal yang akan diujikan dari bank soal <?= htmlspecialchars(\App\Support\SubjectLabel::of($exam['subject_code'] ?? '', $exam['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>.</p>
     </div>
     <div class="page-actions">
         <?php if ((int)($exam['usable_tokens_count'] ?? 0) > 0): ?>

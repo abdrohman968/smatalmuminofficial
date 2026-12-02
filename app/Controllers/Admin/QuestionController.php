@@ -24,6 +24,7 @@ use App\Services\WordQuestionImportService;
 use App\Services\QuestionExportService;
 use App\Services\AuditService;
 use App\Support\QuestionTypes;
+use App\Support\SubjectLabel;
 
 final class QuestionController
 {
@@ -999,7 +1000,7 @@ final class QuestionController
 
         return [
             'id' => (int)($question['id'] ?? 0),
-            'subject' => trim((string)($question['subject_code'] ?? '') . ' - ' . (string)($question['subject_name'] ?? ''), ' -'),
+            'subject' => SubjectLabel::of($question['subject_code'] ?? '', $question['subject_name'] ?? ''),
             'type' => $type,
             'type_label' => QuestionTypes::label($type),
             'type_badge' => QuestionTypes::badge($type),
