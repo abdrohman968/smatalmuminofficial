@@ -557,13 +557,30 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertSame('%PDF', substr($pdf, 0, 4));
     }
 
+    public function testLegerExportDoesNotDuplicateSubjectWhenCodeMatchesName(): void
+    {
+        $this->actAsAdmin();
+        $fixture = $this->makeLegerFixture('Dedup');
+        $code = 'Mapel CbtFeature PJOK';
+        $this->db->prepare('INSERT INTO subjects (code, name, is_active) VALUES (?, ?, 1)')->execute([$code, $code]);
+        $subjectId = (int)$this->db->lastInsertId();
+        $f = $this->makeExam('CbtFeature leger dedup mapel', [], $fixture['class_id'], $subjectId);
+        $this->makeSubmittedSession($f['exam_id'], $fixture['student_id'], 77.0);
+
+        $sheet = $this->captureXlsx('/admin/reports/leger/excel', ['class_id' => $fixture['class_id']])->getActiveSheet();
+        $headers = array_map('strval', $sheet->rangeToArray('A1:' . $sheet->getHighestColumn() . '1')[0]);
+        $this->assertContains($code, $headers);
+        $this->assertNotContains($code . ' - ' . $code, $headers);
+    }
+
     public function testLegerShowsActiveExportButtonsBeforeClassChosen(): void
     {
         $this->actAsAdmin();
 
         $html = $this->get('/admin/reports/leger');
         $this->assertStringContainsString('page-head--leger', $html);
-        $this->assertStringContainsString('leger-subtitle-break', $html);
+        $this->assertStringContainsString('Rekap nilai dan kelengkapan peserta didik per kelas.', $html);
+        $this->assertStringNotContainsString('leger-subtitle-break', $html);
         $this->assertStringContainsString('Ekspor Excel', $html);
         $this->assertStringContainsString('Cetak PDF', $html);
         $this->assertStringContainsString('Pratinjau', $html);

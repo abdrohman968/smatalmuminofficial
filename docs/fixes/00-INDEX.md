@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (439 tests, 2414 assertions).
+Status: Selesai, seluruh suite pengujian lulus (440 tests, 2418 assertions).
 
 Indeks ini adalah satu-satunya daftar fix. Catatan per-fix sudah dikonsolidasikan
 ke [ARSIP-FIX.md](ARSIP-FIX.md); invariant yang masih mengikat ada di
@@ -119,6 +119,7 @@ perbaikan kini tersimpan ringkas di `ARSIP-FIX.md`, bukan lagi satu file per fix
 | 105 | [105](ARSIP-FIX.md#fix-105) | Tombol "Auto Refresh (30s)" diganti indikator pasif "Auto-Sync (10s)": Monitoring memuat ulang otomatis tiap 10 detik, ditunda saat tab tidak aktif, modal/menu terbuka, atau fokus di input; posisi scroll dipulihkan. Tanpa migrasi. | `monitoring/index.php`, `MonitoringWebRoutesTest.php` |
 | 106 | [106](ARSIP-FIX.md#fix-106) | Menu "Analisis Soal" dihapus total (sidebar, route, controller, dua view, tombol di Rekap Nilai); service analisis tetap untuk pengujian domain. Hasil Ujian kini menampilkan badge persentase, skor `x / y poin`, `Benar x/y` (soal objektif), waktu selesai dua baris (tanggal lalu jam WIB), dan tombol "Koreksi Esai"/"Rekap" menggantikan ikon mata. Tanpa migrasi. | `layouts/admin.php`, `routes/web.php`, `ReportController.php`, `reports/results.php`, `reports/recap.php`, hapus `reports/index.php` + `item_analysis.php`, tes |
 | 107 | [107](ARSIP-FIX.md#fix-107) | Dropdown "Buka Rekap Ujian" dihapus dari Hasil Ujian (pencarian + filter kelas/mapel tetap). Koreksi Esai Massal diberi preset nilai cepat per jawaban (0–100% poin) dengan pratinjau, panel isi massal per soal, tombol simpan semua, dan penghitung belum dinilai dinamis; isi massal tidak menimpa isian guru. Tanpa migrasi. | `reports/essay_grading.php`, `ReportController.php`, `reports/results.php`, `ReportWebRoutesTest.php` |
+| 108 | [108](ARSIP-FIX.md#fix-108) | Leger Nilai: subteks judul jadi satu paragraf ringkas; label mapel ekspor Excel/PDF dideduplikasi (`PJOK - PJOK` → `PJOK`); Pratinjau cetak A4 landscape hanya menampilkan judul + kelas, header mapel, dan tabel nilai. Tanpa migrasi. | `ReportController.php`, `reports/leger.php`, `CbtFeaturesWebRoutesTest.php` |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 

@@ -33,6 +33,21 @@ if ($filters['search'] !== '') {
     $baseQuery['search'] = $filters['search'];
 }
 ?>
+<style media="print">
+    @page { size: A4 landscape; margin: 10mm; }
+    .page-head--leger,
+    .filter-card--leger,
+    .stats-grid--leger,
+    .exam-pagination { display: none !important; }
+    .table-card { border: 0 !important; box-shadow: none !important; }
+    .table-card .table-heading { padding: 0 0 8px; margin-bottom: 8px; border-bottom: 1.5px solid #17212B; }
+    .table-card .table-heading p { display: none !important; }
+    .table-responsive { overflow: visible !important; }
+    .data-table { font-size: 8.5pt; }
+    .data-table th, .data-table td { padding: 3px 5px; }
+    .data-table .badge { padding: 0; border: 0; background: transparent !important; color: #17212B !important; font-size: inherit; }
+    .data-table .row-index { background: transparent; padding: 0; }
+</style>
 <div class="page-head page-head--leger">
     <div class="page-title">
         <h1>
@@ -41,7 +56,7 @@ if ($filters['search'] !== '') {
             </span>
             Leger Nilai
         </h1>
-        <p>Rekap nilai dan kelengkapan peserta didik per kelas.<br class="leger-subtitle-break">Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
+        <p>Rekap nilai dan kelengkapan peserta didik per kelas. Rata-rata dihitung dari seluruh ujian, sedangkan Nilai Rapor dihitung dari nilai akhir tiap mapel.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/reports/leger/excel?<?= $esc($actionQueryString) ?>" class="btn btn-soft-success">

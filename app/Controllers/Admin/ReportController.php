@@ -416,7 +416,13 @@ final class ReportController
             $code = trim((string)($exam['subject_code'] ?? ''));
             $name = trim((string)($exam['subject_name'] ?? ''));
             $key = $subjectId > 0 ? 'id:' . $subjectId : 'name:' . $code . ':' . $name;
-            $label = trim($code . ' - ' . ($name !== '' ? $name : $code), ' -');
+            if ($name === '') {
+                $label = $code;
+            } elseif ($code === '' || strcasecmp($code, $name) === 0) {
+                $label = $name;
+            } else {
+                $label = $code . ' - ' . $name;
+            }
 
             if (!isset($subjectIndex[$key])) {
                 $subjectIndex[$key] = count($subjects);
