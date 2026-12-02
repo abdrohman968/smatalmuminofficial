@@ -2441,11 +2441,11 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     color: var(--ink-500);
 }
 
-/* Opsi kelas dibuat mengalir mendatar; nama pendek muat satu baris tanpa
-   menyisakan track kosong seperti pada grid kolom tetap. */
+/* Opsi kelas 2 kolom supaya pasangan kelas (X | XI, XII A | XII B) berada
+   dalam satu baris dan daftar tetap rapi, tanpa baris kosong. */
 .exam-class-grid {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 18px;
 }
 .exam-modal-body .exam-class-grid {
@@ -2923,7 +2923,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-modal-body .check-inline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .exam-modal-body .check-inline-grid--compact,
 .exam-modal-body .exam-form-grid > .form-section:nth-child(3) .check-inline-grid--compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-.exam-modal-body .exam-class-grid { flex-direction: column; gap: 8px; }
+.exam-modal-body .exam-class-grid { grid-template-columns: 1fr; }
     .span-2 { grid-column: auto; }
     .form-section { padding: 18px; }
     .form-actions { padding: 16px 18px; }
@@ -2935,7 +2935,7 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     .exam-schedule-grid,
     .exam-modal-body .exam-schedule-grid { grid-template-columns: 1fr; }
     .exam-class-grid,
-    .exam-modal-body .exam-class-grid { flex-direction: column; gap: 8px; }
+    .exam-modal-body .exam-class-grid { grid-template-columns: 1fr; }
 }
 
 .option-key { cursor: pointer; }
