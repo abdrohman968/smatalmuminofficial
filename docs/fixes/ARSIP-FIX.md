@@ -577,3 +577,11 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Controllers/Admin/ReportController.php`, `app/Views/admin/reports/essay_grading.php`, `app/Views/admin/reports/manual_grading.php`, `public/assets/js/essay-grading.js` (baru), `tests/Integration/ReportWebRoutesTest.php`
 - Verifikasi: `php -l` PASS (4 file); `node -c essay-grading.js` PASS; targeted `ReportWebRoutesTest 12 tests, 67 assertions` PASS; full suite `440 tests, 2435 assertions` PASS. QA browser lokal (klik tombol -> modal -> isi massal -> simpan) = NOT RUN.
 - Deploy: 2 Des 2026 (commit `4973032`). `ReportController.php`, `reports/essay_grading.php`, `reports/manual_grading.php`, dan `public/assets/js/essay-grading.js` terpasang (FTP 226). Smoke: `/health` 200, `essay-grading.js?v=20261202c` 200 memuat `window.EssayGrading`, `/admin/exams/1/essay-grading?partial=1` 401 tanpa login. Backup remote pra-deploy tersimpan di `storage/backups/manual/`. Uji klik modal & simpan nilai nyata di production = NOT RUN.
+ 
+
+<a id="fix-111"></a>
+### Fix 111 - Perbaiki soal saat import tidak hilang (update di tempat)
+- Ringkasan: Di Preview & Validasi Import Soal, tombol "Perbaiki"/"Edit" membuka modal edit baris lalu `submitRowEdit` mempost ke `/admin/questions/import/row` (JSON). Sebelumnya setelah sukses halaman memanggil `location.reload()`, padahal halaman preview dimuat via POST, sehingga reload mengirim ulang form impor dan membuat batch baru (atau kembali ke form unggah) -> hasil perbaikan hilang dan fitur tampak tidak berfungsi. Kini respons JSON (`row` + `result`) dipakai untuk memperbarui baris di tabel (status, tipe, naskah/opsi, aksi) dan seluruh metrik/hitungan di tempat, lalu modal ditutup dan toast tampil. Tanpa migrasi database.
+- Lokasi utama: `app/Views/admin/questions/import_preview.php`
+- Verifikasi: `php -l` PASS; sintaks JS blok skrip PASS (`node -c`); targeted `QuestionWebRoutesTest 32 tests, 150 assertions` PASS. QA browser lokal (klik Perbaiki -> ubah -> simpan -> baris/metrik terupdate tanpa reload) = NOT RUN.
+- Deploy: belum (NOT RUN). Commit `6db920f`.
