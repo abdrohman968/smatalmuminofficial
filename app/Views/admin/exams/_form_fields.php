@@ -51,11 +51,11 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
 
 <div class="form-section">
     <div class="section-head">
-        <h2>Jadwal &amp; Durasi</h2>
+        <h2>Jadwal, Durasi &amp; Toleransi</h2>
     </div>
 
     <div class="form-panel">
-        <div class="grid-3">
+        <div class="exam-schedule-grid">
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_opens_at">Waktu Buka <span style="color:var(--danger)">*</span></label>
                 <input type="datetime-local" id="<?= $prefix ?>_opens_at" name="opens_at" class="form-control" value="<?= htmlspecialchars($defaultOpens, ENT_QUOTES, 'UTF-8') ?>" required <?= $structuralDisabled ?>>
@@ -68,16 +68,14 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
                 <label class="field-label" for="<?= $prefix ?>_duration_minutes">Durasi (Menit) <span style="color:var(--danger)">*</span></label>
                 <input type="number" id="<?= $prefix ?>_duration_minutes" name="duration_minutes" class="form-control" value="<?= $isEdit ? (int)$exam['duration_minutes'] : 60 ?>" min="1" max="600" required <?= $structuralDisabled ?>>
             </div>
-        </div>
-        <div class="grid-2" style="margin-top:14px;">
-            <div class="field mb-0">
-                <label class="field-label" for="<?= $prefix ?>_late_tolerance_minutes">Toleransi Keterlambatan (Menit)</label>
+            <div class="field">
+                <label class="field-label" for="<?= $prefix ?>_late_tolerance_minutes">Toleransi (Menit)</label>
                 <input type="number" id="<?= $prefix ?>_late_tolerance_minutes" name="late_tolerance_minutes" class="form-control" value="<?= $defaultTolerance ?>" min="<?= $toleranceMin ?>" max="60" <?= $hardLocked ? 'disabled' : '' ?>>
-                <div style="font-size:12px;color:var(--ink-500);margin-top:5px;">
-                    Batas tambahan setelah Waktu Tutup untuk mulai ujian. Umumnya 15&ndash;30 menit; 0 = tanpa toleransi.<?= $publishedLocked ? ' Ujian terbit hanya boleh ditambah.' : '' ?>
-                </div>
             </div>
         </div>
+        <p class="exam-schedule-hint">
+            Toleransi = batas mulai setelah Waktu Tutup; 0 = tanpa toleransi.<?= $publishedLocked ? ' Ujian terbit hanya boleh ditambah.' : '' ?>
+        </p>
     </div>
 </div>
 

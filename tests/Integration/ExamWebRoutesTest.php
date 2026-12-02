@@ -437,7 +437,8 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertStringContainsString('Buat Jadwal Ujian Baru', $output);
         $this->assertStringContainsString('Kelas Peserta', $output);
         $this->assertStringContainsString('name="late_tolerance_minutes"', $output);
-        $this->assertStringContainsString('Toleransi Keterlambatan', $output);
+        $this->assertStringContainsString('Toleransi (Menit)', $output);
+        $this->assertStringContainsString('class="exam-schedule-grid"', $output);
         $this->assertStringContainsString('Simpan Jadwal &amp; Token', $output);
         $this->assertStringNotContainsString('Lanjut ke Bank Soal', $output);
     }

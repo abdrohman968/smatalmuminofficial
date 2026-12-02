@@ -1517,6 +1517,8 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .exam-modal-body .grid-3,
 .exam-modal-body .grid-4 { gap: 8px 10px; align-items: start; }
 .exam-modal-body .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.exam-modal-body .exam-schedule-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; align-items: start; }
+.exam-modal-body .exam-schedule-hint { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--ink-500); }
 .exam-modal-body .field { margin-bottom: 0; }
 .exam-modal-body .field.mb-0 { margin-bottom: 0; }
 .exam-modal-body .field-label { margin-bottom: 4px; font-size: 11px; }
@@ -2438,6 +2440,21 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 }
 .form-panel > .field:last-child { margin-bottom: 0; }
 
+/* Empat kolom jadwal (buka/tutup/durasi/toleransi) supaya tidak ada baris
+   yang menyisakan setengah area kosong. */
+.exam-schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 16px;
+    align-items: start;
+}
+.exam-schedule-hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-500);
+}
+
 .check-inline-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2902,6 +2919,8 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     .exam-modal-body .grid-2,
     .exam-modal-body .grid-3,
     .exam-modal-body .grid-4 { grid-template-columns: 1fr; }
+    .exam-schedule-grid,
+    .exam-modal-body .exam-schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .exam-modal-body .exam-form-grid { grid-template-columns: 1fr; }
 .exam-modal-body .exam-form-grid > .form-section:nth-child(-n+2) { grid-column: auto; }
 .exam-modal-body .exam-form-grid > .form-section:nth-child(3),
@@ -2916,6 +2935,13 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     .form-actions { padding: 16px 18px; }
     .nav-grid { grid-template-columns: repeat(6, 1fr); }
 }
+
+@media (max-width: 600px) {
+    /* Empat kolom jadwal (buka/tutup/durasi/toleransi) terlalu sempit di HP. */
+    .exam-schedule-grid,
+    .exam-modal-body .exam-schedule-grid { grid-template-columns: 1fr; }
+}
+
 .option-key { cursor: pointer; }
 .option-row:has(input[type="radio"]:checked) { border-color: #a7e3c6; background: #f4fdf8; }
 .option-row:has(input[type="radio"]:checked) .option-key { background: var(--brand-500); color: #fff; }
