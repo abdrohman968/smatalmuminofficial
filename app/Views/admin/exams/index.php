@@ -102,6 +102,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
             $hasToken = (int)($exam['usable_tokens_count'] ?? 0) > 0;
             $sessionsCount = (int)($exam['sessions_count'] ?? 0);
             $questionsCount = (int)($exam['questions_count'] ?? 0);
+            $lateTolerance = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
             $examTitle = (string)($exam['title'] ?? '');
             $detailUrl = '/admin/exams/' . $examId . '/questions';
             ?>
@@ -135,6 +136,10 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                     <div class="exam-card-row">
                         <span class="exam-card-label">Durasi</span>
                         <span class="exam-card-value"><?= (int)$exam['duration_minutes'] ?> menit</span>
+                    </div>
+                    <div class="exam-card-row">
+                        <span class="exam-card-label">Toleransi</span>
+                        <span class="exam-card-value"><?= $lateTolerance > 0 ? $lateTolerance . ' menit' : 'Tanpa toleransi' ?></span>
                     </div>
                     <div class="exam-card-row">
                         <span class="exam-card-label">Soal</span>

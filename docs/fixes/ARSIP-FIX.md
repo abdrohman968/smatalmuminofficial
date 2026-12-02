@@ -1,4 +1,4 @@
-# Arsip Catatan Fix 01–98
+# Arsip Catatan Fix 01â€“98
 
 Dokumen ini menggantikan catatan per-fix yang sudah dikonsolidasikan.
 Ringkasan diambil dari `00-INDEX.md` sebelum penghapusan berkas asli.
@@ -6,491 +6,497 @@ Aturan yang masih mengikat ada di `ATURAN-TETAP.md`; status dan bukti deploy
 terkini ada di `DEPLOY.md`. Fix 46, 47, 50, dan 51 sudah dihapus lebih awal
 dan sengaja tidak dimasukkan.
 
-## Fase 0 — bugfix kritikal dan fondasi
+## Fase 0 â€” bugfix kritikal dan fondasi
 
 <a id="fix-1"></a>
-### Fix 1 — fix route media question
-- Ringkasan: Route `/media/question/{filename}` gagal 500 (signature mismatch) → gambar soal tidak tampil di ujian siswa
+### Fix 1 â€” fix route media question
+- Ringkasan: Route `/media/question/{filename}` gagal 500 (signature mismatch) â†’ gambar soal tidak tampil di ujian siswa
 - Lokasi utama: `QuestionMediaController.php`
 
 <a id="fix-2"></a>
-### Fix 2 — fix teacher scope monitoring
+### Fix 2 â€” fix teacher scope monitoring
 - Ringkasan: Bug `$user` undefined + bypass `TeacherScope` pada 8 endpoint monitoring (reset, integritas, kamera, addTime, terminate, attendance)
 - Lokasi utama: `MonitoringController.php`
 
 <a id="fix-3"></a>
-### Fix 3 — fix teacher scope report recalculate
+### Fix 3 â€” fix teacher scope report recalculate
 - Ringkasan: Guru bisa menghitung ulang nilai sesi ujian mapel lain
 - Lokasi utama: `ReportController.php`
 
 <a id="fix-4"></a>
-### Fix 4 — fix exam token scope
+### Fix 4 â€” fix exam token scope
 - Ringkasan: Guru bisa melihat/menerbitkan/memutar/mencabut token ujian guru lain (termasuk plaintext token)
 - Lokasi utama: `ExamController.php`
 
 <a id="fix-5"></a>
-### Fix 5 — fix route token shadow
-- Ringkasan: Route legacy `AdminController::issueToken` membayangi route asli halaman token → form terbitkan token salah sasaran
+### Fix 5 â€” fix route token shadow
+- Ringkasan: Route legacy `AdminController::issueToken` membayangi route asli halaman token â†’ form terbitkan token salah sasaran
 - Lokasi utama: `routes/web.php`, `AdminController.php`
 
 <a id="fix-6"></a>
-### Fix 6 — fix media copy image
-- Ringkasan: `MediaService::copyImage()` selalu gagal → duplikat soal berbagi file gambar
+### Fix 6 â€” fix media copy image
+- Ringkasan: `MediaService::copyImage()` selalu gagal â†’ duplikat soal berbagi file gambar
 - Lokasi utama: `MediaService.php`
 
 <a id="fix-7"></a>
-### Fix 7 — fix question image snapshot guard
+### Fix 7 â€” fix question image snapshot guard
 - Ringkasan: Edit soal menghapus file gambar yang masih dipakai sesi ujian berjalan
 - Lokasi utama: `QuestionController.php`
 
 <a id="fix-8"></a>
-### Fix 8 — hardening crypto app key
-- Ringkasan: Fallback `APP_KEY` hardcoded → gagal keras di produksi
+### Fix 8 â€” hardening crypto app key
+- Ringkasan: Fallback `APP_KEY` hardcoded â†’ gagal keras di produksi
 - Lokasi utama: `Crypto.php`, `.env.example`
 
 <a id="fix-9"></a>
-### Fix 9 — cleanup dead code
+### Fix 9 â€” cleanup dead code
 - Ringkasan: Hapus dead code (`LandingController`, `landing.php`, `exam.js`) dan `cookie*.txt` berisi session ID live
 - Lokasi utama: beberapa file
 
 <a id="fix-10"></a>
-### Fix 10 — hero eyebrow dinamis
-- Ringkasan: Eyebrow "Tahun Ajaran 2026/2027" hardcode → ikut pengaturan tahun ajaran aktif
+### Fix 10 â€” hero eyebrow dinamis
+- Ringkasan: Eyebrow "Tahun Ajaran 2026/2027" hardcode â†’ ikut pengaturan tahun ajaran aktif
 - Lokasi utama: `site/home.php`
 
 <a id="fix-11"></a>
-### Fix 11 — go live hardening
+### Fix 11 â€” go live hardening
 - Ringkasan: Kesiapan go-live: rate limit per akun, sesi ujian, skema URL HTTPS, seeder aman produksi, backup via POST+CSRF, template `.env` produksi, bersih-bersih storage
 - Lokasi utama: beberapa file
 
 <a id="fix-12"></a>
-### Fix 12 — fase 2 password siswa
+### Fix 12 â€” fase 2 password siswa
 - Ringkasan: Password awal siswa acak (bukan NIS), unduhan kredensial sekali, tambah siswa manual aman, tanpa paksaan ganti password
 - Lokasi utama: beberapa file
 
 <a id="fix-13"></a>
-### Fix 13 — fase 3 ppdb produksi
+### Fix 13 â€” fase 3 ppdb produksi
 - Ringkasan: PPDB produksi: sandi awal acak, Turnstile wajib di produksi (gagal-tertutup), validasi unggah dokumen
 - Lokasi utama: beberapa file
 
 <a id="fix-14"></a>
-### Fix 14 — fase 4 operasional
+### Fix 14 â€” fase 4 operasional
 - Ringkasan: Operasional kode: backup CLI + rotasi, heartbeat scheduler, status cron di health, refactor backup
 - Lokasi utama: beberapa file
 
 <a id="fix-15"></a>
-### Fix 15 — fase 5 konten branding
+### Fix 15 â€” fase 5 konten branding
 - Ringkasan: Konten & branding: samakan nama app, seed konten draf, teacher import password acak, panduan
 - Lokasi utama: beberapa file
 
 <a id="fix-16"></a>
-### Fix 16 — tampil password admin
+### Fix 16 â€” tampil password admin
 - Ringkasan: Kolom Password di Data Siswa/Data Guru portal admin: salinan terenkripsi, tampil/disembunyikan, hanya admin
 - Lokasi utama: beberapa file
 
 <a id="fix-17"></a>
-### Fix 17 — fix exam status publish
-- Ringkasan: Tidak ada UI untuk mengubah draft → published: tombol Publikasikan/Arsipkan + validasi status
+### Fix 17 â€” fix exam status publish
+- Ringkasan: Tidak ada UI untuk mengubah draft â†’ published: tombol Publikasikan/Arsipkan + validasi status
 - Lokasi utama: `exams/index.php`, `ExamController.php`
 
 <a id="fix-18"></a>
-### Fix 18 — fix question option snapshot fk
+### Fix 18 â€” fix question option snapshot fk
 - Ringkasan: FK snapshot opsi menghalangi edit soal yang sudah dipakai ujian; migrasi lepas FK
 - Lokasi utama: migrasi `000070`, `QuestionRepository.php`
 
 <a id="fix-19"></a>
-### Fix 19 — fix monitoring reset selected param order
+### Fix 19 â€” fix monitoring reset selected param order
 - Ringkasan: Reset terpilih guru tidak berfungsi karena urutan bind parameter terbalik
 - Lokasi utama: `MonitoringController.php`
 
 <a id="fix-20"></a>
-### Fix 20 — fix token expiry timezone
+### Fix 20 â€” fix token expiry timezone
 - Ringkasan: `expires_at` token ditulis jam WIB tapi dibaca sebagai UTC; konversi ke UTC + tampilan WIB
 - Lokasi utama: `TokenService.php`, `ExamController.php`, `tokens.php`
 
 <a id="fix-21"></a>
-### Fix 21 — fix monitoring integrity xss menu
+### Fix 21 â€” fix monitoring integrity xss menu
 - Ringkasan: Stored XSS pada log integritas lewat `innerHTML`, dan menu aktif detail monitoring salah
 - Lokasi utama: `monitoring/show.php`
 
 <a id="fix-22"></a>
-### Fix 22 — audit manajemen soal lanjutan
+### Fix 22 â€” audit manajemen soal lanjutan
 - Ringkasan: Dokumen induk status audit Manajemen Soal: 9 temuan selesai semua, tanpa backlog
 - Lokasi utama: `docs/fixes/`
 
 <a id="fix-23"></a>
-### Fix 23 — fix exam create scope init
+### Fix 23 â€” fix exam create scope init
 - Ringkasan: `$scopedSubjectIds` dipakai sebelum didefinisikan saat create ujian; inisialisasi + tes teacher-scope
 - Lokasi utama: `ExamController.php`
 
 <a id="fix-24"></a>
-### Fix 24 — fix exam card token link
+### Fix 24 â€” fix exam card token link
 - Ringkasan: Kartu jadwal tidak punya jalur ke halaman kelola token; ikon tautan ditambah
 - Lokasi utama: `exams/index.php`
 
 <a id="fix-25"></a>
-### Fix 25 — fix hide majors sidebar menu
+### Fix 25 â€” fix hide majors sidebar menu
 - Ringkasan: Menu "Data Jurusan" masih tampil walau FASE-3 menghapusnya; route lama tetap dipertahankan
 - Lokasi utama: `layouts/admin.php`
 
 <a id="fix-26"></a>
-### Fix 26 — fix exam pagination duplicate
+### Fix 26 â€” fix exam pagination duplicate
 - Ringkasan: `.exam-pagination` didefinisikan dua kali dan saling menimpa; disatukan tanpa mengubah tampilan + cache-buster css
 - Lokasi utama: `app.css`, `layouts/admin.php`, `layouts/student.php`
 
 <a id="fix-27"></a>
-### Fix 27 — audit cbt ujian lanjutan
+### Fix 27 â€” audit cbt ujian lanjutan
 - Ringkasan: Audit ulang penuh CBT/Ujian: 7 temuan (tanggal invalid 500, alokasi soal lintas mapel, scope form edit, rate-limit pengawasan/proctor, MIME WebP, JS nama peserta, 404 koreksi esai)
 - Lokasi utama: `TokenService.php`, `ExamController.php`, `CheatEventService.php`, `ProctorShotService.php`, `MonitoringController.php`, `StudentExamController.php`, `ReportController.php`, `monitoring/show.php`
 
 <a id="fix-28"></a>
-### Fix 28 — audit manajemen soal integrasi fitur
+### Fix 28 â€” audit manajemen soal integrasi fitur
 - Ringkasan: Audit ulang Manajemen Soal: editor pembahasan & tombol Saran AI, duplikat/ekspor topik, validasi mapel-kelas, TTL batch import, draf form
 - Lokasi utama: `_form.php`, `QuestionController.php`, `QuestionRepository.php`, `QuestionExportService.php`, `QuestionImportService.php`
 
 <a id="fix-29"></a>
-### Fix 29 — tata letak kartu bank soal 3 kolom
+### Fix 29 â€” tata letak kartu bank soal 3 kolom
 - Ringkasan: Kartu folder Bank Soal dari 4 kolom menjadi 3 kolom, jarak lebih longgar, ruang bawah ditambah, tinggi kartu mengikuti tinggi layar, header biru + badge kuning, baris Dibuat/Status, tombol Lihat/Edit; cache-buster CSS `20261127f`
 - Lokasi utama: `app.css`, `layouts/admin.php`, `layouts/student.php`
 
 <a id="fix-30"></a>
-### Fix 30 — fix confirm modal backdrop shift
+### Fix 30 â€” fix confirm modal backdrop shift
 - Ringkasan: Overlay dialog konfirmasi bergeser/font jadi blur: hapus `backdrop-filter` dan animasi, dialog tidak mengubah scrollbar/lebar konten; cache-buster `20261127i`
 - Lokasi utama: `app.js`, `app.css`, `layouts/admin.php`, `layouts/student.php`
 
 <a id="fix-31"></a>
-### Fix 31 — import soal kartu bank soal
+### Fix 31 â€” import soal kartu bank soal
 - Ringkasan: Tombol Import Soal di kartu mapel belum membawa `subject_id`; prefill juga hilang saat batal dari pratinjau
 - Lokasi utama: `folders.php`, `QuestionController.php`, `import_preview.php`, `QuestionWebRoutesTest.php`
 
 <a id="fix-32"></a>
-### Fix 32 — tampilan import bank soal
+### Fix 32 â€” tampilan import bank soal
 - Ringkasan: Tampilan Import Bank Soal: tombol pilih file dan pratinjau jelas, teks ringkas, template Word ditambahkan di samping Excel; cache-buster `20261127j`
 - Lokasi utama: `import.php`, `import_preview.php`, `app.css`, `WordQuestionImportService.php`, `QuestionController.php`, `routes/web.php`, tes
 
 <a id="fix-33"></a>
-### Fix 33 — jarak back link import bank soal
+### Fix 33 â€” jarak back link import bank soal
 - Ringkasan: Tautan `Kembali ke Bank Soal` terlalu dekat dengan judul; tautan dibuat flex scoped dan jaraknya naik jadi 14 px tanpa mengubah halaman lain; cache-buster `20261127k`
 - Lokasi utama: `import.php`, `app.css`, `layouts/admin.php`, `layouts/student.php`, `QuestionWebRoutesTest.php`
 
 <a id="fix-34"></a>
-### Fix 34 — hapus pembahasan dari template import
+### Fix 34 â€” hapus pembahasan dari template import
 - Ringkasan: Kolom dan contoh `pembahasan` dihapus dari template Excel serta dua baris `Pembahasan:` dihapus dari template Word; parser berkas lama tetap kompatibel
 - Lokasi utama: `QuestionImportService.php`, `WordQuestionImportService.php`, `QuestionImportServiceTest.php`, `WordQuestionImportServiceTest.php`
 
 <a id="fix-35"></a>
-### Fix 35 — format import urutan jenis soal dan posisi tombol kembali
+### Fix 35 â€” format import urutan jenis soal dan posisi tombol kembali
 - Ringkasan: Format impor jadi tabel mudah dipindai, tabel bank soal diurutkan PG, Benar/Salah, lalu Esai, dan tautan kembali dipindah ke kanan atas sejajar judul; cache-buster `20261127l`
 - Lokasi utama: `import.php`, `app.css`, `QuestionTypes.php`, `QuestionRepository.php`, dua service template, tes
 
 <a id="fix-36"></a>
-### Fix 36 — contoh benar salah template import
+### Fix 36 â€” contoh benar salah template import
 - Ringkasan: Contoh Benar/Salah dilengkapi menjadi dua kunci, `SALAH` dan `BENAR`, di template Excel dan Word; kartu `Format cepat` ikut memberi contoh pendek
 - Lokasi utama: `import.php`, `QuestionImportService.php`, `WordQuestionImportService.php`, tes
 
 <a id="fix-37"></a>
-### Fix 37 — auto format rumus dan arab saat import
+### Fix 37 â€” auto format rumus dan arab saat import
 - Ringkasan: Rumus MTK/IPA dan teks Arab terbaca otomatis saat import tanpa petunjuk baru: teks polos jadi HTML aman, Arab dapat arah tulis, kunci jawaban rumus tetap cocok; cache-buster `20261127m`
 - Lokasi utama: `MathText.php`, `HtmlSanitizer.php`, `QuestionImportService.php`, `DocxReader.php`, `GradingService.php`, `app.css`, tes
 
 <a id="fix-38"></a>
-### Fix 38 — audit lihat edit soal
+### Fix 38 â€” audit lihat edit soal
 - Ringkasan: Audit Lihat/Edit Soal: rumus terbaca di daftar, pembahasan tampil di pratinjau, draf edit tidak menimpa identitas atau bocor, mapel/kelas nonaktif tetap terpilih, area sentuh 44 px; cache-buster `20261127n`
 - Lokasi utama: `HtmlSanitizer.php`, `GradingService.php`, `QuestionController.php`, `_preview_modal.php`, `index.php`, `edit.php`, `app.css`, tes
 
 <a id="fix-39"></a>
-### Fix 39 — sembunyikan folder umum kosong
+### Fix 39 â€” sembunyikan folder umum kosong
 - Ringkasan: Folder `Umum (Tanpa Kelas)` tidak muncul saat kosong, tetap muncul saat masih menyimpan soal tanpa kelas; cache-buster `20261127n` saat itu
 - Lokasi utama: `QuestionController.php`, `QuestionWebRoutesTest.php`
 
 <a id="fix-40"></a>
-### Fix 40 — diarsipkan, digabung ke fix berikutnya
+### Fix 40 â€” diarsipkan, digabung ke fix berikutnya
 - Ringkasan: Header tabel sub folder Bank Soal naik dari 10 px menjadi 12 px; cakupan scoped ini sudah digabung ke Fix 41
 - Lokasi utama: `app.css`, layout admin, layout siswa
 
 <a id="fix-41"></a>
-### Fix 41 — font tabel semua menu
+### Fix 41 â€” font tabel semua menu
 - Ringkasan: Ukuran font tabel dinaikkan di semua menu: isi 13,5 px dan header 12 px, termasuk ponsel dan tabel integritas; cache-buster `20261127p`
 - Lokasi utama: `app.css`, layout admin, layout siswa
 
 <a id="fix-42"></a>
-### Fix 42 — modal jadwal ujian padat rapih
+### Fix 42 â€” modal jadwal ujian padat rapih
 - Ringkasan: Modal Jadwal Ujian dipadatkan jadi grid tiga kolom, reset `$locked`/`$fieldPrefix` agar form create tidak disable, area sentuh 44 px di ponsel; cache-buster `20261127q`
 - Lokasi utama: `index.php`, `_form_fields.php`, `app.css`, layout admin, layout siswa, `ExamWebRoutesTest`
 
 <a id="fix-43"></a>
-### Fix 43 — audit jadwal ujian validasi dan pengamanan
+### Fix 43 â€” audit jadwal ujian validasi dan pengamanan
 - Ringkasan: Sisa 13 temuan audit Jadwal Ujian: validasi kelas/batas server, publish aman, token hanya tampil sekali, rate-limit tebakan, guard sesi aktif antar-TOR, rotasi transaksional, status kedaluwarsa, audit token awal
 - Lokasi utama: `ExamController.php`, `ExamRepository.php`, `ExamService.php`, `TokenService.php`, `StudentExamController.php`, `TokenAttemptLimiter.php`, views exams, tes
 
 <a id="fix-44"></a>
-### Fix 44 — audit monitoring akurasi dan pengamanan
+### Fix 44 â€” audit monitoring akurasi dan pengamanan
 - Ringkasan: Audit Monitoring: sesi terakhir per siswa, scope siswa belum mulai, filter mapel konsisten, poll ringan, batas waktu add-time/reset, presensi dan reset massal valid, checkbox massal sesuai status, indeks sesi baru
 - Lokasi utama: `MonitoringController.php`, `MonitoringService.php`, `monitoring/index.php`, migrasi `000071`, schema, tes
 
 <a id="fix-45"></a>
-### Fix 45 — backup harian dan panduan restore
+### Fix 45 â€” backup harian dan panduan restore
 - Ringkasan: Backup harian lengkap: dump database + arsip uploads/proctor + manifest SHA-256 + rotasi + restore berkas aman, penjadwalan cron/Task Scheduler, dan panduan restore
 - Lokasi utama: `BackupBundleService.php`, `bin/backup-daily`, `bin/console`, `scripts/`, `docs/BACKUP-RESTORE.md`, tes
 
 ## Audit lanjutan, CBT, konten, dan stabilitas
 
 <a id="fix-48"></a>
-### Fix 48 — semua waktu lokal wib
+### Fix 48 â€” semua waktu lokal wib
 - Ringkasan: Semua waktu aplikasi memakai Asia/Jakarta tanpa konversi runtime: sesi MySQL `+07:00`, `NOW()` menggantikan `UTC_TIMESTAMP()`, helper `LocalTime`, migrasi data sekali jalan `000072`, dan zona default PHP untuk web, CLI, serta tes. Menggantikan pendekatan Fix 46/47 yang menyimpan UTC lalu mengonversi saat ditampilkan
 - Lokasi utama: `Database.php`, `LocalTime.php`, `TokenService.php`, seluruh service/controller, `schema.sql`, migrasi `000010`/`000020`/`000072`, `bin/console`, `bin/backup-daily`, `phpunit.xml`, tes
 
 <a id="fix-49"></a>
-### Fix 49 — audit leger nilai
+### Fix 49 â€” audit leger nilai
 - Ringkasan: Audit Leger Nilai: skor disetarakan ke 100 memakai `max_score` sesi, percobaan terbaik dipilih berdasarkan persentase, `class_id` divalidasi, judul sheet XLSX aman, dan header kolom memakai kode serta judul ujian
 - Lokasi utama: `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php`
 
 <a id="fix-52"></a>
-### Fix 52 — kembalikan leger tanpa tab
+### Fix 52 â€” kembalikan leger tanpa tab
 - Ringkasan: Leger Nilai dikembalikan ke tampilan Fix 49: satu matriks dengan dropdown `Pilih Kelas`, tanpa tab. Membatalkan arah Fix 50/51. Perbaikan tes token deterministik tetap dipertahankan
 - Lokasi utama: `ReportController.php`, `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `00-INDEX.md`
 
 <a id="fix-53"></a>
-### Fix 53 — leger rekap mapel dan nilai rapor
+### Fix 53 â€” leger rekap mapel dan nilai rapor
 - Ringkasan: Leger Nilai menjadi satu tabel ringkas per kelas: satu kolom per mapel, `Rata-rata` nilai ujian, dan `Nilai Rapor` sebagai rata-rata nilai akhir mapel. Ekspor mengikuti tabel dan fixture tes diisolasi
 - Lokasi utama: `ReportController.php`, `leger.php`, `CbtFeaturesWebRoutesTest.php`
 
 <a id="fix-54"></a>
-### Fix 54 — hapus kelas seeder kosong
+### Fix 54 â€” hapus kelas seeder kosong
 - Ringkasan: Kelas seeder `XII-MIPA-1` yang kosong dihapus permanen. Seeder tidak membuat kelas itu lagi, dan migrasi `000073` menghapus kelas lama hanya bila benar-benar tidak dipakai
 - Lokasi utama: `DatabaseSeeder.php`, migrasi `000073`, `DEPLOY.md`
 
 <a id="fix-55"></a>
-### Fix 55 — leger gaya ringkas kpi status pdf
+### Fix 55 â€” leger gaya ringkas kpi status pdf
 - Ringkasan: Leger Nilai mengikuti gaya `visual/view_leger_nilai.png` tanpa tab: kartu statistik, header mapel berkelompok, pencarian, status kelengkapan, pagination, PDF, dan pratinjau
 - Lokasi utama: `ReportController.php`, `leger.php`, `routes/web.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`, `ReportWebRoutesTest.php`
 
 <a id="fix-56"></a>
-### Fix 56 — perkecil filter dan stat leger
+### Fix 56 â€” perkecil filter dan stat leger
 - Ringkasan: Dropdown kelas dan kartu statistik Leger diperkecil lewat modifier `filter-card--leger` dan `stats-grid--leger`, agar fokus tetap pada tabel
 - Lokasi utama: `leger.php`, `app.css`, layout, `CbtFeaturesWebRoutesTest.php`
 
 <a id="fix-57"></a>
-### Fix 57 — seimbangkan tinggi filter leger
+### Fix 57 â€” seimbangkan tinggi filter leger
 - Ringkasan: Tinggi search-box dan dropdown kelas Leger disamakan lewat satu variabel `--leger-control-h`, termasuk sudut, latar, dan panah dropdown
 - Lokasi utama: `app.css`, layout
 
 <a id="fix-58"></a>
-### Fix 58 — hapus label zona hasil ujian dan pindah tombol leger
+### Fix 58 â€” hapus label zona hasil ujian dan pindah tombol leger
 - Ringkasan: Label `(ASIA/JAKARTA)` dihapus dari kolom waktu selesai Hasil Ujian (tabel, Excel, PDF); tombol unduh Leger selalu tampil dan aktif di kanan, sejajar baris judul pada baris yang sama seperti Hasil Ujian (`flex-wrap: nowrap`), sub teks dua baris, ekspor tanpa kelas redirect dengan pesan; cache-buster `20261129h`
 - Lokasi utama: `results.php`, `ReportController.php`, `leger.php`, `app.css`, layout, `ReportWebRoutesTest.php`, `CbtFeaturesWebRoutesTest.php`
 
 <a id="fix-59"></a>
-### Fix 59 — fix tombol simpan pengaturan
+### Fix 59 â€” fix tombol simpan pengaturan
 - Ringkasan: Tombol `Simpan Perubahan` tidak merespons karena form cadangan bersarang di form pengaturan; tombol cadangan dipindah ke form eksternal lewat atribut `form`, unggah logo dan favicon kembali tersimpan
 - Lokasi utama: `settings.php`, `SettingsWebRoutesTest.php`, `00-INDEX.md`
 
 <a id="fix-60"></a>
-### Fix 60 — jurusan default umum
+### Fix 60 â€” jurusan default umum
 - Ringkasan: Data jurusan bawaan diganti dari MIPA menjadi Umum. Migrasi `000074` mengganti kode lama atau menggabungkan referensi bila kedua kode ada, seeder dan template impor mengikuti `UMUM`
 - Lokasi utama: `DatabaseSeeder.php`, migrasi `000074`, `MasterDataImportService.php`, `StudentImportService.php`, `MajorRepositoryTest.php`
 
 <a id="fix-61"></a>
-### Fix 61 — perpindahan menu admin halus
+### Fix 61 â€” perpindahan menu admin halus
 - Ringkasan: Hentakan saat pindah menu panel admin dikurangi: fade konten 0,12 detik tanpa pergeseran, dukungan `prefers-reduced-motion`, cache-buster aset diperbarui
 - Lokasi utama: `app.css`, layout admin/siswa, `AdminTransitionAnimationTest.php`
 
 <a id="fix-62"></a>
-### Fix 62 — unggah gambar langsung tampil
+### Fix 62 â€” unggah gambar langsung tampil
 - Ringkasan: Pratinjau gambar tampil otomatis di luar tombol berkas, URL gambar memakai penanda waktu agar tidak tersimpan di cache, notifikasi sukses hanya bila seluruh berkas tersimpan, dan path foto konsisten
 - Lokasi utama: `app.js`, `app.css`, `SchoolProfile.php`, controller unggah, view terkait, `UploadVisibilityTest.php`
 
 <a id="fix-63"></a>
-### Fix 63 — import soal gagal tetap di halaman import
+### Fix 63 â€” import soal gagal tetap di halaman import
 - Ringkasan: Kegagalan import tidak lagi menuju halaman 422: alasan spesifik ditampilkan di halaman import, berkas Word yang masih terbaca disimpan sementara untuk dibaca ulang dengan mapel lain, dan teks tanpa pola nomor diselamatkan sebagai soal esai
 - Lokasi utama: `QuestionController.php`, `WordQuestionImportService.php`, `DocxReader.php`, `QuestionImportService.php`, view import, tes import
 
 <a id="fix-64"></a>
-### Fix 64 — batas upload dan deteksi tipe soal
+### Fix 64 â€” batas upload dan deteksi tipe soal
 - Ringkasan: Batas unggah dinaikkan ke 64 MB via `.htaccess`/`user.ini`/`MAX_UPLOAD_MB`; ke-enam tipe soal dikenali otomatis dari penanda `[PG]`, opsi, dan kunci untuk Word maupun Excel, kolom tipe Excel jadi opsional
 - Lokasi utama: `UploadLimits.php`, `QuestionTypes.php`, `WordQuestionImportService.php`, `QuestionImportService.php`, `.htaccess`, `user.ini`, view import, tes import
 
 <a id="fix-65"></a>
-### Fix 65 — deteksi mapel dan tipe soal lebih dalam
+### Fix 65 â€” deteksi mapel dan tipe soal lebih dalam
 - Ringkasan: Mapel PJOK dari nama berkas tidak lagi kalah oleh kop dokumen SEJARAH; deteksi memakai nama berkas, properti docx, kop, dan judul, lalu memberi catatan konflik. Tipe soal ditebak lebih dalam dari kata kunci soal; kode mapel Excel jadi opsional
 - Lokasi utama: `SubjectMatcher.php`, `WordQuestionImportService.php`, `QuestionImportService.php`, view import, tes import
 
 <a id="fix-66"></a>
-### Fix 66 — sembunyikan penjelasan import
+### Fix 66 â€” sembunyikan penjelasan import
 - Ringkasan: Judul dan paragraf penjelas panjang pada halaman import dihapus; form, pilihan mapel/kelas, area unggah, dan tautan template tetap ada
 - Lokasi utama: view import, `QuestionWebRoutesTest.php`
 
 <a id="fix-67"></a>
-### Fix 67 — sembunyikan format cepat
+### Fix 67 â€” sembunyikan format cepat
 - Ringkasan: Panduan "Format cepat" di sidebar halaman import dihapus karena sudah tersedia di template; kartu unduhan template tetap ada
 - Lokasi utama: view import, `QuestionWebRoutesTest.php`
 
 <a id="fix-68"></a>
-### Fix 68 — template import tahan salah format
+### Fix 68 â€” template import tahan salah format
 - Ringkasan: Parser Excel mencari lembar/header data di semua sheet sehingga template yang disimpan dari lembar Petunjuk tetap terbaca; kedua template diperjelas, contoh Word memakai kunci inline
 - Lokasi utama: `QuestionImportService.php`, `WordQuestionImportService.php`, tes import
 
 <a id="fix-69"></a>
-### Fix 69 — format word tanpa penanda tipe
+### Fix 69 â€” format word tanpa penanda tipe
 - Ringkasan: Format Word alternatif tanpa penanda tipe didukung: penanda area soal memisahkan petunjuk, `Nomor 1` dikenali, enam tipe tetap terdeteksi otomatis
 - Lokasi utama: `WordQuestionImportService.php`, `Template_Soal_CBT.docx`, tes import
 
 <a id="fix-70"></a>
-### Fix 70 — format template excel word diperbarui
+### Fix 70 â€” format template excel word diperbarui
 - Ringkasan: Template Word bawaan memakai format tanpa penanda tipe (halaman 1 petunjuk, halaman 2 area soal, 6 contoh otomatis); petunjuk Excel menambahkan deteksi otomatis untuk kolom `tipe_soal`
 - Lokasi utama: `WordQuestionImportService.php`, `QuestionImportService.php`, tes import
 
 <a id="fix-71"></a>
-### Fix 71 — opsi jawaban word mengikuti huruf asli
+### Fix 71 â€” opsi jawaban word mengikuti huruf asli
 - Ringkasan: Opsi Word tidak lagi diberi huruf ulang atau kehilangan karakter awal: huruf asli dipertahankan, numbering otomatis Word terbaca utuh, huruf ganda memunculkan peringatan
 - Lokasi utama: `WordQuestionImportService.php`, tes import
 
 <a id="fix-72"></a>
-### Fix 72 — tampilan pratinjau import
+### Fix 72 â€” tampilan pratinjau import
 - Ringkasan: Pratinjau import disusun ulang sebagai ringkasan keputusan: metrik tiga kolom, meter validasi, panel catatan, header tabel, opsi berkunci, dan kartu konfirmasi; semua inline style dihapus, area sentuh ponsel 44 px, cache-buster CSS `20261130a`
 - Lokasi utama: `import_preview.php`, `app.css`, layout, tes pratinjau
 
 <a id="fix-73"></a>
-### Fix 73 — diarsipkan, digabung ke fix berikutnya
+### Fix 73 â€” diarsipkan, digabung ke fix berikutnya
 - Ringkasan: Versi antara: tombol `Buat Soal Baru` dan dropdown `Pilih Kelas`; kontrol dropdown sudah dihapus di Fix 74
 - Lokasi utama: `class_folders.php`, `app.css`, layout, tes Bank Soal
 
 <a id="fix-74"></a>
-### Fix 74 — halaman mapel bank soal disederhanakan
+### Fix 74 â€” halaman mapel bank soal disederhanakan
 - Ringkasan: Halaman mapel Bank Soal disederhanakan: meta dan deskripsi mapel, ringkasan `Total soal`/`Soal aktif`/`Sub folder terisi`, `Lihat semua soal`, dan `Pilih Kelas` dihapus; `Buat Soal Baru` dan tabel subfolder tetap ada, cache-buster CSS `20261130c`
 - Lokasi utama: `class_folders.php`, `app.css`, layout, tes Bank Soal
 
 <a id="fix-75"></a>
-### Fix 75 — pernyataan bernomor tidak jadi soal baru
+### Fix 75 â€” pernyataan bernomor tidak jadi soal baru
 - Ringkasan: Daftar pernyataan bernomor setelah kalimat `Perhatikan Pernyataan berikut!` tidak lagi dipecah menjadi soal baru; seluruh butir masuk satu batang soal beserta opsi dan kuncinya
 - Lokasi utama: `WordQuestionImportService.php`, tes import Word
 
 <a id="fix-76"></a>
-### Fix 76 — redirect import ke kelas tujuan
+### Fix 76 â€” redirect import ke kelas tujuan
 - Ringkasan: Setelah import berhasil, aplikasi diarahkan ke daftar soal kelas tujuan atau ke sub folder mapel, bukan ke dashboard Bank Soal
 - Lokasi utama: `QuestionController.php`, dua service import, tes route
 
 <a id="fix-77"></a>
-### Fix 77 — bilah aksi pilihan mengambang
+### Fix 77 â€” bilah aksi pilihan mengambang
 - Ringkasan: Bilah aksi saat checkbox dicentang mengambang di tengah bawah layar dan tidak menggeser tabel; cache-buster CSS `20261130d`
 - Lokasi utama: `questions/index.php`, `monitoring/index.php`, `app.css`, layout, tes
 
 <a id="fix-78"></a>
-### Fix 78 — deteksi urutan dalam satu soal
+### Fix 78 â€” deteksi urutan dalam satu soal
 - Ringkasan: Daftar bernomor di dalam soal dikenali dari struktur nomor, pertanyaan, opsi, dan kunci tanpa bergantung pada kata pembuka tertentu; butir tidak lagi dipecah jadi esai terpisah
 - Lokasi utama: `WordQuestionImportService.php`, tes import Word
 
 <a id="fix-79"></a>
-### Fix 79 — daftar huruf kecil dalam satu soal
+### Fix 79 â€” daftar huruf kecil dalam satu soal
 - Ringkasan: Butir `a)` sampai `e)` di dalam soal tidak lagi salah dikenali sebagai opsi A-E; huruf kecil dijadikan bagian batang soal, sedangkan opsi huruf besar tetap menjadi pilihan jawaban
 - Lokasi utama: `WordQuestionImportService.php`, tes import Word
 
 <a id="fix-80"></a>
-### Fix 80 — arah soal menentukan tipe
+### Fix 80 â€” arah soal menentukan tipe
 - Ringkasan: Kata `Pernyataan` tidak lagi memicu Benar/Salah bila soal mengarah ke pilihan jawaban; arah kalimat, bentuk opsi, dan kunci huruf dibaca bersama untuk PG, PG ganda, Benar/Salah, dan tipe lain di Word maupun Excel
 - Lokasi utama: `WordQuestionImportService.php`, `QuestionImportService.php`, dua tes import
 
 <a id="fix-81"></a>
-### Fix 81 — jadwal buat kartu token sinkron
+### Fix 81 â€” jadwal buat kartu token sinkron
 - Ringkasan: Create jadwal langsung membuat kartu, menyinkron soal Bank Soal per kelas, menampilkan token 6-8 karakter di kartu, dan tidak lagi mengarah ke `Alokasi Bank Soal` atau `Token Ujian`
 - Lokasi utama: `ExamController.php`, `TokenService.php`, dua view exams, dua tes
 
 <a id="fix-82"></a>
-### Fix 82 — kelas 12 soal digabungkan
+### Fix 82 â€” kelas 12 soal digabungkan
 - Ringkasan: Soal identik di XII A dan XII B digabungkan saat jadwal dibuat, sehingga kelas 12 mendapat satu set 45 butir, bukan 90 butir berlipat
 - Lokasi utama: `ExamController.php`, satu tes integrasi
 
 <a id="fix-83"></a>
-### Fix 83 — isolasi soal reset hapus paksa
+### Fix 83 â€” isolasi soal reset hapus paksa
 - Ringkasan: Sesi baru hanya menerima soal kelasnya dan soal bersama hasil penggabungan, jadwal aktif bisa dihapus paksa, serta Monitoring bisa reset login atau reset paksa tanpa mengeluarkan siswa dari jadwal
 - Lokasi utama: `ExamService.php`, `Auth.php`, `MonitoringService.php`, `ExamRepository.php`, enam tes
 
 <a id="fix-84"></a>
-### Fix 84 — kartu jadwal ujian samakan bank soal
+### Fix 84 â€” kartu jadwal ujian samakan bank soal
 - Ringkasan: Kartu Jadwal Ujian mengikuti Bank Soal: 3 kartu per baris, jarak 14 px, tinggi mengikuti sisa layar, dan isi kartu tersebar rata; paginasi 12 kartu per halaman tetap ada; cache-buster CSS `20261130e`
 - Lokasi utama: `app.css`, layout admin dan siswa, `ExamCardLayoutTest.php`, `AdminTransitionAnimationTest.php`
 
 ## Pengamanan produksi, P2.2, dan UI jadwal
 
 <a id="fix-85"></a>
-### Fix 85 — penjagaan published exam pool dan force delete
+### Fix 85 â€” penjagaan published exam pool dan force delete
 - Ringkasan: P0.1: ujian `published` tidak boleh disimpan dengan bank soal kosong. P0.2: hapus paksa dinonaktifkan untuk ujian published atau yang punya riwayat pengerjaan; arsip tetap normal. Tanpa migrasi/data.
 - Lokasi utama: `ExamController.php`, `exams/index.php`, `ExamWebRoutesTest.php`
 
 <a id="fix-86"></a>
-### Fix 86 — guard leger scope soal terbit dan proctor reset
+### Fix 86 â€” guard leger scope soal terbit dan proctor reset
 - Ringkasan: P1.3: Leger/export hanya untuk admin, wali kelas, atau guru dengan ujian scoped di kelas. P1.4: soal dalam pool ujian terbit tidak bisa dinonaktifkan via toggle/bulk. P1.5: resetHard hapus file proctor setelah DB commit.
 - Lokasi utama: `ReportController.php`, `QuestionRepository.php`, `QuestionController.php`, `MonitoringService.php`
 
 <a id="fix-87"></a>
-### Fix 87 — published exam lock
-- Ringkasan: P1.6: Published Exam Lock. Published hanya boleh perpanjang `closes_at` (termasuk saat ada sesi aktif), perubahan struktural wajib Draft→Edit→Publish, riwayat selesai mengunci struktural dan mencegah kembali ke Draft. Audit `exams.extend_close`.
+### Fix 87 â€” published exam lock
+- Ringkasan: P1.6: Published Exam Lock. Published hanya boleh perpanjang `closes_at` (termasuk saat ada sesi aktif), perubahan struktural wajib Draftâ†’Editâ†’Publish, riwayat selesai mengunci struktural dan mencegah kembali ke Draft. Audit `exams.extend_close`.
 - Lokasi utama: `ExamController.php`, `ExamRepository.php`, `exams/edit.php`, `_form_fields.php`, `_edit_modal.php`, `Request.php`
 
 <a id="fix-88"></a>
-### Fix 88 — guard dependensi hapus master data
+### Fix 88 â€” guard dependensi hapus master data
 - Ringkasan: P2.3: Guard dependensi hapus master data (siswa/guru/kelas/mapel/jurusan). Lock FOR UPDATE + recheck dependensi dalam transaksi, PPDB accept atomik, FK RESTRICT ditangani rollback+422 jelas.
 - Lokasi utama: `*Controller.php`, `*Repository.php`, admin master views, PPDB accept, P2.3 tests
 
 <a id="fix-89"></a>
-### Fix 89 — guard sesi ganda exam session
+### Fix 89 â€” guard sesi ganda exam session
 - Ringkasan: P2.1: Guard sesi ganda `exam_sessions`. Lock siswa FOR UPDATE + recheck exam_id+student_id, lock exam hanya saat create sesi baru, snapshot atomik rollback, max_attempts/cancelled dipertahankan.
 - Lokasi utama: `ExamService.php`, `ExamSessionConcurrencyTest.php`
 
 <a id="fix-90"></a>
-### Fix 90 — import soal dedupe
+### Fix 90 â€” import soal dedupe
 - Ringkasan: P2.2: Deteksi duplikat import soal di preview dan commit untuk Excel/CSV dan Word. Bandingkan mapel/kelas/tipe/teks/opsi/kunci/gambar, lewati duplikat, catat jumlah diimpor dan dilewati. Tanpa migrasi. Terdeploy 1 Des 2026.
 - Lokasi utama: `QuestionImportFingerprint.php`, `QuestionImportDuplicateDetector.php`, dua service import, preview, tes
 
 <a id="fix-91"></a>
-### Fix 91 — import p22 tahap 1 5
-- Ringkasan: P2.2 Tahap 1–5: pool multi-rombel `bankPool()` (soal Umum tanpa duplikasi), parser DOCX/Word/Excel (AlternateContent, tabel 3 kolom, baris kosong, needs_fix), dedupe lintas rombel `grade_level+academic_year` + `GET_LOCK`, pratinjau terpadu + edit baris batch via route baru, template & stabilitas tes. Terdeploy 1 Des 2026.
+### Fix 91 â€” import p22 tahap 1 5
+- Ringkasan: P2.2 Tahap 1â€“5: pool multi-rombel `bankPool()` (soal Umum tanpa duplikasi), parser DOCX/Word/Excel (AlternateContent, tabel 3 kolom, baris kosong, needs_fix), dedupe lintas rombel `grade_level+academic_year` + `GET_LOCK`, pratinjau terpadu + edit baris batch via route baru, template & stabilitas tes. Terdeploy 1 Des 2026.
 - Lokasi utama: `ExamController`, `DocxReader`, dua service import, `QuestionImportBatchHelper`, `import_preview.php`, `routes/web.php`, tes
 
 <a id="fix-92"></a>
-### Fix 92 — modal create jadwal terkunci
+### Fix 92 â€” modal create jadwal terkunci
 - Ringkasan: Modal "Buat Jadwal Baru" jadi terkunci (semua field disabled, hanya Waktu Tutup aktif) setelah ada ujian terbit: `$hardLocked`/`$publishedLocked` dari modal edit bocor ke modal create (regresi Fix 87). Reset keduanya sebelum render create + tes regresi. Terdeploy 1 Des 2026.
 - Lokasi utama: `exams/index.php`, `ExamWebRoutesTest.php`
 
 <a id="fix-93"></a>
-### Fix 93 — folder kelas sejajar gabung
+### Fix 93 â€” folder kelas sejajar gabung
 - Ringkasan: Sub folder kelas sejajar (XII A+B) digabung jadi satu folder, filter kelas melebar ke seluruh rombel sejajar, dan `bankPool()` ikut menyerap soal rombel saudara sehingga jadwal per kelas tidak pernah kosong walau impor hanya sekali. Dedupe P2.2 tetap berlaku. Lanjutan 93b: dropdown import gabung. Lanjutan 93c: semua pilihan kelas menu soal berlabel nama jenjang ("XII"); data kelas tetap di Data Kelas. Terdeploy 1 Des 2026.
 - Lokasi utama: `QuestionController`, `ExamController`, `QuestionRepository`, `class_folders.php`, `import.php`, `_form.php`, `folders.php`, tes
 
 <a id="fix-94"></a>
-### Fix 94 — resync ganti mapel dan label alokasi
-- Ringkasan: Audit Bank Soal→Jadwal→Monitoring: ganti mapel jadwal kini resync bank soal + flash jumlahnya (dulu pool terhapus senyap); halaman Alokasi Bank Soal dapat kolom Kelas berlabel jenjang romawi/Umum. Support `GradeLabel` dipakai bersama. Monitoring/laporan per rombel dinyatakan benar. Terdeploy 1 Des 2026.
+### Fix 94 â€” resync ganti mapel dan label alokasi
+- Ringkasan: Audit Bank Soalâ†’Jadwalâ†’Monitoring: ganti mapel jadwal kini resync bank soal + flash jumlahnya (dulu pool terhapus senyap); halaman Alokasi Bank Soal dapat kolom Kelas berlabel jenjang romawi/Umum. Support `GradeLabel` dipakai bersama. Monitoring/laporan per rombel dinyatakan benar. Terdeploy 1 Des 2026.
 - Lokasi utama: `ExamController`, `QuestionController`, `exams/questions.php`, `GradeLabel.php`, tes
 
 <a id="fix-95"></a>
-### Fix 95 — kartu jadwal token modal
-- Ringkasan: Kartu jadwal: 4 ikon pintasan dipangkas jadi 1 (token→modal); alokasi via judul kartu, monitoring via sidebar, rekap via dropdown "Buka Rekap Ujian" di Hasil Ujian. Modal token sederhana (token + Salin + Token Baru/Terbitkan), redirect ke daftar jadwal. Terdeploy 1 Des 2026.
+### Fix 95 â€” kartu jadwal token modal
+- Ringkasan: Kartu jadwal: 4 ikon pintasan dipangkas jadi 1 (tokenâ†’modal); alokasi via judul kartu, monitoring via sidebar, rekap via dropdown "Buka Rekap Ujian" di Hasil Ujian. Modal token sederhana (token + Salin + Token Baru/Terbitkan), redirect ke daftar jadwal. Terdeploy 1 Des 2026.
 - Lokasi utama: `exams/index.php`, `_token_modal.php`, `ExamController`, `ReportController`, `results.php`, tes
 
 <a id="fix-96"></a>
-### Fix 96 — ui kartu modal jadwal
+### Fix 96 â€” ui kartu modal jadwal
 - Ringkasan: Penyempurnaan UI jadwal: baris token kartu = klik-salin langsung; modal token padat + info masa berlaku/pemakaian; label mapel tanpa kode dobel (`SubjectLabel`); Waktu Tutup otomatis Buka+Durasi; layout Pengaturan satu baris, Batas berdampingan, Kelas rapat. Cache-buster `20261201b`. Terdeploy 1 Des 2026.
 - Lokasi utama: `_form_fields.php`, `_token_modal.php`, `exams/index.php`, `ExamController`, `SubjectLabel.php`, `app.css`, layouts, tes
 
 <a id="fix-97"></a>
-### Fix 97 — judul tab menu aktif
+### Fix 97 â€” judul tab menu aktif
 - Ringkasan: Judul tab browser dinamis `{Menu} | {Nama Aplikasi}` mengikuti `$activeMenu` (peta 33 kunci di layout admin + 4 di student); perbaiki clobber `$title` di loop kartu jadwal. Halaman auth/error sudah memakai pola serupa. Terdeploy 1 Des 2026.
 - Lokasi utama: `layouts/admin.php`, `layouts/student.php`, `exams/index.php`, tes
 
 <a id="fix-98"></a>
-### Fix 98 — modal kartu jadwal rapi
-- Ringkasan: Putaran 2 UI jadwal: modal create/edit `is-lg` 760px + panel flat modern; header kartu teks besar & ikon kunci rata tengah; jarak tombol status seimbang; kartu baris Soal menampilkan rincian per tipe (Pilgan 3 · Benar/Salah 1 · Esai 1). Cache-buster `20261201c`. Terdeploy 1 Des 2026.
+### Fix 98 â€” modal kartu jadwal rapi
+- Ringkasan: Putaran 2 UI jadwal: modal create/edit `is-lg` 760px + panel flat modern; header kartu teks besar & ikon kunci rata tengah; jarak tombol status seimbang; kartu baris Soal menampilkan rincian per tipe (Pilgan 3 Â· Benar/Salah 1 Â· Esai 1). Cache-buster `20261201c`. Terdeploy 1 Des 2026.
 - Lokasi utama: `ExamController`, `exams/index.php`, `_edit_modal.php`, `app.css`, layouts, tes
 
 <a id="fix-99"></a>
-### Fix 99 — soal rombel sejajar terbaca saat siswa mulai ujian
+### Fix 99 â€” soal rombel sejajar terbaca saat siswa mulai ujian
 - Ringkasan: CBT XII B tidak bisa memakai soal XII A. Pool jadwal memang sudah menyerap soal rombel saudara (`bankPool`, Fix 93), tetapi `poolForStudent()` masih menyaring pool per `class_id` rombel sehingga soal XII A dibuang saat sesi XII B dibuat dan muncul "Bank soal untuk kelas Anda masih kosong". Lingkup kelas siswa kini mencakup seluruh rombel sejajar (jenjang + tahun ajaran sama); soal yang tersimpan di XII A terbaca otomatis oleh XII B dan sebaliknya. Isolasi kelas non-sejajar tetap dijaga. Tanpa migrasi database.
 - Lokasi utama: `ExamService.php`, `StudentExamEngineTest.php`
 - Deploy: 2 Des 2026 (commit `b095968`). Berkas terunggah SHA-256 `B92AD42158291DA33BDED696E2F231DDDBB97F2F02F90CC065AA89292AD95FEF`. Backup production lama di `storage/backups/manual/app_Services_ExamService.php.20261202-082326.bak` (SHA-256 `B977FB6A...`). Verifikasi: `/health` 200, `/` 200, `/login` 200; belum ada uji mulai ujian nyata di production.
 
 <a id="fix-100"></a>
-### Fix 100 — waktu peserta telat & pemulihan sesi habis waktu
+### Fix 100 â€” waktu peserta telat & pemulihan sesi habis waktu
 - Ringkasan: Dua masalah pada CBT produksi. (1) Durasi sesi dipotong `closes_at` (`min(mulai+durasi, waktu tutup)`), sehingga peserta gelombang akhir hanya mendapat sisa waktu jendela dan tidak keburu. Waktu Tutup kini hanya batas terakhir untuk memulai; setelah mulai siswa selalu mendapat durasi penuh. (2) `addTime` dan reset menolak sesi setelah waktu habis atau jendela tutup, sehingga siswa yang terlanjur terlempar tidak bisa diselamatkan. Tambah Waktu kini membuka kembali sesi `expired` (jawaban terakhir tetap, nilai lama dibersihkan lalu dihitung ulang saat selesai), tidak lagi dipotong `closes_at`. Reset sesi, reset login, dan Reset Semua Sesi juga bekerja setelah jendela tutup; reset login tetap mempertahankan nilai. UI monitoring mengaktifkan Tambah Waktu untuk sesi expired. Tanpa migrasi database.
 - Lokasi utama: `ExamService.php`, `MonitoringService.php`, `MonitoringController.php`, `monitoring/index.php`, `monitoring/show.php`, tes unit/integrasi
 - Deploy: 2 Des 2026 (commit `42a1416`, stamp `20261202-084540`). 5 berkas terunggah dan hash-nya cocok: `ExamService.php` `3698A542...`, `MonitoringService.php` `9112E8E7...`, `MonitoringController.php` `27F17C93...`, `monitoring/index.php` `6DC61E9B...`, `monitoring/show.php` `4ABE0F23...`. Backup production di `storage/backups/manual/*.fix100.20261202-084540.bak`. Verifikasi: `/health` 200, `/` 200, `/login` 200; belum ada uji tambah waktu nyata di production.
+
+<a id="fix-101"></a>
+### Fix 101 â€” toleransi keterlambatan per jadwal
+- Ringkasan: Waktu Tutup sebelumnya menjadi satu-satunya batas mulai, sehingga siswa yang datang beberapa menit setelahnya tidak bisa masuk sama sekali. Ditambahkan toleransi keterlambatan per jadwal: siswa boleh mulai sampai `closes_at + late_tolerance_minutes`, lalu tetap mendapat durasi penuh. Default 15 menit dan dapat diatur 0â€“60 menit lewat form jadwal (bukan angka hardcode). Toleransi juga dipakai untuk status "Berakhir"/tombol mulai di daftar ujian siswa dan syarat publikasi. Ujian terbit hanya boleh menambah toleransi, tidak boleh mengurangi. Audit `exams.extend_late_tolerance` dicatat. Migrasi menambah `exams.late_tolerance_minutes` dan mengisi jadwal lama dengan 15 menit; nilai 0 mengembalikan perilaku tanpa toleransi.
+- Lokasi utama: `ExamService.php`, `ExamController.php`, `ExamRepository.php`, `StudentExamController.php`, `admin/exams/_form_fields.php`, `_edit_modal.php`, `admin/exams/index.php`, `student/exams.php`, `student/dashboard.php`, `database/schema.sql`, migrasi `2026_12_02_000080_add_late_tolerance_to_exams.php`, tes unit/integrasi
+- Deploy: belum dilakukan. Perlu menjalankan migrasi database sebelum/bersamaan deploy kode.
 

@@ -90,11 +90,18 @@ final class ExamService
             $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
             $opens = new DateTimeImmutable($exam['opens_at'], new DateTimeZone('Asia/Jakarta'));
             $closes = new DateTimeImmutable($exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
+            $toleranceMinutes = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
+            // Waktu Tutup + toleransi adalah batas terakhir untuk memulai.
+            // Toleransi memperpanjang pintu masuk, bukan memotong durasi.
+            $startDeadline = $closes->modify('+' . $toleranceMinutes . ' minutes');
             if ($now < $opens) {
                 throw new HttpException(403, 'Ujian belum dibuka.');
             }
-            if ($now >= $closes) {
-                throw new HttpException(403, 'Waktu akses ujian telah berakhir.');
+            if ($now >= $startDeadline) {
+                $message = $toleranceMinutes > 0
+                    ? 'Waktu akses ujian telah berakhir, termasuk toleransi keterlambatan ' . $toleranceMinutes . ' menit.'
+                    : 'Waktu akses ujian telah berakhir.';
+                throw new HttpException(403, $message);
             }
 
             $tokenId = $this->tokens->consumeLocked($examId, $plainToken);

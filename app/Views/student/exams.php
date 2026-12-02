@@ -46,6 +46,7 @@ ob_start();
                         $isExpired = $now >= $closes;
                         $finished = (int)($exam['finished_count'] ?? 0);
                         $maxAttempts = (int)($exam['max_attempts'] ?? 1);
+                        $tolerance = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
                         $remedialAvailable = $finished < $maxAttempts && $status !== 'in_progress' && !$isUpcoming && !$isExpired;
                         ?>
                         <tr>
@@ -59,7 +60,7 @@ ob_start();
                             </td>
                             <td class="cell-muted">
                                 <?= \App\Core\LocalTime::format((string)$exam['opens_at']) ?><br>
-                                <span style="font-size:11.5px;">s.d. <?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?></span>
+                                <span style="font-size:11.5px;">s.d. <?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?><?php if ($tolerance > 0): ?> <span style="color:var(--ink-400);">(+<?= $tolerance ?> mnt toleransi)</span><?php endif; ?></span>
                             </td>
                             <td class="cell-muted"><?= (int)$exam['duration_minutes'] ?> menit</td>
                             <td>

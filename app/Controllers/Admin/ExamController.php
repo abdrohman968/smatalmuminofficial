@@ -135,6 +135,7 @@ final class ExamController
         $subjectId = (int)$request->input('subject_id');
         $title = trim((string)$request->input('title'));
         $durationMinutes = (int)$request->input('duration_minutes');
+        $lateToleranceMinutes = $this->parseLateTolerance($request->input('late_tolerance_minutes'), 15);
         $opensAtRaw = trim((string)$request->input('opens_at'));
         $closesAtRaw = trim((string)$request->input('closes_at'));
         $randomizeQuestions = $request->input('randomize_questions') !== null ? 1 : 0;
@@ -180,6 +181,7 @@ final class ExamController
             'opens_at' => $opensAt->format('Y-m-d H:i:s'),
             'closes_at' => $closesAt->format('Y-m-d H:i:s'),
             'duration_minutes' => $durationMinutes,
+            'late_tolerance_minutes' => $lateToleranceMinutes,
             'randomize_questions' => $randomizeQuestions,
             'randomize_options' => $randomizeOptions,
             'show_result' => $showResult,
@@ -394,34 +396,59 @@ final class ExamController
             throw new HttpException(422, 'Waktu selesai ujian wajib diisi.');
         }
         $closesAt = $this->parseExamTime($closesAtRaw, 'waktu selesai ujian');
+        $currentTolerance = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
+        $lateTolerance = $this->parseLateTolerance($request->input('late_tolerance_minutes'), $currentTolerance);
 
         if ($isPublished) {
             $currentCloses = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
             if ($closesAt < $currentCloses) {
                 throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
             }
+            if ($lateTolerance < $currentTolerance) {
+                throw new HttpException(422, 'Toleransi keterlambatan ujian yang sudah diterbitkan hanya boleh ditambah, tidak boleh dikurangi.');
+            }
 
             $structuralChanges = $this->publishedStructuralChanges($request, $exam);
             if ($structuralChanges !== []) {
                 if ($activeSessions > 0) {
-                    throw new HttpException(409, 'Konfigurasi struktural ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif). Hanya waktu selesai yang boleh diperpanjang.');
+                    throw new HttpException(409, 'Konfigurasi struktural ujian tidak dapat diubah karena sedang ada peserta yang mengerjakan ujian (sesi aktif). Hanya waktu selesai dan toleransi keterlambatan yang boleh diperpanjang.');
                 }
                 throw new HttpException(422, 'Ujian yang sudah diterbitkan terkunci untuk perubahan struktural (' . implode(', ', $structuralChanges) . '). Ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali. Jika ujian sudah memiliki riwayat sesi selesai, buat salinan ujian baru.');
             }
 
-            if ($closesAt == $currentCloses) {
-                $_SESSION['flash_success'] = 'Tidak ada perubahan waktu selesai ujian.';
+            $closeChanged = $closesAt != $currentCloses;
+            $toleranceChanged = $lateTolerance !== $currentTolerance;
+            if (!$closeChanged && !$toleranceChanged) {
+                $_SESSION['flash_success'] = 'Tidak ada perubahan waktu selesai atau toleransi keterlambatan ujian.';
                 Response::redirect('/admin/exams');
             }
 
-            $this->exams->update((int)$id, ['closes_at' => $closesAt->format('Y-m-d H:i:s')]);
-            $this->audit->log('exams.extend_close', 'exams', (int)$id, [
-                'from_closes_at' => $currentCloses->format('Y-m-d H:i:s'),
-                'to_closes_at' => $closesAt->format('Y-m-d H:i:s'),
-                'active_sessions_count' => $activeSessions,
-            ]);
+            $changes = [];
+            if ($closeChanged) {
+                $changes['closes_at'] = $closesAt->format('Y-m-d H:i:s');
+            }
+            if ($toleranceChanged) {
+                $changes['late_tolerance_minutes'] = $lateTolerance;
+            }
+            $this->exams->update((int)$id, $changes);
+            if ($closeChanged) {
+                $this->audit->log('exams.extend_close', 'exams', (int)$id, [
+                    'from_closes_at' => $currentCloses->format('Y-m-d H:i:s'),
+                    'to_closes_at' => $closesAt->format('Y-m-d H:i:s'),
+                    'active_sessions_count' => $activeSessions,
+                ]);
+            }
+            if ($toleranceChanged) {
+                $this->audit->log('exams.extend_late_tolerance', 'exams', (int)$id, [
+                    'from_late_tolerance_minutes' => $currentTolerance,
+                    'to_late_tolerance_minutes' => $lateTolerance,
+                    'active_sessions_count' => $activeSessions,
+                ]);
+            }
 
-            $_SESSION['flash_success'] = 'Waktu selesai ujian diperpanjang. Konfigurasi struktural ujian terbit tetap terkunci.';
+            $_SESSION['flash_success'] = $toleranceChanged && !$closeChanged
+                ? 'Toleransi keterlambatan diperpanjang menjadi ' . $lateTolerance . ' menit. Konfigurasi struktural ujian terbit tetap terkunci.'
+                : 'Waktu selesai ujian diperpanjang. Konfigurasi struktural ujian terbit tetap terkunci.';
             Response::redirect('/admin/exams');
         }
 
@@ -476,6 +503,7 @@ final class ExamController
             'subject_id' => $subjectId,
             'title' => $title,
             'duration_minutes' => $durationMinutes,
+            'late_tolerance_minutes' => $lateTolerance,
             'opens_at' => $opensAt->format('Y-m-d H:i:s'),
             'closes_at' => $closesAt->format('Y-m-d H:i:s'),
             'randomize_questions' => $randomizeQuestions,
@@ -788,7 +816,9 @@ final class ExamController
                 throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena belum ada token aktif. Terbitkan token terlebih dahulu.');
             }
             $closesAt = new DateTimeImmutable((string)$exam['closes_at'], new DateTimeZone('Asia/Jakarta'));
-            if ($closesAt <= new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'))) {
+            $tolerance = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
+            $startDeadline = $closesAt->modify('+' . $tolerance . ' minutes');
+            if ($startDeadline <= new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'))) {
                 throw new HttpException(422, 'Ujian tidak dapat dipublikasikan karena jendela waktu ujian sudah berakhir.');
             }
         }
@@ -905,6 +935,28 @@ final class ExamController
         if ($maxAttempts < 1 || $maxAttempts > 10) {
             throw new HttpException(422, 'Maksimal percobaan ujian adalah 10.');
         }
+    }
+
+    /**
+     * Toleransi keterlambatan memperpanjang pintu masuk setelah Waktu Tutup.
+     * Batas 60 menit menjaga agar tidak menggantikan perpanjangan jadwal;
+     * nilai umumnya cukup 15-30 menit dan tetap dapat diatur per jadwal.
+     */
+    private function parseLateTolerance(mixed $raw, int $default = 15): int
+    {
+        if ($raw === null || $raw === '') {
+            return $default;
+        }
+        if (!is_scalar($raw) || !ctype_digit((string)$raw)) {
+            throw new HttpException(422, 'Toleransi keterlambatan harus berupa angka 0 sampai 60 menit.');
+        }
+
+        $minutes = (int)$raw;
+        if ($minutes < 0 || $minutes > 60) {
+            throw new HttpException(422, 'Toleransi keterlambatan harus antara 0 dan 60 menit.');
+        }
+
+        return $minutes;
     }
 
     private function parseUsageLimit(mixed $raw): ?int

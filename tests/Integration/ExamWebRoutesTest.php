@@ -436,6 +436,8 @@ final class ExamWebRoutesTest extends TestCase
 
         $this->assertStringContainsString('Buat Jadwal Ujian Baru', $output);
         $this->assertStringContainsString('Kelas Peserta', $output);
+        $this->assertStringContainsString('name="late_tolerance_minutes"', $output);
+        $this->assertStringContainsString('Toleransi Keterlambatan', $output);
         $this->assertStringContainsString('Simpan Jadwal &amp; Token', $output);
         $this->assertStringNotContainsString('Lanjut ke Bank Soal', $output);
     }
@@ -979,6 +981,58 @@ final class ExamWebRoutesTest extends TestCase
         $this->assertSame('/admin/exams', Response::$lastRedirect);
         $this->assertStringContainsString('diperpanjang', (string)($_SESSION['flash_success'] ?? ''));
         $this->assertSame('2030-01-03 00:00:00', (string)$this->db->query("SELECT closes_at FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testDraftExamCanCustomizeLateTolerance(): void
+    {
+        $body = $this->examStoreBody(
+            (int)$this->db->query("SELECT subject_id FROM exams WHERE id = {$this->examId}")->fetchColumn(),
+            'Integration Web Exam Test'
+        );
+        $body['late_tolerance_minutes'] = '30';
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}", $body));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $this->assertSame(30, (int)$this->db->query("SELECT late_tolerance_minutes FROM exams WHERE id = {$this->examId}")->fetchColumn());
+    }
+
+    public function testPublishedExamCanIncreaseLateTolerance(): void
+    {
+        $this->db->prepare(
+            "UPDATE exams SET status = 'published', closes_at = '2030-01-02 00:00:00', late_tolerance_minutes = 15 WHERE id = ?"
+        )->execute([$this->examId]);
+
+        $this->dispatch($this->post("/admin/exams/{$this->examId}", [
+            'closes_at' => '2030-01-02 00:00',
+            'late_tolerance_minutes' => '30',
+        ]));
+
+        $this->assertSame('/admin/exams', Response::$lastRedirect);
+        $this->assertSame(30, (int)$this->db->query("SELECT late_tolerance_minutes FROM exams WHERE id = {$this->examId}")->fetchColumn());
+        $this->assertStringContainsString('Toleransi keterlambatan', (string)($_SESSION['flash_success'] ?? ''));
+
+        $auditCount = (int)$this->db->query("SELECT COUNT(*) FROM activity_logs WHERE action = 'exams.extend_late_tolerance' AND entity_type = 'exams' AND entity_id = {$this->examId}")->fetchColumn();
+        $this->assertGreaterThan(0, $auditCount);
+    }
+
+    public function testPublishedExamRejectsReducedLateTolerance(): void
+    {
+        $this->db->prepare(
+            "UPDATE exams SET status = 'published', closes_at = '2030-01-02 00:00:00', late_tolerance_minutes = 30 WHERE id = ?"
+        )->execute([$this->examId]);
+
+        try {
+            $this->dispatch($this->post("/admin/exams/{$this->examId}", [
+                'closes_at' => '2030-01-02 00:00',
+                'late_tolerance_minutes' => '10',
+            ]));
+            $this->fail('Pengurangan toleransi ujian terbit harus ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertStringContainsString('Toleransi keterlambatan', $e->getMessage());
+        }
+        $this->assertSame(30, (int)$this->db->query("SELECT late_tolerance_minutes FROM exams WHERE id = {$this->examId}")->fetchColumn());
     }
 
     public function testPublishedExamRejectsShortenedClosesAt(): void

@@ -129,6 +129,7 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
             $isUpcoming = $now < $opens;
             $isExpiredWindow = $now >= $closes;
             $isInWindow = !$isUpcoming && !$isExpiredWindow;
+            $tolerance = max(0, (int)($exam['late_tolerance_minutes'] ?? 0));
             ?>
             <article class="card card-pad" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
                 <div>
@@ -142,7 +143,7 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
                     </div>
                     <div class="mt-2" style="font-size:12.5px;color:var(--ink-500);display:grid;gap:4px;">
                         <span>Dibuka: <strong style="color:var(--ink-700);"><?= \App\Core\LocalTime::format((string)$exam['opens_at']) ?></strong></span>
-                        <span>Ditutup: <strong style="color:var(--ink-700);"><?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?></strong></span>
+                        <span>Ditutup: <strong style="color:var(--ink-700);"><?= \App\Core\LocalTime::format((string)$exam['closes_at']) ?></strong><?php if ($tolerance > 0): ?> <span class="cell-muted">(+<?= $tolerance ?> mnt toleransi)</span><?php endif; ?></span>
                     </div>
                 </div>
                 <div>

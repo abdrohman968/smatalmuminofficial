@@ -64,7 +64,7 @@ final class ExamRepository
         $total = (int)$countStmt->fetchColumn();
 
         $sql = "SELECT e.id, e.subject_id, e.created_by, e.title, e.instructions, e.status,
-                       e.opens_at, e.closes_at, e.duration_minutes, e.question_limit,
+                       e.opens_at, e.closes_at, e.duration_minutes, e.late_tolerance_minutes, e.question_limit,
                        e.randomize_questions, e.randomize_options, e.show_result, e.show_explanation,
                        e.max_tab_warnings, e.created_at, e.updated_at,
                        s.code AS subject_code, s.name AS subject_name,
@@ -168,10 +168,10 @@ final class ExamRepository
             $stmt = $db->prepare(
                 "INSERT INTO exams (
                     subject_id, created_by, title, instructions, status,
-                    opens_at, closes_at, duration_minutes, question_limit,
+                    opens_at, closes_at, duration_minutes, late_tolerance_minutes, question_limit,
                     randomize_questions, randomize_options, show_result, show_explanation, max_tab_warnings, proctor_camera,
                     max_attempts, is_practice
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $stmt->execute([
                 $data['subject_id'],
@@ -182,6 +182,7 @@ final class ExamRepository
                 $data['opens_at'],
                 $data['closes_at'],
                 $data['duration_minutes'],
+                max(0, (int)($data['late_tolerance_minutes'] ?? 15)),
                 $data['question_limit'] ?? null,
                 $data['randomize_questions'] ?? 1,
                 $data['randomize_options'] ?? 1,
@@ -218,7 +219,7 @@ final class ExamRepository
     public function update(int $id, array $data, ?array $classIds = null, ?array $questionPool = null): bool
     {
         return Database::transaction(function (PDO $db) use ($id, $data, $classIds, $questionPool): bool {
-            $lock = $db->prepare('SELECT subject_id, status, closes_at FROM exams WHERE id = ? FOR UPDATE');
+            $lock = $db->prepare('SELECT subject_id, status, closes_at, late_tolerance_minutes FROM exams WHERE id = ? FOR UPDATE');
             $lock->execute([$id]);
             $current = $lock->fetch(PDO::FETCH_ASSOC);
             if (!$current) {
@@ -245,21 +246,30 @@ final class ExamRepository
             $status = (string)($current['status'] ?? 'draft');
 
             if ($hasActiveSessions) {
+                $extendOnlyFields = ['closes_at', 'late_tolerance_minutes'];
                 $isExtendOnly = $status === 'published'
                     && $classIds === null
                     && $questionPool === null
-                    && array_keys($data) === ['closes_at'];
+                    && $data !== []
+                    && array_diff(array_keys($data), $extendOnlyFields) === [];
                 if (!$isExtendOnly) {
                     throw new HttpException(409, 'Konfigurasi ujian tidak dapat diubah karena masih ada peserta yang sedang mengerjakan ujian.');
                 }
 
-                $currentCloses = strtotime((string)$current['closes_at']);
-                $newCloses = strtotime((string)($data['closes_at'] ?? ''));
-                if ($currentCloses === false || $newCloses === false) {
-                    throw new HttpException(422, 'Waktu selesai ujian tidak valid.');
+                if (array_key_exists('closes_at', $data)) {
+                    $currentCloses = strtotime((string)$current['closes_at']);
+                    $newCloses = strtotime((string)($data['closes_at'] ?? ''));
+                    if ($currentCloses === false || $newCloses === false) {
+                        throw new HttpException(422, 'Waktu selesai ujian tidak valid.');
+                    }
+                    if ($newCloses < $currentCloses) {
+                        throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
+                    }
                 }
-                if ($newCloses < $currentCloses) {
-                    throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
+                if (array_key_exists('late_tolerance_minutes', $data)
+                    && (int)$data['late_tolerance_minutes'] < (int)$current['late_tolerance_minutes']
+                ) {
+                    throw new HttpException(422, 'Toleransi keterlambatan ujian yang sudah diterbitkan hanya boleh ditambah, tidak boleh dikurangi.');
                 }
             }
 
@@ -281,10 +291,10 @@ final class ExamRepository
             }
 
             if ($status === 'published') {
-                $allowedPublished = ['closes_at'];
+                $allowedPublished = ['closes_at', 'late_tolerance_minutes'];
                 foreach (array_keys($data) as $field) {
                     if (!in_array($field, $allowedPublished, true)) {
-                        throw new HttpException(422, 'Ujian yang sudah diterbitkan hanya boleh diperpanjang waktu selesainya. Untuk mengubah konfigurasi lain, ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali.');
+                        throw new HttpException(422, 'Ujian yang sudah diterbitkan hanya boleh diperpanjang waktu selesainya dan toleransi keterlambatannya. Untuk mengubah konfigurasi lain, ubah status ujian menjadi Draft terlebih dahulu, lalu edit dan publikasikan kembali.');
                     }
                 }
                 if ($classIds !== null || $questionPool !== null) {
@@ -300,6 +310,11 @@ final class ExamRepository
                         throw new HttpException(422, 'Waktu selesai ujian yang sudah diterbitkan hanya boleh diperpanjang, tidak boleh dipercepat.');
                     }
                 }
+                if (array_key_exists('late_tolerance_minutes', $data)
+                    && (int)$data['late_tolerance_minutes'] < (int)$current['late_tolerance_minutes']
+                ) {
+                    throw new HttpException(422, 'Toleransi keterlambatan ujian yang sudah diterbitkan hanya boleh ditambah, tidak boleh dikurangi.');
+                }
             }
 
             $subjectChanged = array_key_exists('subject_id', $data)
@@ -309,7 +324,7 @@ final class ExamRepository
             $params = [];
             $allowed = [
                 'subject_id', 'title', 'instructions', 'status',
-                'opens_at', 'closes_at', 'duration_minutes', 'question_limit',
+                'opens_at', 'closes_at', 'duration_minutes', 'late_tolerance_minutes', 'question_limit',
                 'randomize_questions', 'randomize_options', 'show_result', 'show_explanation', 'max_tab_warnings', 'proctor_camera',
                 'max_attempts', 'is_practice'
             ];

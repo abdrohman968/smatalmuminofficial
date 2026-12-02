@@ -173,11 +173,12 @@ final class StudentExamController
         $stmt = $this->db->prepare(
             "SELECT e.id, e.title, e.instructions, sub.name AS subject_name, sub.code AS subject_code,
                     e.opens_at, e.closes_at, e.duration_minutes, e.max_attempts, e.is_practice,
+                    e.late_tolerance_minutes,
                     s.id AS session_id, s.status AS session_status, s.score, s.max_score, s.submitted_at,
                     e.show_result,
                     (SELECT COUNT(*) FROM exam_sessions fs WHERE fs.exam_id = e.id AND fs.student_id = st.id AND fs.status IN ('submitted','expired')) AS finished_count,
                     UNIX_TIMESTAMP(e.opens_at) AS opens_epoch,
-                    UNIX_TIMESTAMP(e.closes_at) AS closes_epoch,
+                    UNIX_TIMESTAMP(DATE_ADD(e.closes_at, INTERVAL e.late_tolerance_minutes MINUTE)) AS closes_epoch,
                     UNIX_TIMESTAMP() AS now_epoch
              FROM students st
              JOIN exam_classes ec ON ec.class_id = st.class_id

@@ -15,6 +15,8 @@ $prefix = (string)($fieldPrefix ?? 'exam');
 $isEdit = is_array($exam);
 $defaultOpens = $defaultOpens ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['opens_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00'));
 $defaultCloses = $defaultCloses ?? ($isEdit ? \App\Core\LocalTime::format((string)$exam['closes_at'], 'Y-m-d\TH:i') : date('Y-m-d\TH:00', strtotime('+7 days')));
+$defaultTolerance = $isEdit ? max(0, (int)($exam['late_tolerance_minutes'] ?? 0)) : 15;
+$toleranceMin = $publishedLocked ? $defaultTolerance : 0;
 $activeClassIds = $isEdit ? array_map('intval', (array)($exam['class_ids'] ?? [])) : [];
 $disabled = $hardLocked ? 'disabled' : '';
 $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
@@ -65,6 +67,15 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
             <div class="field">
                 <label class="field-label" for="<?= $prefix ?>_duration_minutes">Durasi (Menit) <span style="color:var(--danger)">*</span></label>
                 <input type="number" id="<?= $prefix ?>_duration_minutes" name="duration_minutes" class="form-control" value="<?= $isEdit ? (int)$exam['duration_minutes'] : 60 ?>" min="1" max="600" required <?= $structuralDisabled ?>>
+            </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+            <div class="field mb-0">
+                <label class="field-label" for="<?= $prefix ?>_late_tolerance_minutes">Toleransi Keterlambatan (Menit)</label>
+                <input type="number" id="<?= $prefix ?>_late_tolerance_minutes" name="late_tolerance_minutes" class="form-control" value="<?= $defaultTolerance ?>" min="<?= $toleranceMin ?>" max="60" <?= $hardLocked ? 'disabled' : '' ?>>
+                <div style="font-size:12px;color:var(--ink-500);margin-top:5px;">
+                    Batas tambahan setelah Waktu Tutup untuk mulai ujian. Umumnya 15&ndash;30 menit; 0 = tanpa toleransi.<?= $publishedLocked ? ' Ujian terbit hanya boleh ditambah.' : '' ?>
+                </div>
             </div>
         </div>
     </div>

@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS `exams` (
   `opens_at` datetime NOT NULL,
   `closes_at` datetime NOT NULL,
   `duration_minutes` smallint unsigned NOT NULL,
+  `late_tolerance_minutes` smallint unsigned NOT NULL DEFAULT '15',
   `max_attempts` smallint unsigned NOT NULL DEFAULT '1',
   `question_limit` smallint unsigned DEFAULT NULL,
   `randomize_questions` tinyint(1) NOT NULL DEFAULT '1',

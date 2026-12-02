@@ -118,6 +118,37 @@ final class StudentExamEngineTest extends TestCase
         $this->assertLessThanOrEqual(3600, $session['remaining_seconds']);
     }
 
+    public function testStartAfterCloseButWithinLateToleranceGetsFullDuration(): void
+    {
+        // Waktu Tutup sudah lewat 5 menit, tetapi toleransi 15 menit masih membuka pintu masuk.
+        $this->db->prepare(
+            "UPDATE exams
+             SET closes_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE), late_tolerance_minutes = 15
+             WHERE id = ?"
+        )->execute([$this->examId]);
+
+        $session = $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'PHPUnit Toleransi');
+
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertGreaterThan(3500, $session['remaining_seconds'], 'Toleransi hanya memperpanjang pintu masuk, durasi tetap penuh.');
+        $this->assertLessThanOrEqual(3600, $session['remaining_seconds']);
+    }
+
+    public function testStartIsRejectedAfterLateToleranceEnds(): void
+    {
+        // Lewat 20 menit dari Waktu Tutup dengan toleransi 15 menit: pintu masuk sudah tertutup.
+        $this->db->prepare(
+            "UPDATE exams
+             SET closes_at = DATE_SUB(NOW(), INTERVAL 20 MINUTE), late_tolerance_minutes = 15
+             WHERE id = ?"
+        )->execute([$this->examId]);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(403);
+        $this->expectExceptionMessage('toleransi keterlambatan');
+        $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'PHPUnit Toleransi Lewat');
+    }
+
     public function testAutosavesAnswerIdempotentlyAndUpdatesCount(): void
     {
         $session = $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'PHPUnit');

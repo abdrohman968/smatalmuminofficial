@@ -43,7 +43,7 @@ $fieldPrefix = 'exam' . $examId; // ID unik per modal agar tidak duplikat di sat
                 <?php elseif ($publishedLocked): ?>
                     <div class="hint-strip mb-2">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-                        <span><strong>Ujian terbit.</strong> Hanya waktu selesai yang boleh diperpanjang. Perubahan struktural wajib lewat Draft → Edit → Publish kembali.</span>
+                        <span><strong>Ujian terbit.</strong> Hanya waktu selesai dan toleransi keterlambatan yang boleh diperpanjang. Perubahan struktural wajib lewat Draft → Edit → Publish kembali.</span>
                     </div>
                 <?php endif; ?>
                 <?php require __DIR__ . '/_form_fields.php'; ?>
