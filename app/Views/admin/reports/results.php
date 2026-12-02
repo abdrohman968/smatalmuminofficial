@@ -71,9 +71,9 @@ ob_start();
                     <th style="width: 260px;">SISWA</th>
                     <th>KELAS / JURUSAN</th>
                     <th>UJIAN</th>
-                    <th style="width: 110px;">NILAI</th>
-                    <th style="width: 190px;">WAKTU SELESAI</th>
-                    <th style="width:68px; text-align: right;">AKSI</th>
+                    <th style="width: 170px;">NILAI</th>
+                    <th style="width: 150px;">WAKTU SELESAI</th>
+                    <th style="width: 140px; text-align: right;">AKSI</th>
                 </tr>
             </thead>
             <tbody>
@@ -108,16 +108,47 @@ ob_start();
                             </td>
                             <td>
                                 <?php
-$scoreClass = $row['score'] === null ? 'badge-neutral' : (($row['score'] < 60 ? 'badge-danger' : ($row['score'] < 75 ? 'badge-warning' : 'badge-success')));
-?>
-<span class="badge <?= $scoreClass ?>" style="font-size:12.5px;"><?= $row['score'] !== null ? htmlspecialchars(number_format((float)$row['score'], 1, ',', '.'), ENT_QUOTES, 'UTF-8') : '-' ?></span>
+                                $score = $row['score'];
+                                $maxScore = $row['max_score'];
+                                $percent = ($score !== null && $maxScore !== null && (float)$maxScore > 0)
+                                    ? ((float)$score / (float)$maxScore) * 100
+                                    : null;
+                                $scoreClass = $percent === null
+                                    ? 'badge-neutral'
+                                    : ($percent < 60 ? 'badge-danger' : ($percent < 75 ? 'badge-warning' : 'badge-success'));
+                                $correct = $row['correct_count'] !== null ? (int)$row['correct_count'] : null;
+                                $objectiveTotal = (int)($row['objective_total'] ?? 0);
+                                ?>
+                                <?php if ($score !== null): ?>
+                                    <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+                                        <span class="badge <?= $scoreClass ?>" style="font-size:12.5px;" title="Persentase nilai">
+                                            <?= $percent !== null ? htmlspecialchars(number_format($percent, 1, ',', '.'), ENT_QUOTES, 'UTF-8') . '%' : '-' ?>
+                                        </span>
+                                        <span class="cell-sub"><?= htmlspecialchars(number_format((float)$score, 1, ',', '.'), ENT_QUOTES, 'UTF-8') ?> / <?= htmlspecialchars(number_format((float)($maxScore ?? 0), 1, ',', '.'), ENT_QUOTES, 'UTF-8') ?> poin</span>
+                                        <?php if ($correct !== null): ?>
+                                            <span class="cell-sub" title="Jumlah jawaban benar dari soal objektif (di luar esai)">Benar <?= $correct ?><?= $objectiveTotal > 0 ? '/' . $objectiveTotal : '' ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="cell-muted">-</span>
+                                <?php endif; ?>
                             </td>
-                            <td class="cell-muted"><?= htmlspecialchars(\App\Core\LocalTime::format($row['submitted_at'] ? (string)$row['submitted_at'] : null), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="cell-muted">
+                                <?php if (!empty($row['submitted_at'])): ?>
+                                    <div><?= htmlspecialchars(\App\Core\LocalTime::format((string)$row['submitted_at'], 'd M Y'), ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div><?= htmlspecialchars(\App\Core\LocalTime::format((string)$row['submitted_at'], 'H:i'), ENT_QUOTES, 'UTF-8') ?> WIB</div>
+                                <?php else: ?>
+                                    -
+                                <?php endif; ?>
+                            </td>
                             <td>
-                                <div class="row-actions">
-                                    <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="icon-link neutral" data-tip="Lihat detail" aria-label="Lihat detail">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                    </a>
+                                <div class="row-actions" style="justify-content:flex-end;">
+                                    <?php $hasEssay = (int)($row['question_total'] ?? 0) > (int)($row['objective_total'] ?? 0); ?>
+                                    <?php if ($hasEssay): ?>
+                                        <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="btn btn-secondary btn-sm">Koreksi Esai</a>
+                                    <?php else: ?>
+                                        <a href="/admin/exams/<?= (int)$row['exam_id'] ?>/recap" class="btn btn-secondary btn-sm">Rekap</a>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

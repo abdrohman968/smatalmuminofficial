@@ -357,7 +357,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         }
     }
 
-    public function testPracticeExamHiddenFromResultsAndPicker(): void
+    public function testPracticeExamHiddenFromResults(): void
     {
         $this->actAsAdmin();
         $f = $this->makeExam('CbtFeature latihan', ['is_practice' => 1]);
@@ -365,9 +365,6 @@ final class CbtFeaturesWebRoutesTest extends TestCase
 
         $results = $this->get('/admin/reports/results');
         $this->assertStringNotContainsString('CbtFeature latihan', $results);
-
-        $picker = $this->get('/admin/reports/analysis');
-        $this->assertStringNotContainsString('CbtFeature latihan', $picker);
     }
 
     public function testPracticeSessionVisibleForStudentHistory(): void

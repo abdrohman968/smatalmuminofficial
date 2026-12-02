@@ -36,7 +36,6 @@ $pageTitleMap = [
     'monitoring' => 'Monitoring',
     'results' => 'Hasil Ujian',
     'leger' => 'Leger Nilai',
-    'analysis' => 'Analisis Soal',
     'reports' => 'Rekap & Penilaian',
     'settings' => 'Pengaturan',
     'audit_log' => 'Log Aktivitas',
@@ -85,7 +84,7 @@ $ppdbActive = in_array($activeMenu, ['ppdb_dashboard', 'ppdb_pendaftar', 'ppdb_v
 $cbtActive = in_array($activeMenu, [
     'students', 'teachers', 'classes', 'majors', 'subjects',
     'questions', 'exams', 'monitoring',
-    'results', 'leger', 'analysis',
+    'results', 'leger',
 ], true);
 $sistemActive = in_array($activeMenu, ['settings', 'audit_log'], true);
 $contentActive = in_array($activeMenu, [
@@ -273,10 +272,6 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
                     <a href="/admin/reports/leger" class="nav-subitem <?= $activeMenu === 'leger' ? 'active' : '' ?>">
                         <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
                         Leger Nilai
-                    </a>
-                    <a href="/admin/reports/analysis" class="nav-subitem <?= $activeMenu === 'analysis' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/></svg>
-                        Analisis Soal
                     </a>
                 </div>
             </div>

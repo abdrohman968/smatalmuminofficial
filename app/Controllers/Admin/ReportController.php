@@ -14,7 +14,6 @@ use App\Core\Response;
 use App\Services\GradingService;
 use App\Services\ReportService;
 use App\Services\TeacherScope;
-use App\Repositories\ExamRepository;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -28,14 +27,8 @@ final class ReportController
     public function __construct(
         private PDO $db,
         private GradingService $grading,
-        private ReportService $reports,
-        private ExamRepository $exams
+        private ReportService $reports
     ) {}
-
-    public function indexAnalysis(Request $request): void
-    {
-        $this->renderExamPicker('analysis');
-    }
 
     public function results(Request $request): void
     {
@@ -198,10 +191,13 @@ final class ReportController
     {
         [$where, $params] = $this->resultFilters($request);
 
-        $sql = 'SELECT es.id AS session_id, es.score, es.max_score, es.submitted_at,
+        $sql = 'SELECT es.id AS session_id, es.score, es.max_score, es.correct_count, es.submitted_at,
                        u.full_name AS student_name, st.student_number, st.nisn,
                        c.name AS class_name, m.name AS major_name,
-                       e.title AS exam_title, sub.name AS subject_name
+                       e.id AS exam_id, e.title AS exam_title, sub.name AS subject_name,
+                       (SELECT COUNT(*) FROM exam_session_questions sq
+                         WHERE sq.session_id = es.id AND sq.question_type_snapshot <> \'essay\') AS objective_total,
+                       (SELECT COUNT(*) FROM exam_session_questions sq WHERE sq.session_id = es.id) AS question_total
                 FROM exam_sessions es
                 JOIN students st ON st.id = es.student_id
                 JOIN users u ON u.id = st.user_id
@@ -246,46 +242,6 @@ final class ReportController
             'last_page' => $lastPage,
             'per_page' => $perPage,
         ];
-    }
-
-    private function renderExamPicker(string $type): void
-    {
-        Auth::requireRole('admin', 'teacher');
-
-        $perPage = 20;
-        $page = max(1, (int)($_GET['page'] ?? 1) ?: 1);
-
-        $user = Auth::requireRole('admin', 'teacher');
-        [$scopeWhere, $scopeParams] = TeacherScope::examWhere($this->db, (int)$user['id'], (string)$user['role']);
-        if ($scopeWhere !== '') {
-            $scopeWhere = " AND {$scopeWhere}";
-        }
-
-        $totalStmt = $this->db->prepare(
-            "SELECT COUNT(*) FROM exams e WHERE e.status IN ('published', 'archived') AND e.is_practice = 0{$scopeWhere}"
-        );
-        $totalStmt->execute($scopeParams);
-        $total = (int)$totalStmt->fetchColumn();
-        $lastPage = max(1, (int)ceil($total / $perPage));
-        $page = min($page, $lastPage);
-
-        $stmt = $this->db->prepare(
-            "SELECT e.id, e.title, e.status, e.opens_at, sub.name AS subject_name,
-                    (SELECT COUNT(*) FROM exam_sessions es WHERE es.exam_id = e.id AND es.status IN ('submitted','expired')) AS submitted_count
-             FROM exams e
-             JOIN subjects sub ON sub.id = e.subject_id
-             WHERE e.status IN ('published', 'archived') AND e.is_practice = 0{$scopeWhere}
-             ORDER BY e.opens_at DESC, e.id DESC
-             LIMIT " . (int)$perPage . " OFFSET " . (int)(($page - 1) * $perPage)
-        );
-        $stmt->execute($scopeParams);
-
-        Response::view('admin/reports/index', [
-            'type' => $type,
-            'exams' => $stmt->fetchAll(PDO::FETCH_ASSOC),
-            'pagination' => ['page' => $page, 'last_page' => $lastPage, 'total' => $total],
-            'csrf' => Csrf::token(),
-        ]);
     }
 
     /** Leger nilai: rekap nilai mapel, rata-rata ujian, dan nilai rapor satu kelas. */
@@ -776,28 +732,6 @@ final class ReportController
             'summary' => $recap['summary'],
             'classes' => $classes,
             'selectedClassId' => $classId,
-            'csrf' => Csrf::token(),
-        ]);
-    }
-
-    public function showItemAnalysis(Request $request, string $examId): void
-    {
-        $user = Auth::requireRole('admin', 'teacher');
-        $id = (int)$examId;
-
-        TeacherScope::assertExamAccess($this->db, $id, (int)$user['id'], (string)$user['role']);
-
-        $exam = $this->exams->find($id);
-        if (!$exam) {
-            throw new HttpException(404, 'Ujian tidak ditemukan.');
-        }
-
-        $analysis = $this->grading->getExamItemAnalysis($id);
-
-        Response::view('admin/reports/item_analysis', [
-            'user' => $user,
-            'exam' => $exam,
-            'analysis' => $analysis,
             'csrf' => Csrf::token(),
         ]);
     }

@@ -124,7 +124,8 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Rekap Nilai:', $output);
         $this->assertStringContainsString('Report Route Exam Test', $output);
         $this->assertStringContainsString('Download Laporan PDF', $output);
-        $this->assertStringContainsString('Analisis Butir Soal', $output);
+        $this->assertStringNotContainsString('Analisis Butir Soal', $output);
+        $this->assertStringNotContainsString('/analysis', $output);
     }
 
     public function testRecapViewShowsStoredLocalTime(): void
@@ -165,8 +166,13 @@ final class ReportWebRoutesTest extends TestCase
             $this->db->prepare('UPDATE students SET nisn = ? WHERE id = ?')->execute([$originalNisn, $studentId]);
         }
 
-        $this->assertStringContainsString('31 Dec 2026 23:30', $output);
+        $this->assertStringContainsString('31 Dec 2026', $output);
+        $this->assertStringContainsString('23:30 WIB', $output);
         $this->assertStringNotContainsString('31 Dec 2026 16:30', $output);
+        // Kolom nilai menampilkan persentase, skor mentah, dan benar/total.
+        $this->assertStringContainsString('poin', $output);
+        $this->assertStringContainsString('Benar ', $output);
+        $this->assertStringContainsString('Koreksi Esai', $output);
     }
 
     public function testResultsPageUsesSubjectFilterAndClearEmptyState(): void
@@ -192,16 +198,16 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Belum ada hasil ujian.', $filtered);
     }
 
-    public function testRendersItemAnalysisView(): void
+    public function testAnalysisRoutesAreRemoved(): void
     {
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/analysis"]);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsString('Analisis Butir Soal', $output);
-        $this->assertStringContainsString('Tingkat Kesukaran &amp; Distribusi Jawaban', htmlspecialchars($output, ENT_QUOTES, 'UTF-8'));
-        $this->assertStringContainsString('Tuliskan kesimpulan materi!', $output);
+        foreach (["/admin/reports/analysis", "/admin/exams/{$this->examId}/analysis"] as $uri) {
+            try {
+                $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
+                $this->fail("Rute {$uri} seharusnya sudah dihapus.");
+            } catch (HttpException $e) {
+                $this->assertSame(404, $e->statusCode);
+            }
+        }
     }
 
     public function testManualGradeRejectsUnknownAnswerWithHttp404(): void
@@ -290,29 +296,6 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Kesimpulan adalah inti sari pembahasan.', (string)$sheet->getCell('E3')->getValue());
 
         $this->assertSame('E3', $sheet->getFreezePane());
-    }
-
-    public function testPickerExcludesDrafts(): void
-    {
-        // Bersihkan sisa run sebelumnya, lalu buat pasangan ujian: published tampil, draft disembunyikan
-        $this->db->exec("DELETE FROM exams WHERE title IN ('Report Picker Published Test', 'Report Draft Picker Test')");
-
-        $published = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, 'Report Picker Published Test', '2036-01-01 00:00:00', '2037-01-01 00:00:00', 60, 'published')");
-        $published->execute([$this->subjectId(), $this->adminId]);
-
-        $draft = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, 'Report Draft Picker Test', '2035-01-01 00:00:00', '2037-01-01 00:00:00', 60, 'draft')");
-        $draft->execute([$this->subjectId(), $this->adminId]);
-
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/analysis']);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsString('Report Picker Published Test', $output);
-        $this->assertStringNotContainsString('Report Draft Picker Test', $output);
-
-        $this->db->exec("DELETE FROM exam_question_pool WHERE exam_id IN (SELECT id FROM exams WHERE title IN ('Report Picker Published Test', 'Report Draft Picker Test'))");
-        $this->db->exec("DELETE FROM exams WHERE title IN ('Report Picker Published Test', 'Report Draft Picker Test')");
     }
 
     public function testResultsPagination(): void

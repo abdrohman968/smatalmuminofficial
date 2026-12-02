@@ -334,16 +334,14 @@ $router->post('/api/monitoring/exams/{id}/attendance', [MonitoringController::cl
 // Media Soal Terotorisasi
 $router->get('/media/question/{filename}', [QuestionMediaController::class, 'show'], ['auth']);
 
-// Rekap Nilai, Analisis Butir Soal, Koreksi Esai & Laporan PDF (Stage 07)
+// Rekap Nilai, Koreksi Esai & Laporan PDF (Stage 07)
 $router->get('/admin/reports/results', [ReportController::class, 'results'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/results/excel', [ReportController::class, 'exportResultsExcel'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/results/pdf', [ReportController::class, 'exportResultsPdf'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/leger', [ReportController::class, 'leger'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/leger/excel', [ReportController::class, 'exportLegerExcel'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/reports/leger/pdf', [ReportController::class, 'exportLegerPdf'], ['auth', 'role:admin,teacher']);
-$router->get('/admin/reports/analysis', [ReportController::class, 'indexAnalysis'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/recap', [ReportController::class, 'showRecap'], ['auth', 'role:admin,teacher']);
-$router->get('/admin/exams/{id}/analysis', [ReportController::class, 'showItemAnalysis'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/pdf', [ReportController::class, 'downloadPdf'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/students-pdf', [ReportController::class, 'downloadStudentsPdf'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/answers-excel', [ReportController::class, 'exportAnswersExcel'], ['auth', 'role:admin,teacher']);
