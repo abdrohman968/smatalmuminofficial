@@ -210,42 +210,66 @@ final class MonitoringService
         ];
     }
 
-    public function addTime(int $sessionId, int $additionalMinutes, int $proctorUserId, string $reason): void
+    /**
+     * Menambah waktu pengerjaan siswa. Sesi yang sudah expired (waktu habis)
+     * ikut dibuka kembali dengan jawaban terakhir tetap utuh, sehingga pengawas
+     * bisa menyelamatkan peserta yang terlanjur terlempar. Tambahan tidak lagi
+     * dipotong `closes_at`: keputusan pengawas adalah batas akhirnya.
+     *
+     * @return array{reopened: bool, ends_at: string}
+     */
+    public function addTime(int $sessionId, int $additionalMinutes, int $proctorUserId, string $reason): array
     {
         if ($additionalMinutes <= 0 || $additionalMinutes > 120) {
             throw new HttpException(422, 'Penambahan waktu harus antara 1 sampai 120 menit.');
         }
 
-        $stmt = $this->db->prepare(
-            "SELECT s.id, s.exam_id, s.student_id, s.ends_at, s.status, e.closes_at,
-                    (e.closes_at > NOW()) AS window_open
-             FROM exam_sessions s
-             JOIN exams e ON e.id = s.exam_id
-             WHERE s.id = ?"
-        );
-        $stmt->execute([$sessionId]);
-        $session = $stmt->fetch(PDO::FETCH_ASSOC);
+        return Database::transaction(function (PDO $db) use ($sessionId, $additionalMinutes, $proctorUserId, $reason): array {
+            $stmt = $db->prepare(
+                'SELECT s.id, s.exam_id, s.student_id, s.ends_at, s.status
+                 FROM exam_sessions s
+                 WHERE s.id = ?
+                 FOR UPDATE'
+            );
+            $stmt->execute([$sessionId]);
+            $session = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$session || $session['status'] !== 'in_progress') {
-            throw new HttpException(409, 'Waktu hanya dapat ditambahkan pada sesi yang sedang berjalan.');
-        }
-        if ((int)$session['window_open'] !== 1) {
-            throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
-        }
+            if (!$session || !in_array($session['status'], ['in_progress', 'expired'], true)) {
+                throw new HttpException(409, 'Waktu hanya dapat ditambahkan pada sesi yang sedang berjalan atau sesi yang waktunya habis.');
+            }
 
-        $upd = $this->db->prepare(
-            "UPDATE exam_sessions
-             SET ends_at = LEAST(DATE_ADD(GREATEST(ends_at, NOW()), INTERVAL ? MINUTE), ?)
-             WHERE id = ?"
-        );
-        $upd->execute([$additionalMinutes, $session['closes_at'], $sessionId]);
+            $reopened = $session['status'] === 'expired';
+            $upd = $db->prepare(
+                "UPDATE exam_sessions
+                 SET ends_at = DATE_ADD(GREATEST(ends_at, NOW()), INTERVAL ? MINUTE),
+                     status = 'in_progress',
+                     submitted_at = NULL,
+                     score = NULL,
+                     max_score = NULL,
+                     correct_count = NULL,
+                     last_heartbeat_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = ?"
+            );
+            $upd->execute([$additionalMinutes, $sessionId]);
 
-        $this->audit->log('monitoring.add_time', 'exam_sessions', $sessionId, [
-            'exam_id' => $session['exam_id'],
-            'student_id' => $session['student_id'],
-            'added_minutes' => $additionalMinutes,
-            'reason' => $reason,
-        ]);
+            $this->audit->log('monitoring.add_time', 'exam_sessions', $sessionId, [
+                'exam_id' => (int)$session['exam_id'],
+                'student_id' => (int)$session['student_id'],
+                'added_minutes' => $additionalMinutes,
+                'reason' => $reason,
+                'previous_status' => $session['status'],
+                'reopened' => $reopened,
+            ]);
+
+            $newEndsAt = $db->prepare('SELECT ends_at FROM exam_sessions WHERE id = ?');
+            $newEndsAt->execute([$sessionId]);
+
+            return [
+                'reopened' => $reopened,
+                'ends_at' => (string)$newEndsAt->fetchColumn(),
+            ];
+        });
     }
 
     public function terminateSession(int $sessionId, int $proctorUserId, string $reason): void
@@ -279,11 +303,10 @@ final class MonitoringService
         }
 
         $stmt = $this->db->prepare(
-            "SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes, e.closes_at,
-                    (e.closes_at > NOW()) AS window_open
+            'SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
-             WHERE s.id = ?"
+             WHERE s.id = ?'
         );
         $stmt->execute([$sessionId]);
         $session = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -294,27 +317,28 @@ final class MonitoringService
         if ($session['status'] === 'submitted') {
             throw new HttpException(409, 'Ujian sudah selesai disubmit dan tidak dapat direset.');
         }
-        if ((int)$session['window_open'] !== 1) {
-            throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
-        }
 
         // Reset ala ANBK/TKA: sesi diaktifkan kembali dengan jawaban terakhir tetap utuh.
         // Ikatan perangkat dilepas agar siswa boleh lanjut dari perangkat baru.
-        // Sisa waktu asli dipertahankan bila masih tersedia; bila sudah habis, sesi dibuka
-        // kembali dengan durasi ujian (dibatasi jendela waktu ujian).
+        // Sisa waktu asli dipertahankan bila masih tersedia; bila sudah habis, sesi
+        // dibuka kembali dengan durasi ujian penuh tanpa dipotong jendela waktu.
         $upd = $this->db->prepare(
             "UPDATE exam_sessions
              SET status = 'in_progress',
                  device_hash = NULL,
+                 submitted_at = NULL,
+                 score = NULL,
+                 max_score = NULL,
+                 correct_count = NULL,
                  ends_at = CASE
                      WHEN ends_at > NOW() THEN ends_at
-                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)
+                     ELSE DATE_ADD(NOW(), INTERVAL ? MINUTE)
                  END,
                  last_heartbeat_at = NOW(),
                  updated_at = NOW()
              WHERE id = ?"
         );
-        $upd->execute([(int)$session['duration_minutes'], $session['closes_at'], $sessionId]);
+        $upd->execute([(int)$session['duration_minutes'], $sessionId]);
 
         $this->audit->log('monitoring.reset_session', 'exam_sessions', $sessionId, [
             'exam_id' => (int)$session['exam_id'],
@@ -331,8 +355,8 @@ final class MonitoringService
         }
 
         $stmt = $this->db->prepare(
-            "SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes, e.closes_at,
-                    st.user_id, (e.closes_at > NOW()) AS window_open
+            "SELECT s.id, s.exam_id, s.student_id, s.status, e.duration_minutes,
+                    st.user_id
              FROM exam_sessions s
              JOIN exams e ON e.id = s.exam_id
              JOIN students st ON st.id = s.student_id
@@ -347,9 +371,6 @@ final class MonitoringService
         if ($session['status'] === 'submitted') {
             throw new HttpException(409, 'Ujian sudah selesai disubmit dan tidak perlu reset login.');
         }
-        if ((int)$session['window_open'] !== 1) {
-            throw new HttpException(409, 'Jendela waktu ujian sudah berakhir.');
-        }
 
         Database::transaction(function (PDO $db) use ($session, $sessionId, $reason): void {
             $db->prepare('UPDATE users SET last_login_at = NULL WHERE id = ?')
@@ -360,12 +381,12 @@ final class MonitoringService
                      device_hash = NULL,
                      ends_at = CASE
                          WHEN ends_at > NOW() THEN ends_at
-                         ELSE LEAST(DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)
+                         ELSE DATE_ADD(NOW(), INTERVAL ? MINUTE)
                      END,
                      last_heartbeat_at = NOW(),
                      updated_at = NOW()
                  WHERE id = ?"
-            )->execute([(int)$session['duration_minutes'], $session['closes_at'], $sessionId]);
+            )->execute([(int)$session['duration_minutes'], $sessionId]);
 
             $this->audit->log('monitoring.reset_login', 'exam_sessions', $sessionId, [
                 'exam_id' => (int)$session['exam_id'],

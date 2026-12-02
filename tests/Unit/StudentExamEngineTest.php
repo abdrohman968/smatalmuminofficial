@@ -106,6 +106,18 @@ final class StudentExamEngineTest extends TestCase
         $this->assertGreaterThan(3000, $session['remaining_seconds']); // 60 mins ~ 3600s
     }
 
+    public function testLateStartStillGetsFullDuration(): void
+    {
+        // Siswa masuk 5 menit sebelum Waktu Tutup tetap mendapat durasi penuh.
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE) WHERE id = ?")
+            ->execute([$this->examId]);
+
+        $session = $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'PHPUnit Late');
+
+        $this->assertGreaterThan(3500, $session['remaining_seconds'], 'Durasi tidak boleh dipotong Waktu Tutup.');
+        $this->assertLessThanOrEqual(3600, $session['remaining_seconds']);
+    }
+
     public function testAutosavesAnswerIdempotentlyAndUpdatesCount(): void
     {
         $session = $this->examService->startOrResume($this->studentId, $this->examId, $this->plainToken, '127.0.0.1', 'PHPUnit');

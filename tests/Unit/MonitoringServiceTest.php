@@ -201,7 +201,7 @@ final class MonitoringServiceTest extends TestCase
         $this->assertSame('submitted', $mine[0]['session_status']);
     }
 
-    public function testAddTimeCapsAtExamClose(): void
+    public function testAddTimeCanExceedExamCloseForLateRecovery(): void
     {
         $this->db->prepare("UPDATE exams SET closes_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
@@ -215,27 +215,65 @@ final class MonitoringServiceTest extends TestCase
                     TIMESTAMPDIFF(SECOND, NOW(), e.closes_at) AS window_left
              FROM exam_sessions s JOIN exams e ON e.id = s.exam_id WHERE s.id = {$this->sessionId}"
         )->fetch(PDO::FETCH_ASSOC);
-        $this->assertLessThanOrEqual((int)$row['window_left'], (int)$row['session_left']);
+        $this->assertGreaterThan((int)$row['window_left'] + 6000, (int)$row['session_left']);
     }
 
-    public function testAddTimeRejectsClosedWindow(): void
+    public function testAddTimeReopensExpiredSessionAfterWindowClosed(): void
     {
-        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
+        $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 30 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
+        $this->db->prepare(
+            "UPDATE exam_sessions
+             SET status = 'expired', ends_at = DATE_SUB(NOW(), INTERVAL 10 MINUTE),
+                 submitted_at = DATE_SUB(NOW(), INTERVAL 10 MINUTE), score = 40, max_score = 100,
+                 correct_count = 4, answered_count = 7
+             WHERE id = ?"
+        )->execute([$this->sessionId]);
+
+        $result = $this->service->addTime($this->sessionId, 15, $this->adminId, 'Siswa terlempar saat waktu habis');
+
+        $session = $this->db->query(
+            "SELECT status, submitted_at, score, max_score, correct_count, answered_count,
+                    TIMESTAMPDIFF(SECOND, NOW(), ends_at) AS remaining
+             FROM exam_sessions WHERE id = {$this->sessionId}"
+        )->fetch(PDO::FETCH_ASSOC);
+
+        $this->assertTrue($result['reopened']);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertNull($session['submitted_at']);
+        $this->assertNull($session['score']);
+        $this->assertNull($session['max_score']);
+        $this->assertNull($session['correct_count']);
+        $this->assertSame(7, (int)$session['answered_count'], 'Jawaban terakhir harus tetap utuh.');
+        $this->assertGreaterThan(850, (int)$session['remaining']);
+        $this->assertLessThanOrEqual(950, (int)$session['remaining']);
+    }
+
+    public function testAddTimeRejectsSubmittedSession(): void
+    {
+        $this->db->prepare("UPDATE exam_sessions SET status = 'submitted' WHERE id = ?")->execute([$this->sessionId]);
 
         $this->expectException(HttpException::class);
         $this->expectExceptionCode(409);
-        $this->service->addTime($this->sessionId, 15, $this->adminId, 'Kompensasi');
+        $this->service->addTime($this->sessionId, 15, $this->adminId, 'Coba tambah setelah submit');
     }
 
-    public function testResetRejectsClosedWindow(): void
+    public function testResetSessionWorksAfterWindowClosed(): void
     {
         $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
+        $this->db->prepare("UPDATE exam_sessions SET status = 'expired', ends_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = ?")
+            ->execute([$this->sessionId]);
 
-        $this->expectException(HttpException::class);
-        $this->expectExceptionCode(409);
-        $this->service->resetSession($this->sessionId, $this->adminId, 'Coba reset setelah jendela tutup');
+        $this->service->resetSession($this->sessionId, $this->adminId, 'Pemulihan setelah jendela tutup');
+
+        $session = $this->db->query(
+            "SELECT status, TIMESTAMPDIFF(SECOND, NOW(), ends_at) AS remaining
+             FROM exam_sessions WHERE id = {$this->sessionId}"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertGreaterThan(3500, (int)$session['remaining']);
+        $this->assertLessThanOrEqual(3600, (int)$session['remaining']);
     }
 
     public function testAttendanceRejectsNonParticipantAndTrimsNotes(): void

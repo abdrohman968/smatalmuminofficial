@@ -216,10 +216,12 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
                                         </button>
                                     <?php endif; ?>
-                                    <?php if ($p['session_status'] === 'in_progress'): ?>
+                                    <?php if (in_array($p['session_status'], ['in_progress', 'expired'], true)): ?>
                                         <button type="button" class="icon-link neutral" data-tip="Tambah waktu" aria-label="Tambah waktu" onclick="openAddTimeModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M17.5 3.5 20 6"/></svg>
                                         </button>
+                                    <?php endif; ?>
+                                    <?php if ($p['session_status'] === 'in_progress'): ?>
                                         <button type="button" class="icon-link danger" data-tip="Batalkan sesi" aria-label="Batalkan sesi" onclick="openTerminateModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
                                         </button>
@@ -315,6 +317,7 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
             <input type="hidden" id="addTimeSessionId">
             <div class="modal-body">
                 <p class="modal-context">Peserta: <strong id="addTimeStudentName"></strong></p>
+                <p class="modal-context" style="font-size:12.5px;">Jika waktu siswa sudah habis, sesi dibuka kembali dan siswa melanjutkan dari jawaban terakhir.</p>
                 <div class="field">
                     <label class="field-label" for="addTimeMinutes">Tambahan Menit (1–120)</label>
                     <input type="number" id="addTimeMinutes" class="form-control" value="15" min="1" max="120" required>

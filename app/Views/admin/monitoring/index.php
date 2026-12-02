@@ -208,7 +208,7 @@ ob_start();
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
                                                 Reset Paksa
                                             </button>
-                                            <button type="button" class="menu-item" <?= $status === 'in_progress' ? '' : 'disabled' ?> onclick="openAddTimeModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                            <button type="button" class="menu-item" <?= in_array($status, ['in_progress', 'expired'], true) ? '' : 'disabled' ?> onclick="openAddTimeModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                                                 Tambah Waktu
                                             </button>
@@ -339,6 +339,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
         <div class="modal-body">
             <h2 class="dialog-title" style="text-align:left;">Tambah Waktu</h2>
             <p class="modal-context">Peserta: <strong id="addTimeStudentName"></strong></p>
+            <p class="modal-context" style="font-size:12.5px;">Jika waktu siswa sudah habis, sesi dibuka kembali dan siswa melanjutkan dari jawaban terakhir.</p>
             <form onsubmit="submitAddTime(event)">
                 <input type="hidden" id="addTimeSessionId">
                 <div class="field">

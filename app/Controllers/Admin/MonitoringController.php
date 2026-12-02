@@ -252,8 +252,8 @@ final class MonitoringController
         // Reset ala ANBK/TKA: sesi yang terhenti (waktu habis / dibatalkan) diaktifkan
         // kembali agar siswa melanjutkan dari jawaban terakhirnya. Sisa waktu asli
         // dipertahankan bila masih tersedia; bila sudah lewat, dihitung ulang sesuai
-        // durasi ujian. Sesi yang sudah disubmit dan ujian dengan jendela waktu lewat
-        // tidak disentuh.
+        // durasi ujian penuh. Sesi yang sudah disubmit tidak disentuh, dan jendela
+        // waktu yang sudah tutup tetap bisa dipulihkan oleh pengawas.
         [$scopeWhere, $scopeParams] = \App\Services\TeacherScope::examWhere($this->db, (int)$user['id'], (string)$user['role']);
         if ($scopeWhere !== '') {
             $scopeWhere = " AND {$scopeWhere}";
@@ -263,15 +263,18 @@ final class MonitoringController
              JOIN exams e ON e.id = ls.exam_id
              SET ls.status = 'in_progress',
                  ls.device_hash = NULL,
+                 ls.submitted_at = NULL,
+                 ls.score = NULL,
+                 ls.max_score = NULL,
+                 ls.correct_count = NULL,
                  ls.ends_at = CASE
                      WHEN ls.ends_at > NOW() THEN ls.ends_at
-                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
+                     ELSE DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE)
                  END,
                  ls.last_heartbeat_at = NOW(),
                  ls.updated_at = NOW()
              WHERE ls.status IN ('expired', 'cancelled')
-               AND e.status = 'published'
-               AND e.closes_at > NOW(){$scopeWhere}"
+               AND e.status = 'published'{$scopeWhere}"
         );
         $stmt->execute($scopeParams);
         $affected = $stmt->rowCount();
@@ -331,8 +334,11 @@ final class MonitoringController
         $minutes = (int)$request->input('minutes');
         $reason = trim((string)$request->input('reason', 'Penambahan waktu oleh pengawas'));
 
-        $this->monitoring->addTime((int)$sessionId, $minutes, (int)$user['id'], $reason);
-        Response::json(['ok' => true, 'message' => "Waktu ditambah {$minutes} menit."]);
+        $result = $this->monitoring->addTime((int)$sessionId, $minutes, (int)$user['id'], $reason);
+        $message = $result['reopened']
+            ? "Sesi dibuka kembali dan waktu ditambah {$minutes} menit. Siswa dapat melanjutkan dari jawaban terakhir."
+            : "Waktu ditambah {$minutes} menit.";
+        Response::json(['ok' => true, 'message' => $message]);
     }
 
     public function terminate(Request $request, string $sessionId): never

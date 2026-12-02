@@ -99,8 +99,10 @@ final class ExamService
 
             $tokenId = $this->tokens->consumeLocked($examId, $plainToken);
             $deviceHash = hash('sha256', (string)$userAgent);
-            $durationEnd = $now->modify('+' . (int)$exam['duration_minutes'] . ' minutes');
-            $end = $durationEnd < $closes ? $durationEnd : $closes;
+            // Waktu Tutup adalah batas terakhir untuk memulai, bukan pemotong durasi.
+            // Siswa yang masuk telat tetap mendapat durasi penuh sejak ia mulai;
+            // kalau dipotong closes_at, peserta gelombang akhir kehilangan waktu.
+            $end = $now->modify('+' . (int)$exam['duration_minutes'] . ' minutes');
             $insert = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, token_id, status, started_at, ends_at, ip_address, device_hash, user_agent) VALUES (?, ?, ?, 'in_progress', ?, ?, ?, ?, ?)");
             $insert->execute([$examId, $studentId, $tokenId, $now->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'), $ip, $deviceHash, mb_substr((string)$userAgent, 0, 500)]);
             $sessionId = (int)$this->db->lastInsertId();

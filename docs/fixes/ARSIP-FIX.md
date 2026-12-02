@@ -488,3 +488,8 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `ExamService.php`, `StudentExamEngineTest.php`
 - Deploy: 2 Des 2026 (commit `b095968`). Berkas terunggah SHA-256 `B92AD42158291DA33BDED696E2F231DDDBB97F2F02F90CC065AA89292AD95FEF`. Backup production lama di `storage/backups/manual/app_Services_ExamService.php.20261202-082326.bak` (SHA-256 `B977FB6A...`). Verifikasi: `/health` 200, `/` 200, `/login` 200; belum ada uji mulai ujian nyata di production.
 
+<a id="fix-100"></a>
+### Fix 100 — waktu peserta telat & pemulihan sesi habis waktu
+- Ringkasan: Dua masalah pada CBT produksi. (1) Durasi sesi dipotong `closes_at` (`min(mulai+durasi, waktu tutup)`), sehingga peserta gelombang akhir hanya mendapat sisa waktu jendela dan tidak keburu. Waktu Tutup kini hanya batas terakhir untuk memulai; setelah mulai siswa selalu mendapat durasi penuh. (2) `addTime` dan reset menolak sesi setelah waktu habis atau jendela tutup, sehingga siswa yang terlanjur terlempar tidak bisa diselamatkan. Tambah Waktu kini membuka kembali sesi `expired` (jawaban terakhir tetap, nilai lama dibersihkan lalu dihitung ulang saat selesai), tidak lagi dipotong `closes_at`. Reset sesi, reset login, dan Reset Semua Sesi juga bekerja setelah jendela tutup; reset login tetap mempertahankan nilai. UI monitoring mengaktifkan Tambah Waktu untuk sesi expired. Tanpa migrasi database.
+- Lokasi utama: `ExamService.php`, `MonitoringService.php`, `MonitoringController.php`, `monitoring/index.php`, `monitoring/show.php`, tes unit/integrasi
+

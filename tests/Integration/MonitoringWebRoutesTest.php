@@ -318,17 +318,29 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringContainsString('Maksimal 200 sesi', (string)($_SESSION['flash_error'] ?? ''));
     }
 
-    public function testAddTimeRouteRejectsClosedExamWindow(): void
+    public function testAddTimeRouteReopensExpiredSessionEvenAfterWindowClosed(): void
     {
         $this->db->prepare("UPDATE exams SET closes_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?")
             ->execute([$this->examId]);
+        $this->db->prepare(
+            "UPDATE exam_sessions
+             SET status = 'expired', ends_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE),
+                 submitted_at = NOW(), score = 30.00, max_score = 100.00
+             WHERE id = ?"
+        )->execute([$this->sessionId]);
 
-        try {
-            $this->post("/api/monitoring/sessions/{$this->sessionId}/add-time", ['minutes' => 15, 'reason' => 'Uji coba']);
-            $this->fail('Closed exam window must reject additional time.');
-        } catch (HttpException $e) {
-            $this->assertSame(409, $e->statusCode);
-        }
+        Response::$lastJsonData = null;
+        $this->post("/api/monitoring/sessions/{$this->sessionId}/add-time", ['minutes' => 15, 'reason' => 'Uji coba']);
+
+        $this->assertTrue((bool)(Response::$lastJsonData['ok'] ?? false));
+        $session = $this->db->query(
+            "SELECT status, score, TIMESTAMPDIFF(SECOND, NOW(), ends_at) AS remaining
+             FROM exam_sessions WHERE id = {$this->sessionId}"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('in_progress', $session['status']);
+        $this->assertNull($session['score']);
+        $this->assertGreaterThan(850, (int)$session['remaining']);
+        $this->assertLessThanOrEqual(950, (int)$session['remaining']);
     }
 
     public function testAttendanceRouteRejectsNonParticipant(): void
