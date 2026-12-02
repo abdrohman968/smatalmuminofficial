@@ -585,3 +585,11 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Views/admin/questions/import_preview.php`
 - Verifikasi: `php -l` PASS; sintaks JS blok skrip PASS (`node -c`); targeted `QuestionWebRoutesTest 32 tests, 150 assertions` PASS. QA browser lokal (klik Perbaiki -> ubah -> simpan -> baris/metrik terupdate tanpa reload) = NOT RUN.
 - Deploy: 3 Des 2026 (commit `6db920f`). `questions/import_preview.php` terpasang (FTP 226). Smoke: `/health` 200, berkas remote memuat `updateRowInTable` dan tidak lagi memuat `window.location.reload`. Backup remote pra-deploy tersimpan di `storage/backups/manual/`. QA klik Perbaiki nyata di production = NOT RUN.
+
+
+<a id="fix-112"></a>
+### Fix 112 - Ringkasan import lebih padat dan nomor soal berurutan
+- Ringkasan: Nomor tampilan soal kini urut `#1` sampai `#N`, terpisah dari `row_index` sumber yang tetap dipakai sebagai identitas edit. Ringkasan validasi diringkas ke hitungan siap/total, perlu perbaikan, duplikat, persentase, dan empat statistik kecil; semua memakai hitungan yang sama. Subjudul daftar dipadatkan. Rincian jenis soal ditampilkan di sebelah kanan tombol Duplikat sebagai `PG (n)`, `PGK (n)`, `BS (n)`, `JD (n)`, `IS (n)`, `ES (n)`; tipe dihitung ulang setelah baris diedit.
+- Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
+- Verifikasi lokal: `php -l` PASS; inline JS `node -c` PASS; `git diff --check` PASS (peringatan line ending Windows); targeted `QuestionWebRoutesTest 32 tests, 151 assertions` PASS; full suite `440 tests, 2436 assertions` PASS. QA browser = NOT RUN.
+- Deploy: 3 Des 2026 (commit `fad694b`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; berkas remote memuat `.import-sum`, nomor tampilan `displayIndex`, dan kode tipe `PG`. Backup remote pra-deploy tersimpan lokal. QA tampilan import nyata = NOT RUN.
