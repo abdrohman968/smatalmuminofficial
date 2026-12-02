@@ -399,7 +399,11 @@ $validWidth = max(0, min(100, $validPercent));
 </div>
 
 <script>
+    const IS_WORD = <?= $isWord ? 'true' : 'false' ?>;
+    let currentFilter = 'all';
+
     function filterTableRows(status) {
+        currentFilter = status;
         document.querySelectorAll('.filter-btn').forEach(b => {
             if (b.dataset.filter === status) {
                 b.classList.add('is-active', 'btn-primary');
@@ -507,6 +511,196 @@ $validWidth = max(0, min(100, $validPercent));
         openModal('modalEditQuestionRow');
     }
 
+    const TYPE_LABELS = {
+        single_choice: 'Pilihan Ganda',
+        multiple_choice: 'PG Kompleks',
+        true_false: 'Benar/Salah',
+        matching: 'Menjodohkan',
+        short_answer: 'Isian Singkat',
+        essay: 'Esai'
+    };
+
+    function buildStatusCell(td, row) {
+        td.innerHTML = '';
+        const status = row.status || 'valid';
+        if (status === 'valid') {
+            td.innerHTML = '<span class="badge badge-success">Siap diimpor</span>';
+        } else if (status === 'duplicate') {
+            const reason = row.duplicate_reason || 'Sudah ada di bank soal';
+            td.innerHTML = '<span class="badge badge-warning">Duplikat</span>'
+                + '<div class="cell-sub text-warning" style="font-size:11px; margin-top:4px;"></div>';
+            td.querySelector('.cell-sub').textContent = reason;
+        } else {
+            const errors = Array.isArray(row.errors) ? row.errors : [];
+            let html = '<span class="badge badge-danger">Perlu perbaikan</span>';
+            if (errors.length) {
+                html += '<ul class="import-error-list" style="margin-top:6px; font-size:11px; color:#b91c1c; padding-left:14px; list-style:disc;">';
+                errors.forEach(function (err) {
+                    const li = document.createElement('li');
+                    li.textContent = String(err);
+                    html += li.outerHTML;
+                });
+                html += '</ul>';
+            }
+            td.innerHTML = html;
+        }
+    }
+
+    function buildTypeCell(td, row) {
+        td.innerHTML = '';
+        const type = row.question_type || 'single_choice';
+        const span = document.createElement('span');
+        span.className = 'badge';
+        span.textContent = TYPE_LABELS[type] || type;
+        td.appendChild(span);
+        if (row.topic) {
+            const sub = document.createElement('div');
+            sub.className = 'cell-sub';
+            sub.style.cssText = 'font-size:11px; margin-top:4px;';
+            sub.textContent = 'Topik: ' + row.topic;
+            td.appendChild(sub);
+        }
+    }
+
+    function buildContentCell(td, row) {
+        td.innerHTML = '';
+        const textWrap = document.createElement('div');
+        if (IS_WORD) {
+            textWrap.className = 'rich-preview';
+            textWrap.innerHTML = row.question_text || '';
+        } else {
+            textWrap.className = 'import-question-text';
+            textWrap.style.cssText = 'font-size:13px; line-height:1.45;';
+            textWrap.textContent = row.question_text || '';
+        }
+        td.appendChild(textWrap);
+
+        const options = Array.isArray(row.options) ? row.options : [];
+        if (options.length) {
+            const wrap = document.createElement('div');
+            wrap.className = 'import-options';
+            wrap.style.marginTop = '8px';
+            options.forEach(function (opt) {
+                const line = document.createElement('div');
+                line.className = 'import-option' + (opt.is_correct ? ' is-correct' : '');
+                line.style.fontSize = '12.5px';
+                const key = document.createElement('span');
+                key.className = 'import-option__key';
+                key.textContent = (opt.option_key || '') + '.';
+                const text = document.createElement('span');
+                text.className = 'import-option__text';
+                if (IS_WORD) {
+                    text.innerHTML = opt.option_text || '';
+                } else {
+                    text.textContent = opt.option_text || '';
+                }
+                if (opt.match_text) {
+                    const arrow = document.createElement('span');
+                    arrow.style.cssText = 'color:var(--brand-700); font-weight:600;';
+                    arrow.textContent = ' → ';
+                    const right = document.createElement('span');
+                    if (IS_WORD) { right.innerHTML = opt.match_text; } else { right.textContent = opt.match_text; }
+                    text.appendChild(arrow);
+                    text.appendChild(right);
+                }
+                line.appendChild(key);
+                line.appendChild(text);
+                if (opt.is_correct && row.question_type !== 'matching') {
+                    const b = document.createElement('span');
+                    b.className = 'badge badge-success import-option__badge';
+                    b.textContent = 'Kunci';
+                    line.appendChild(b);
+                }
+                wrap.appendChild(line);
+            });
+            td.appendChild(wrap);
+        }
+
+        if (row.correct_answer) {
+            const ans = document.createElement('div');
+            ans.className = 'import-answer-row';
+            ans.style.marginTop = '6px';
+            ans.innerHTML = '<span class="badge badge-success" style="font-size:11px;">Kunci: </span>';
+            ans.querySelector('span').textContent += row.correct_answer;
+            td.appendChild(ans);
+        }
+
+        if (row.explanation) {
+            const ex = document.createElement('div');
+            ex.className = 'cell-sub';
+            ex.style.cssText = 'margin-top:6px; font-size:11.5px; color:var(--ink-600);';
+            const strong = document.createElement('strong');
+            strong.textContent = 'Pembahasan: ';
+            ex.appendChild(strong);
+            ex.appendChild(document.createTextNode(row.explanation));
+            td.appendChild(ex);
+        }
+    }
+
+    function buildActionCell(td, row) {
+        td.innerHTML = '';
+        if (row.status === 'duplicate') {
+            const span = document.createElement('span');
+            span.className = 'cell-muted';
+            span.style.cssText = 'font-size:11.5px;';
+            span.textContent = 'Dilewati';
+            td.appendChild(span);
+            return;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm ' + (row.status === 'needs_fix' ? 'btn-primary' : 'btn-secondary');
+        btn.textContent = row.status === 'needs_fix' ? 'Perbaiki' : 'Edit';
+        btn.setAttribute('onclick', 'openEditModal(' + JSON.stringify(row) + ')');
+        td.appendChild(btn);
+    }
+
+    function updateRowInTable(row) {
+        const tr = document.getElementById('row-' + row.row_index);
+        if (!tr || !row.row_index) return;
+        tr.dataset.status = row.status || 'valid';
+        const cells = tr.querySelectorAll('td');
+        if (cells.length < 5) return;
+        buildStatusCell(cells[1], row);
+        buildTypeCell(cells[2], row);
+        buildContentCell(cells[3], row);
+        buildActionCell(cells[4], row);
+        filterTableRows(currentFilter);
+    }
+
+    function updateMetrics(result) {
+        if (!result) return;
+        const set = function (id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = String(value);
+        };
+        set('statSourceCount', result.source_count);
+        set('statValidCount', result.valid_count);
+        set('statDuplicateCount', result.duplicate_count);
+        set('statNeedsFixCount', result.needs_fix_count);
+        set('tabCountAll', result.source_count);
+        set('tabCountValid', result.valid_count);
+        set('tabCountDuplicate', result.duplicate_count);
+        set('tabCountNeedsFix', result.needs_fix_count);
+        set('commitValidCount', result.valid_count);
+        const total = parseInt(result.source_count, 10) || 0;
+        const valid = parseInt(result.valid_count, 10) || 0;
+        const pct = total > 0 ? Math.round(valid / total * 100) : 0;
+        set('statValidPercent', pct + '%');
+        const bar = document.getElementById('statMeterBar');
+        if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+        const commitBtn = document.getElementById('commitSubmitBtn');
+        if (commitBtn) commitBtn.disabled = valid === 0;
+        const commitLabel = document.getElementById('commitBtnLabel');
+        if (commitLabel) commitLabel.textContent = 'Ya, Simpan ' + valid + ' Soal';
+        const fixMsg = document.getElementById('commitFixMsg');
+        if (fixMsg) fixMsg.style.display = (parseInt(result.needs_fix_count, 10) || 0) > 0 ? '' : 'none';
+        const dupMsg = document.getElementById('commitDupMsg');
+        if (dupMsg) dupMsg.style.display = (parseInt(result.duplicate_count, 10) || 0) > 0 ? '' : 'none';
+        const banner = document.getElementById('needsFixBanner');
+        if (banner) banner.style.display = (parseInt(result.needs_fix_count, 10) || 0) > 0 ? '' : 'none';
+    }
+
     async function submitRowEdit(event) {
         event.preventDefault();
         const form = document.getElementById('formEditQuestionRow');
@@ -535,8 +729,14 @@ $validWidth = max(0, min(100, $validPercent));
                 throw new Error(data.error || data.message || 'Gagal menyimpan perubahan baris.');
             }
 
-            // Sukses perbarui baris: reload halaman agar seluruh naskah dan filter ter-render sempurna
-            window.location.reload();
+            if (data.row && data.row.row_index) {
+                updateRowInTable(data.row);
+            }
+            updateMetrics(data.result);
+            closeModal('modalEditQuestionRow');
+            if (window.showToast) {
+                window.showToast({ variant: 'success', message: 'Baris soal diperbarui dan divalidasi ulang.', timeout: 4000 });
+            }
         } catch (err) {
             saveBtn.disabled = false;
             saveBtn.textContent = 'Simpan & Validasi Ulang';
