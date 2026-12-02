@@ -1541,34 +1541,20 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
 .modal.is-xl .modal-body { padding: 10px 16px; }
 .modal.is-xl .modal-footer { padding: 8px 16px; }
 
-/* Identitas dan jadwal memakai lebar penuh; pengaturan ujian satu baris
-   mendatar; batas integritas lebar 2 kolom dan kelas peserta 1 kolom di
-   sebelahnya supaya kolom seimbang dan tidak menyisakan area kosong. */
+/* Identitas, jadwal, dan pengaturan memakai lebar penuh; batas integritas
+   dan kelas peserta berbagi satu baris 50/50 supaya kelas peserta cukup
+   lebar dan tidak turun ke baris berikutnya. */
 .exam-modal-body .exam-form-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
     align-items: start;
 }
-.exam-modal-body .exam-form-grid > .form-section:nth-child(-n+2) {
-    grid-column: 1 / -1;
-}
-.exam-modal-body .exam-form-grid > .form-section:nth-child(3) {
+.exam-modal-body .exam-form-grid > .form-section:nth-child(-n+3) {
     grid-column: 1 / -1;
 }
 .exam-modal-body .exam-form-grid > .form-section:nth-child(3) .check-inline-grid--compact {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.exam-modal-body .exam-form-grid > .form-section:nth-child(4) {
-    grid-column: span 2;
-}
-.exam-modal-body .exam-form-grid > .form-section:last-child {
-    grid-column: span 1;
-}
-.exam-modal-body .exam-form-grid > .form-section:last-child .check-inline-grid--scroll {
-    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
-    max-height: none;
-    overflow: visible;
 }
 
 .subject-card-footer {
@@ -2455,6 +2441,17 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     color: var(--ink-500);
 }
 
+/* Opsi kelas dibuat mengalir mendatar; nama pendek muat satu baris tanpa
+   menyisakan track kosong seperti pada grid kolom tetap. */
+.exam-class-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+}
+.exam-modal-body .exam-class-grid {
+    gap: 6px 14px;
+}
+
 .check-inline-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2922,14 +2919,11 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     .exam-schedule-grid,
     .exam-modal-body .exam-schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .exam-modal-body .exam-form-grid { grid-template-columns: 1fr; }
-.exam-modal-body .exam-form-grid > .form-section:nth-child(-n+2) { grid-column: auto; }
-.exam-modal-body .exam-form-grid > .form-section:nth-child(3),
-.exam-modal-body .exam-form-grid > .form-section:nth-child(4),
-.exam-modal-body .exam-form-grid > .form-section:last-child { grid-column: auto; }
+.exam-modal-body .exam-form-grid > .form-section { grid-column: auto; }
 .exam-modal-body .check-inline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .exam-modal-body .check-inline-grid--compact,
 .exam-modal-body .exam-form-grid > .form-section:nth-child(3) .check-inline-grid--compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-.exam-modal-body .exam-form-grid > .form-section:last-child .check-inline-grid--scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 160px; overflow-y: auto; }
+.exam-modal-body .exam-class-grid { flex-direction: column; gap: 8px; }
     .span-2 { grid-column: auto; }
     .form-section { padding: 18px; }
     .form-actions { padding: 16px 18px; }
@@ -2940,6 +2934,8 @@ table.data-table.table-compact tbody td > a { line-height: 1.35; }
     /* Empat kolom jadwal (buka/tutup/durasi/toleransi) terlalu sempit di HP. */
     .exam-schedule-grid,
     .exam-modal-body .exam-schedule-grid { grid-template-columns: 1fr; }
+    .exam-class-grid,
+    .exam-modal-body .exam-class-grid { flex-direction: column; gap: 8px; }
 }
 
 .option-key { cursor: pointer; }

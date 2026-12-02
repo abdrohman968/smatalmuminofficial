@@ -505,6 +505,12 @@ dan sengaja tidak dimasukkan.
 ### Fix 102 - layout form jadwal rapat tanpa area kosong
 - Ringkasan: Baris jadwal pada form Buat/Edit Jadwal sebelumnya memakai grid 3 kolom lalu baris kedua 2 kolom yang hanya terisi satu field, sehingga separuh kanan kosong dan hint panjang menambah tinggi. Empat field (Waktu Buka, Waktu Tutup, Durasi, Toleransi) kini berada dalam satu grid `exam-schedule-grid` 4 kolom dengan hint ringkas selebar panel di bawahnya. Aturan yang sama dipakai di modal `is-lg` 760px dan halaman create/edit; turun ke 2 kolom pada 760px dan 1 kolom pada 600px agar tidak sesak di ponsel.
 - Lokasi utama: `admin/exams/_form_fields.php`, `public/assets/css/app.css`, `layouts/admin.php`, `layouts/student.php`, `tests/Unit/AdminTransitionAnimationTest.php`, `tests/Integration/ExamWebRoutesTest.php`
-- Verifikasi: `php -l` PASS; targeted `56 tests, 224 assertions` PASS; full suite `439 tests, 2393 assertions` PASS. Audit browser lokal (Playwright + Chrome) pada 1440px dan 390px: modal create dan halaman create tidak overflow horizontal, tidak ada field keluar panel, grid 4 kolom di desktop dan 1 kolom di ponsel.
+- Verifikasi: `php -l` PASS; targeted `56 tests, 225 assertions` PASS; full suite `439 tests, 2393 assertions` PASS. Audit browser lokal (Playwright + Chrome) pada 1440px dan 390px: modal create dan halaman create tidak overflow horizontal, tidak ada field keluar panel, grid 4 kolom di desktop dan 1 kolom di ponsel.
 - Deploy: belum dilakukan (menunggu instruksi). Cache-buster disiapkan `app.css?v=20261202a`.
+
+<a id="fix-102b"></a>
+### Fix 102 - pemadatan kolom Batas Integritas &amp; Kelas Peserta
+- Ringkasan: Kolom `Batas Integritas` (2 field angka) dan `Kelas Peserta` (daftar checkbox kelas) disederhanakan sehingga tidak memberi tinggi berlebih. Kelas kini memakai container `exam-class-grid` (flex-wrap) sehingga opsi kelas tidak perlu grid kolom tetap dan tidak turun ke baris baru bila muat lewat. Baris `Batas Integritas` + `Kelas Peserta` menjadi grid 2 kolom 50/50 di modal (sebelumnya 2 kolom / 1 kolom), sehingga panel kelas cukup lebar.
+- Verifikasi: audit browser lokal (Playwright + Chrome) pada 1440px: Batas Integritas 348x107, Kelas Peserta 348x66 dengan semua kelas pada satu baris; tidak ada overflow. Pada 390px kelas menumpuk vertikal (perilaku normal).
+- Deploy: belum dilakukan.
 

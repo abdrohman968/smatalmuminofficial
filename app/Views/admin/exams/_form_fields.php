@@ -142,7 +142,7 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
                 <a href="/admin/classes" class="btn btn-primary btn-sm">Tambah Kelas</a>
             </div>
         <?php else: ?>
-            <div class="check-inline-grid check-inline-grid--scroll">
+            <div class="exam-class-grid">
                 <?php foreach ($classes as $class): ?>
                     <label class="check-inline">
                         <input type="checkbox" name="class_ids[]" value="<?= (int)$class['id'] ?>" <?= $isEdit && in_array((int)$class['id'], $activeClassIds, true) ? 'checked' : '' ?> <?= $structuralDisabled ?>>
