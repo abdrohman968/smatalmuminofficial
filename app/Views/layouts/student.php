@@ -162,13 +162,14 @@ $examMode = !empty($examMode);
             <span>Riwayat</span>
         </a>
         <div class="student-bottom-profile-wrap" id="studentBottomProfileWrap">
-            <button type="button" class="student-bottom-item is-profile" id="studentProfileBtn" aria-haspopup="true" aria-expanded="false" onclick="toggleStudentProfileMenu(event)">
+            <button type="button" class="student-bottom-item is-profile <?= $activeMenu === 'profile' ? 'active' : '' ?>" id="studentProfileBtn" aria-haspopup="true" aria-expanded="false" onclick="toggleStudentProfileMenu(event)">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <span>Profil</span>
             </button>
             <div class="student-profile-popover" id="studentProfilePopover" role="menu">
                 <div class="pop-label">Peserta Ujian</div>
                 <div class="pop-name"><?= $userName ?></div>
+                <a href="/student/profile" style="display:block;width:100%;text-align:center;padding:9px 12px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13px;text-decoration:none;margin-bottom:8px;">Lihat Profil &amp; Foto</a>
                 <form method="post" action="/logout" data-confirm="Keluar dari akun ini?" data-confirm-title="Keluar dari Sistem?" data-confirm-ok="Ya, Keluar" data-confirm-danger="false" style="margin:0;">
                     <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <button type="submit" class="pop-logout" role="menuitem">

@@ -185,6 +185,8 @@ $router->get('/media/branding/{filename}', [AvatarController::class, 'branding']
 $router->get('/student/dashboard', [StudentExamController::class, 'dashboard'], ['auth', 'role:student']);
 $router->get('/student/exams', [StudentExamController::class, 'exams'], ['auth', 'role:student']);
 $router->get('/student/history', [StudentExamController::class, 'history'], ['auth', 'role:student']);
+$router->get('/student/profile', [StudentExamController::class, 'profilePage'], ['auth', 'role:student']);
+$router->post('/student/profile/photo', [StudentExamController::class, 'updateProfilePhoto'], ['auth', 'role:student']);
 $router->get('/student/exam/{sessionId}', [StudentExamController::class, 'showExam'], ['auth', 'role:student']);
 $router->get('/student/exam/{sessionId}/result', [StudentExamController::class, 'showResult'], ['auth', 'role:student']);
 

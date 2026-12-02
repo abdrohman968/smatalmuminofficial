@@ -21,11 +21,11 @@ if ($majorName !== '') {
 ?>
 <style>
 .wallet-card {
-    background: linear-gradient(135deg, #0284c7 0%, #2563eb 52%, #4338ca 100%);
-    color: #fff;
+    background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #0284c7 100%);
+    color: #ffffff;
     border-radius: 22px;
     padding: 22px;
-    box-shadow: 0 16px 36px rgba(37, 99, 235, 0.24);
+    box-shadow: 0 16px 36px rgba(29, 78, 216, 0.24);
     margin-bottom: 18px;
     position: relative;
     overflow: hidden;
@@ -38,28 +38,43 @@ if ($majorName !== '') {
     width: 170px;
     height: 170px;
     border-radius: 50%;
-    background: rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.08);
     pointer-events: none;
 }
-.wallet-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
-.wallet-name { font-size: 20px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.02em; }
-.wallet-meta { font-size: 13px; color: rgba(255,255,255,0.86); margin: 0; }
-.wallet-nisn { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.24); border-radius: 12px; padding: 6px 12px; text-align: right; }
-.wallet-nisn span { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; }
-.wallet-nisn strong { font-size: 13px; font-weight: 800; }
-.wallet-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: rgba(15, 23, 42, 0.22); border-radius: 16px; padding: 12px 14px; }
-.wallet-metric-label { font-size: 11px; color: rgba(255,255,255,0.78); display: block; }
-.wallet-metric-val { font-size: 20px; font-weight: 800; line-height: 1.2; }
-.wallet-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
-.wallet-action-btn {
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    background: #fff; border: 1px solid rgba(15,23,42,0.07); border-radius: 16px;
-    padding: 12px 8px; text-decoration: none; color: var(--ink-800); font-size: 12px; font-weight: 700;
-    box-shadow: 0 4px 12px rgba(15,23,42,0.04); cursor: pointer; transition: transform .15s ease;
+.wallet-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; position: relative; z-index: 1; }
+.wallet-name { font-size: 21px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.02em; color: #ffffff !important; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+.wallet-meta { font-size: 13px; color: rgba(255,255,255,0.92) !important; margin: 0; }
+.wallet-meta strong { color: #ffffff !important; }
+.wallet-nisn { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); border-radius: 12px; padding: 6px 12px; text-align: right; color: #ffffff; }
+.wallet-nisn span { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: rgba(255,255,255,0.85); }
+.wallet-nisn strong { font-size: 13px; font-weight: 800; color: #ffffff; }
+.wallet-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: rgba(15, 23, 42, 0.34); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 12px 14px; position: relative; z-index: 1; }
+.wallet-metric-label { font-size: 11px; color: rgba(255,255,255,0.85); display: block; }
+.wallet-metric-val { font-size: 20px; font-weight: 800; line-height: 1.2; color: #ffffff; }
+.wallet-stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+@media (max-width: 720px) { .wallet-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wallet-stat-box {
+    background: #ffffff; border: 1px solid rgba(15,23,42,0.08); border-radius: 16px;
+    padding: 14px; box-shadow: 0 4px 12px rgba(15,23,42,0.04); display: flex; align-items: center; gap: 12px;
 }
-.wallet-action-btn:hover { transform: translateY(-2px); }
-.wallet-action-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; }
-.wallet-action-ico svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wallet-stat-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #ffffff; flex-shrink: 0; }
+.wallet-stat-ico svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wallet-stat-num { font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+.wallet-stat-lbl { font-size: 12px; font-weight: 600; color: #475569; margin-top: 2px; }
+.dash-widgets { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 24px; }
+@media (max-width: 820px) { .dash-widgets { grid-template-columns: 1fr; } }
+.dash-panel { background: #ffffff; border: 1px solid rgba(15,23,42,0.08); border-radius: 18px; padding: 18px; box-shadow: 0 4px 14px rgba(15,23,42,0.04); }
+.dash-panel h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; color: #0f172a; }
+.dash-panel .sub { margin: 0 0 14px; font-size: 12.5px; color: #64748b; }
+.mini-bars { display: flex; align-items: flex-end; gap: 10px; height: 130px; padding-top: 16px; }
+.mini-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.mini-bar-val { font-size: 11px; font-weight: 800; color: #1e293b; }
+.mini-bar-fill { width: 100%; max-width: 36px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #2563eb, #0ea5e9); min-height: 8px; }
+.mini-bar-lbl { font-size: 11px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64px; }
+.announce-list { display: grid; gap: 10px; }
+.announce-item { padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; text-decoration: none; display: block; }
+.announce-item strong { display: block; font-size: 13.5px; color: #0f172a; margin-bottom: 2px; }
+.announce-item span { font-size: 12px; color: #475569; }
 </style>
 
 <section class="wallet-card">
@@ -89,31 +104,88 @@ if ($majorName !== '') {
     </div>
 </section>
 
-<div class="wallet-actions">
-    <a href="/student/exams" class="wallet-action-btn">
-        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);">
+<div class="wallet-stats-row">
+    <div class="wallet-stat-box">
+        <span class="wallet-stat-ico" style="background:linear-gradient(135deg,#0284c7,#2563eb);">
             <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1.5"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 13 2 2 4-4"/></svg>
         </span>
-        <span>Ujian</span>
-    </a>
-    <a href="/student/history" class="wallet-action-btn">
-        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#10b981,#059669);">
-            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <div>
+            <div class="wallet-stat-num"><?= (int)$stats['available'] ?></div>
+            <div class="wallet-stat-lbl">Ujian Aktif</div>
+        </div>
+    </div>
+    <div class="wallet-stat-box">
+        <span class="wallet-stat-ico" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);">
+            <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
         </span>
-        <span>Riwayat</span>
-    </a>
-    <button type="button" class="wallet-action-btn" data-fullscreen>
-        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
-            <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <div>
+            <div class="wallet-stat-num"><?= (int)($stats['subjects'] ?? 0) ?></div>
+            <div class="wallet-stat-lbl">Total Mapel</div>
+        </div>
+    </div>
+    <div class="wallet-stat-box">
+        <span class="wallet-stat-ico" style="background:linear-gradient(135deg,#10b981,#059669);">
+            <svg viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>
         </span>
-        <span>Layar Penuh</span>
-    </button>
-    <button type="button" class="wallet-action-btn" onclick="location.reload()">
-        <span class="wallet-action-ico" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
-            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <div>
+            <div class="wallet-stat-num"><?= (int)$stats['completed'] ?></div>
+            <div class="wallet-stat-lbl">Sudah Selesai</div>
+        </div>
+    </div>
+    <div class="wallet-stat-box">
+        <span class="wallet-stat-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+            <svg viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/></svg>
         </span>
-        <span>Muat Ulang</span>
-    </button>
+        <div>
+            <div class="wallet-stat-num"><?= htmlspecialchars(number_format((float)$stats['average'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?></div>
+            <div class="wallet-stat-lbl">Rata-rata Nilai</div>
+        </div>
+    </div>
+</div>
+
+<div class="dash-widgets">
+    <section class="dash-panel">
+        <h3>Grafik Nilai Ujian</h3>
+        <p class="sub">Nilai ujian yang sudah dirilis oleh admin/guru.</p>
+        <?php if (!empty($chartPoints)): ?>
+            <div class="mini-bars">
+                <?php foreach ($chartPoints as $pt): ?>
+                    <?php $h = max(10, min(100, (float)$pt['value'])); ?>
+                    <div class="mini-bar-col" title="<?= htmlspecialchars($pt['title'] . ': ' . $pt['value'], ENT_QUOTES, 'UTF-8') ?>">
+                        <span class="mini-bar-val"><?= htmlspecialchars(number_format((float)$pt['value'], 0), ENT_QUOTES, 'UTF-8') ?></span>
+                        <div class="mini-bar-fill" style="height:<?= $h ?>%;"></div>
+                        <span class="mini-bar-lbl"><?= htmlspecialchars($pt['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div style="padding:26px 12px;text-align:center;border-radius:12px;background:#f8fafc;color:#475569;font-size:13px;">
+                Belum ada nilai ujian yang dirilis untuk ditampilkan pada grafik.
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <section class="dash-panel">
+        <h3>Pengumuman &amp; Informasi</h3>
+        <p class="sub">Informasi terbaru dari sekolah &amp; panitia ujian.</p>
+        <?php if (!empty($announcements)): ?>
+            <div class="announce-list">
+                <?php foreach ($announcements as $ann): ?>
+                    <a href="/pengumuman/<?= htmlspecialchars((string)$ann['slug'], ENT_QUOTES, 'UTF-8') ?>" class="announce-item" target="_blank" rel="noopener">
+                        <strong><?= htmlspecialchars((string)$ann['title'], ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span><?= htmlspecialchars(mb_strimwidth(strip_tags((string)($ann['excerpt'] ?? '')), 0, 90, '...'), ENT_QUOTES, 'UTF-8') ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="announce-list">
+                <div class="announce-item">
+                    <strong>Tata Tertib Ujian CBT</strong>
+                    <span>Pastikan koneksi stabil, aktifkan layar penuh, dan jangan berpindah tab selama ujian berlangsung.</span>
+                </div>
+            </div>
+        <?php endif; ?>
+    </section>
 </div>
 
 <?php
@@ -203,7 +275,12 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
                     <?php if ($sessionStatus === 'in_progress'): ?>
                         <a href="/student/exam/<?= (int)$exam['session_id'] ?>" class="btn btn-primary btn-block">Lanjutkan Ujian</a>
                     <?php elseif (in_array($sessionStatus, ['submitted', 'expired'], true)): ?>
-                        <a href="/student/exam/<?= (int)$exam['session_id'] ?>/result" class="btn btn-secondary btn-block">Lihat Hasil</a>
+                        <?php $isReleased = (int)($exam['show_result'] ?? 0) === 1 || (int)($exam['is_practice'] ?? 0) === 1; ?>
+                        <?php if ($isReleased): ?>
+                            <a href="/student/exam/<?= (int)$exam['session_id'] ?>/result" class="btn btn-secondary btn-block">Lihat Hasil</a>
+                        <?php else: ?>
+                            <span class="badge badge-neutral" style="width:100%;justify-content:center;padding:9px;">Nilai Belum Dirilis</span>
+                        <?php endif; ?>
                     <?php elseif ($sessionStatus === 'cancelled'): ?>
                         <span class="badge badge-danger" style="width:100%;justify-content:center;padding:9px;">Sesi Dibatalkan</span>
                         <span style="display:block;margin-top:6px;font-size:12px;color:var(--ink-500);text-align:center;">Hubungi pengawas untuk melanjutkan.</span>
@@ -220,74 +297,7 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
     </div>
 <?php endif; ?>
 
-<div id="tokenModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Mulai Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeTokenModal()">&times;</button>
-        </div>
-        <form id="tokenForm" onsubmit="submitToken(event)">
-            <input type="hidden" id="modalExamId" name="exam_id" value="">
-            <div class="modal-body">
-                <p id="modalExamTitle" style="font-weight:700;color:var(--brand-900);margin-bottom:8px;"></p>
-                <div class="field">
-                    <label class="field-label" for="tokenInput">Kode Token Ujian</label>
-                    <input type="text" id="tokenInput" name="token" class="form-control mono" maxlength="8" placeholder="A1B2C3D4" required autocomplete="off" style="text-align:center;letter-spacing:.18em;text-transform:uppercase;font-weight:700;">
-                </div>
-                <div id="modalError" class="field-error" style="display:none;"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeTokenModal()">Batal</button>
-                <button type="submit" id="btnSubmitToken" class="btn btn-primary">Mulai Mengerjakan</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script>
-const csrfToken = <?= json_encode($csrf) ?>;
-
-function openTokenModal(examId, title) {
-    document.getElementById('modalExamId').value = examId;
-    document.getElementById('modalExamTitle').textContent = title;
-    document.getElementById('tokenInput').value = '';
-    document.getElementById('modalError').style.display = 'none';
-    document.getElementById('tokenModal').classList.add('open');
-    setTimeout(() => document.getElementById('tokenInput').focus(), 50);
-}
-function closeTokenModal() {
-    document.getElementById('tokenModal').classList.remove('open');
-}
-window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeTokenModal();
-});
-async function submitToken(e) {
-    e.preventDefault();
-    const examId = document.getElementById('modalExamId').value;
-    const token = document.getElementById('tokenInput').value.trim();
-    const btn = document.getElementById('btnSubmitToken');
-    const errDiv = document.getElementById('modalError');
-    if (!token) return;
-    btn.disabled = true;
-    btn.textContent = 'Memverifikasi...';
-    errDiv.style.display = 'none';
-    try {
-        const res = await fetch(`/api/exams/${examId}/start`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken},
-            body: JSON.stringify({token: token})
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal memulai ujian.');
-        window.location.href = data.redirect;
-    } catch (err) {
-        errDiv.textContent = err.message;
-        errDiv.style.display = 'block';
-        btn.disabled = false;
-        btn.textContent = 'Mulai Mengerjakan';
-    }
-}
-</script>
+<?php require dirname(__DIR__) . '/student/partials/token_modal.php'; ?>
 
 <?php
 $content = ob_get_clean();

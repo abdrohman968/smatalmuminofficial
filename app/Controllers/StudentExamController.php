@@ -15,6 +15,7 @@ use App\Services\CheatEventService;
 use App\Services\ProctorShotService;
 use App\Services\TokenAttemptLimiter;
 use App\Core\RateLimiter;
+use App\Repositories\PostRepository;
 use RuntimeException;
 
 final class StudentExamController
@@ -85,26 +86,49 @@ final class StudentExamController
         $scoreSum = 0.0;
         $scoreCount = 0;
         $available = 0;
+        $subjects = [];
+        $chartPoints = [];
         foreach ($exams as $exam) {
+            $subName = trim((string)($exam['subject_name'] ?? ''));
+            if ($subName !== '') {
+                $subjects[$subName] = true;
+            }
             $status = $exam['session_status'] ?? null;
+            $isReleased = (int)($exam['show_result'] ?? 0) === 1 || (int)($exam['is_practice'] ?? 0) === 1;
             if (in_array($status, ['submitted', 'expired'], true)) {
                 $completed++;
-                if ($exam['score'] !== null && $exam['max_score'] !== null && (float)$exam['max_score'] > 0) {
-                    $scoreSum += ((float)$exam['score'] / (float)$exam['max_score']) * 100;
+                if ($isReleased && $exam['score'] !== null && $exam['max_score'] !== null && (float)$exam['max_score'] > 0) {
+                    $pct = round(((float)$exam['score'] / (float)$exam['max_score']) * 100, 1);
+                    $scoreSum += $pct;
                     $scoreCount++;
+                    $chartPoints[] = [
+                        'label' => (string)($exam['subject_code'] ?: $exam['subject_name']),
+                        'title' => (string)$exam['title'],
+                        'value' => $pct,
+                    ];
                 }
             } elseif (!in_array($status, ['in_progress', 'cancelled'], true)) {
                 $available++;
             }
         }
 
+        $announcements = [];
+        try {
+            $announcements = (new PostRepository($this->db))->latest('announcement', 3);
+        } catch (\Throwable) {
+            $announcements = [];
+        }
+
         Response::view('student/dashboard', [
             'user' => $user,
             'profile' => $profile,
             'exams' => $exams,
+            'announcements' => $announcements,
+            'chartPoints' => array_slice($chartPoints, -6),
             'stats' => [
                 'available' => $available,
                 'completed' => $completed,
+                'subjects' => count($subjects),
                 'average' => $scoreCount > 0 ? round($scoreSum / $scoreCount, 1) : 0.0,
             ],
             'csrf' => Csrf::token(),
@@ -150,6 +174,92 @@ final class StudentExamController
             'history' => $stmt->fetchAll(PDO::FETCH_ASSOC),
             'csrf' => Csrf::token(),
         ]);
+    }
+
+    public function profilePage(): void
+    {
+        $user = Auth::requireRole('student');
+        $studentId = $this->studentId((int)$user['id']);
+
+        Response::view('student/profile', [
+            'user' => $user,
+            'profile' => $this->profile($studentId),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function updateProfilePhoto(Request $request): never
+    {
+        $user = Auth::requireRole('student');
+        Csrf::verify($request->csrfToken());
+
+        $file = $request->file('photo');
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $_SESSION['flash_error'] = 'Pilih file foto terlebih dahulu.';
+            Response::redirect('/student/profile');
+        }
+        if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
+            $_SESSION['flash_error'] = 'Ukuran foto maksimal 2 MB.';
+            Response::redirect('/student/profile');
+        }
+        if (PHP_SAPI !== 'cli' && !is_uploaded_file((string)$file['tmp_name'])) {
+            $_SESSION['flash_error'] = 'File foto tidak valid.';
+            Response::redirect('/student/profile');
+        }
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        if (!isset($allowed[$mime])) {
+            $_SESSION['flash_error'] = 'Format foto harus JPG, PNG, atau WEBP.';
+            Response::redirect('/student/profile');
+        }
+
+        $dir = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2)) . '/storage/uploads/avatars';
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            $_SESSION['flash_error'] = 'Folder penyimpanan foto tidak tersedia.';
+            Response::redirect('/student/profile');
+        }
+
+        $currentStmt = $this->db->prepare('SELECT photo_path FROM users WHERE id = ?');
+        $currentStmt->execute([(int)$user['id']]);
+        $oldPhoto = (string)$currentStmt->fetchColumn();
+
+        $name = 'a_' . bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+        $target = $dir . DIRECTORY_SEPARATOR . $name;
+        $moved = PHP_SAPI === 'cli'
+            ? copy((string)$file['tmp_name'], $target)
+            : move_uploaded_file((string)$file['tmp_name'], $target);
+
+        if (!$moved) {
+            $_SESSION['flash_error'] = 'Gagal menyimpan foto profil.';
+            Response::redirect('/student/profile');
+        }
+
+        try {
+            \App\Core\ImageCompressor::optimize($target, $target, 800, 85);
+        } catch (\Throwable) {
+        }
+
+        if ($oldPhoto !== '' && str_starts_with($oldPhoto, '/media/avatar/')) {
+            $oldName = basename($oldPhoto);
+            if ($oldName !== '' && $oldName !== $name) {
+                $oldFile = $dir . DIRECTORY_SEPARATOR . $oldName;
+                if (is_file($oldFile)) {
+                    @unlink($oldFile);
+                }
+            }
+        }
+
+        $newPhoto = '/media/avatar/' . $name;
+        $upd = $this->db->prepare('UPDATE users SET photo_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+        $upd->execute([$newPhoto, (int)$user['id']]);
+
+        if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $_SESSION['user']['photo_path'] = $newPhoto;
+        }
+
+        $_SESSION['flash_success'] = 'Foto profil berhasil diperbarui.';
+        Response::redirect('/student/profile');
     }
 
     private function profile(int $studentId): array

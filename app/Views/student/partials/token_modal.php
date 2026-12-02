@@ -19,9 +19,18 @@
                     <label class="field-label" for="tokenInput">Kode Token Ujian</label>
                     <input type="text" id="tokenInput" name="token" class="form-control mono" maxlength="8" placeholder="A1B2C3D4" required autocomplete="off" style="text-align:center;letter-spacing:.18em;text-transform:uppercase;font-weight:700;">
                 </div>
-                <p style="margin:10px 0 0;font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
-                    Setelah masuk, ujian <strong>wajib dikerjakan dalam mode layar penuh</strong>. Pindah tab atau keluar layar penuh akan tercatat oleh pengawas.
-                </p>
+                <div style="margin-top:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px;color:#7c2d12;font-size:12.5px;">
+                    <div style="font-weight:800;margin-bottom:6px;">Peringatan Aturan Ujian</div>
+                    <ul style="margin:0 0 10px 16px;padding:0;line-height:1.5;">
+                        <li>Ujian wajib dikerjakan dalam mode layar penuh (full-screen).</li>
+                        <li>Dilarang berpindah tab, membuka aplikasi lain, atau menyalin soal.</li>
+                        <li>Setiap pelanggaran fokus otomatis tercatat oleh pengawas.</li>
+                    </ul>
+                    <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-weight:700;color:#0f172a;">
+                        <input type="checkbox" id="agreeExamRules" required style="margin-top:2px;width:16px;height:16px;">
+                        <span>Saya siap mengikuti aturan ujian dan mengerjakan dengan jujur.</span>
+                    </label>
+                </div>
                 <div id="modalError" class="field-error" style="display:none;"></div>
             </div>
             <div class="modal-footer">
@@ -39,6 +48,8 @@ function openTokenModal(examId, title) {
     document.getElementById('modalExamId').value = examId;
     document.getElementById('modalExamTitle').textContent = title;
     document.getElementById('tokenInput').value = '';
+    const agree = document.getElementById('agreeExamRules');
+    if (agree) agree.checked = false;
     document.getElementById('modalError').style.display = 'none';
     document.getElementById('tokenModal').classList.add('open');
     setTimeout(() => document.getElementById('tokenInput').focus(), 50);
@@ -49,9 +60,22 @@ async function submitToken(e) {
     e.preventDefault();
     const examId = document.getElementById('modalExamId').value;
     const token = document.getElementById('tokenInput').value.trim();
+    const agree = document.getElementById('agreeExamRules');
     const btn = document.getElementById('btnSubmitToken');
     const errDiv = document.getElementById('modalError');
     if (!token) return;
+    if (agree && !agree.checked) {
+        errDiv.textContent = 'Centang persetujuan aturan ujian terlebih dahulu.';
+        errDiv.style.display = 'block';
+        return;
+    }
+    try {
+        const el = document.documentElement;
+        const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (reqFs && !document.fullscreenElement) {
+            reqFs.call(el).catch(() => {});
+        }
+    } catch (_) {}
     btn.disabled = true; btn.textContent = 'Memverifikasi...'; errDiv.style.display = 'none';
     try {
         const res = await fetch(`/api/exams/${examId}/start`, {

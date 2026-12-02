@@ -63,10 +63,14 @@ ob_start();
                             </td>
                             <td>
                                 <?php if ($isReleased): ?>
-                                    <strong style="font-size:15px;"><?= htmlspecialchars($display, ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <?php $pct = ($max > 0 && $score !== null) ? round(($score / $max) * 100, 1) : null; ?>
+                                    <strong style="font-size:15px;color:#0f172a;"><?= htmlspecialchars($display, ENT_QUOTES, 'UTF-8') ?></strong>
                                     <span class="cell-muted"> / <?= htmlspecialchars($max > 0 ? number_format($max, 0, ',', '.') : '-', ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php if ($pct !== null): ?>
+                                        <div><span class="badge <?= $pct >= 75 ? 'badge-success' : 'badge-warning' ?>" style="margin-top:4px;">Skor <?= number_format($pct, 1, ',', '.') ?>%</span></div>
+                                    <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="cell-muted" data-tip="Nilai belum dirilis">-</span>
+                                    <span class="badge badge-neutral" data-tip="Nilai belum dirilis admin">Menunggu Rilis</span>
                                 <?php endif; ?>
                             </td>
                             <td class="cell-muted"><?= $completedAt ? \App\Core\LocalTime::format((string)$completedAt) : '-' ?></td>
