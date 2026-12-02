@@ -188,6 +188,7 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('>NO</th>', $output);
         $this->assertStringContainsString('WAKTU SELESAI', $output);
         $this->assertStringNotContainsString('(ASIA/JAKARTA)', $output);
+        $this->assertStringNotContainsString('Buka Rekap Ujian', $output);
 
         ob_start();
         $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/reports/results'], ['subject_id' => 99999999]);
@@ -234,6 +235,21 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Koreksi Jawaban Esai', $output);
         $this->assertStringContainsString('Kesimpulan adalah inti sari pembahasan.', $output);
         $this->assertStringContainsString('Simpan Nilai', $output);
+    }
+
+    public function testRendersEssayGradingQuickFillTools(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/essay-grading"]);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Nilai cepat per soal', $output);
+        $this->assertStringContainsString('Simpan semua terisi', $output);
+        $this->assertStringContainsString('setQuick(', $output);
+        $this->assertStringContainsString('fillBulk()', $output);
+        $this->assertStringContainsString('saveAllGrades()', $output);
+        $this->assertStringContainsString('data-max-points="20"', $output);
     }
 
     public function testGeneratesPdfDownloadResponse(): void
