@@ -212,6 +212,9 @@ final class MonitoringWebRoutesTest extends TestCase
         // dengan halaman utama Monitoring, dan tautannya menuju semua siswa.
         $this->assertStringNotContainsString('Pantau Ujian', $output);
         $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/monitoring"', $output);
+        // Sinkronisasi otomatis 10 detik berupa teks pasif, bukan tombol.
+        $this->assertStringContainsString('Auto-Sync (10s)', $output);
+        $this->assertStringNotContainsString('autoRefreshBtn', $output);
     }
 
     public function testCancelledSessionShowsLockedResultPageForStudent(): void

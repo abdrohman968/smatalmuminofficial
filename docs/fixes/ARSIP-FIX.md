@@ -529,3 +529,10 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `admin/monitoring/index.php`, `MonitoringController.php`, `routes/web.php`, penghapusan `admin/monitoring/show.php`, `tests/Integration/MonitoringWebRoutesTest.php`
 - Verifikasi: `php -l` PASS untuk berkas yang diubah; targeted `82 tests, 328 assertions` PASS; full suite `439 tests, 2404 assertions` PASS. QA browser lokal PASS: menu baris hanya berisi Kamera Pengawas, Kronologi Integritas, Reset Login, Reset Paksa, Tambah Waktu, Batalkan Sesi; kedua modal tetap terbuka normal; URL lama `/admin/exams/{id}/monitoring` mengembalikan 404. Uji di production = NOT RUN.
 - Deploy: 2 Des 2026 (commit `79d7ca9`). 3 berkas terpasang dan SHA-256 cocok (`MonitoringController.php`, `monitoring/index.php`, `routes/web.php`); `app/Views/admin/monitoring/show.php` dihapus dari production. Satu unduhan verifikasi `index.php` sempat gagal karena respons FTP 227 transien; unduhan ulang memastikan hash identik, lalu berkas backup dihapus. Smoke: `/health` 200, `/` 200, `/login` 200, `/admin/monitoring` 401, `/admin/exams/1/monitoring` 404. Tanpa migrasi database dan tanpa perubahan CSS.
+
+
+<a id="fix-105"></a>
+### Fix 105 - Monitoring: tombol Auto Refresh 30 detik diganti Auto-Sync 10 detik
+- Ringkasan: Tombol "Auto Refresh (30s)" yang harus diklik dulu dan menghitung mundur per detik diganti menjadi indikator pasif "Auto-Sync (10s)" dengan titik berdenyut. Halaman Monitoring kini memuat ulang data otomatis setiap 10 detik tanpa interaksi. Muat ulang ditunda saat tab tidak aktif, saat modal atau menu aksi titik tiga terbuka, dan saat fokus berada di input/select, agar pengawas tidak kehilangan konteks. Posisi scroll disimpan di `sessionStorage` dan dipulihkan setelah muat ulang.
+- Lokasi utama: `app/Views/admin/monitoring/index.php`, `tests/Integration/MonitoringWebRoutesTest.php`
+- Verifikasi: `php -l` PASS; targeted `15 tests, 71 assertions` PASS; full suite `439 tests, 2406 assertions` PASS. QA browser lokal PASS: label "Auto-Sync (10s)" bukan tombol, halaman termuat ulang dalam 12,5 detik, dan muat ulang tertunda saat modal Batalkan Sesi terbuka. Tanpa migrasi database dan tanpa perubahan CSS.

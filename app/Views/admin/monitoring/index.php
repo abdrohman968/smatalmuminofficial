@@ -26,10 +26,9 @@ ob_start();
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
             Reset Semua Sesi
         </button>
-        <button type="button" class="btn btn-secondary" id="autoRefreshBtn">
-            <span class="status-dot status-online" style="margin-right:2px;"></span>
-            <span id="autoRefreshLabel">Auto Refresh (30s)</span>
-        </button>
+        <span class="live-chip" title="Halaman dimuat ulang otomatis setiap 10 detik">
+            <span class="pulse-dot"></span> Auto-Sync (10s)
+        </span>
     </div>
 </div>
 
@@ -715,32 +714,29 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
         }
     }
 
+    /* Sinkronisasi otomatis: muat ulang data tiap 10 detik.
+       Ditunda saat tab tidak aktif, saat modal/menu aksi terbuka, atau saat
+       pengguna sedang mengetik, agar pekerjaan pengawas tidak terputus.
+       Posisi scroll dipertahankan setelah muat ulang. */
     (function () {
-        let timer = null;
-        const btn = document.getElementById('autoRefreshBtn');
-        const label = document.getElementById('autoRefreshLabel');
-        btn.addEventListener('click', function () {
-            if (timer) {
-                clearInterval(timer);
-                timer = null;
-                label.textContent = 'Auto Refresh (30s)';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-secondary');
-                return;
+        const REFRESH_MS = 10000;
+        const SCROLL_KEY = 'monitoring.scrollY';
+        try {
+            const saved = sessionStorage.getItem(SCROLL_KEY);
+            if (saved !== null) {
+                sessionStorage.removeItem(SCROLL_KEY);
+                window.scrollTo(0, parseInt(saved, 10) || 0);
             }
-            let seconds = 30;
-            label.textContent = 'Auto Refresh: ' + seconds + 's';
-            btn.classList.remove('btn-secondary');
-            btn.classList.add('btn-primary');
-            timer = setInterval(function () {
-                seconds--;
-                if (seconds <= 0) {
-                    window.location.reload();
-                    return;
-                }
-                label.textContent = 'Auto Refresh: ' + seconds + 's';
-            }, 1000);
-        });
+        } catch (_) {}
+
+        setInterval(function () {
+            if (document.hidden) return;
+            if (document.querySelector('.modal-backdrop.open, .menu-wrap.open')) return;
+            const el = document.activeElement;
+            if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+            try { sessionStorage.setItem(SCROLL_KEY, String(window.scrollY)); } catch (_) {}
+            window.location.reload();
+        }, REFRESH_MS);
     })();
 </script>
 
