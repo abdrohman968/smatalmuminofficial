@@ -24,9 +24,10 @@ ob_start();
 ?>
 <div id="examContainer"
      data-session-id="<?= (int)$sessionId ?>"
+     data-exam-id="<?= (int)$state['exam_id'] ?>"
      data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"
      data-remaining="<?= (int)$state['remaining_seconds'] ?>"
-      data-reset-marker="<?= htmlspecialchars((string)($state['reset_marker'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+     data-reset-marker="<?= htmlspecialchars((string)($state['reset_marker'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
      data-max-warnings="<?= (int)($state['max_tab_warnings'] ?? 3) ?>"
      data-camera="<?= (int)($state['proctor_camera'] ?? 0) ?>">
 
@@ -53,11 +54,15 @@ ob_start();
             <span class="muted" style="font-size:12.5px;">Sisa waktu ujian</span>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+            <div style="display:inline-flex;align-items:center;gap:4px;background:#ffffff;border:1px solid var(--border);border-radius:10px;padding:3px;">
+                <button type="button" class="btn btn-sm btn-gray" onclick="adjustExamFont(-1)" title="Perkecil Teks">A-</button>
+                <button type="button" class="btn btn-sm btn-gray" onclick="adjustExamFont(1)" title="Perbesar Teks">A+</button>
+            </div>
             <button type="button" class="btn btn-secondary" onclick="openModal('modalQuestionNav')" title="Daftar Nomor Soal">
                 <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                 Daftar Soal (<?= $totalQuestions ?>)
             </button>
-            <button type="button" class="btn btn-danger" onclick="openFinishModal()">
+            <button type="button" id="topbarFinishBtn" class="btn btn-danger" onclick="openFinishModal()">
                 Selesai Ujian
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>
             </button>
@@ -93,7 +98,7 @@ ob_start();
 
                         <?php if (!empty($q['image_path'])): ?>
                             <div class="question-media">
-                                <img src="/media/question/<?= rawurlencode(basename((string)$q['image_path'])) ?>" alt="Gambar butir soal" class="media-thumb" style="max-height:320px;">
+                                <img src="/media/question/<?= rawurlencode(basename((string)$q['image_path'])) ?>" alt="Gambar butir soal" class="media-thumb" style="max-height:320px;cursor:zoom-in;" onclick="openExamImageZoom(this.src)">
                             </div>
                         <?php endif; ?>
 
@@ -239,7 +244,7 @@ ob_start();
                             if ($isAns) $cls[] = 'answered';
                             if ($isDbt) $cls[] = 'doubtful';
                             ?>
-                            <button type="button" class="nav-cell <?= implode(' ', $cls) ?>" id="nav-cell-<?= $idx ?>" onclick="navigateQuestion(<?= $idx ?>); closeModal('modalQuestionNav');">
+                            <button type="button" class="nav-cell <?= implode(' ', $cls) ?>" id="nav-cell-<?= $idx ?>" data-qtype="<?= htmlspecialchars((string)$q['question_type'], ENT_QUOTES, 'UTF-8') ?>" onclick="navigateQuestion(<?= $idx ?>); closeModal('modalQuestionNav');">
                                 <?= $idx + 1 ?>
                             </button>
                         <?php endforeach; ?>
@@ -286,7 +291,6 @@ ob_start();
         <div class="modal-body">
             <p style="font-size:13.5px;color:var(--ink-700);">Ujian harus dikerjakan dalam mode layar penuh. Klik tombol di bawah untuk masuk. Keluar dari fullscreen akan tercatat pengawas.</p>
             <button type="button" class="btn btn-primary btn-block" id="btnEnterFullscreen" onclick="enterFullscreen()">Masuk Fullscreen</button>
-            <button type="button" class="btn btn-gray btn-block" id="btnSkipFullscreen" onclick="closeModal('modalFullscreen')" style="display:none;margin-top:8px;">Lanjutkan Tanpa Fullscreen</button>
         </div>
     </div>
 </div>
@@ -316,6 +320,8 @@ ob_start();
             <p style="font-size:13.5px;color:var(--ink-700);">Apakah Anda yakin ingin mengakhiri sesi ujian ini?</p>
             <div class="q-preview" style="margin-top:14px;font-size:12.5px;color:var(--ink-600);">
                 <div>Jumlah soal terjawab: <strong id="modalAnsweredCount">0</strong> dari <?= $totalQuestions ?> soal</div>
+                <div id="modalNonEssayInfo" style="margin-top:4px;color:#0f172a;"></div>
+                <div id="modalEssayNote" style="margin-top:4px;color:#0369a1;display:none;">Soal esai tidak wajib diisi penuh dan dinilai manual oleh guru.</div>
                 <div id="modalDoubtfulNotice" style="color:#9a5204;margin-top:6px;display:none;">
                     <strong>Perhatian:</strong> masih ada soal yang ditandai <em>ragu-ragu</em>.
                 </div>
@@ -372,7 +378,7 @@ ob_start();
 
     // Offline queue (tahan koneksi putus): jawaban tertahan disimpan di localStorage
     // agar selamat dari reload/tab tertutup, lalu dikirim ulang otomatis.
-    const storageKey = `cbt_exam_${sessionId}_${appEl.dataset.resetMarker || 'none'}`;
+    const storageKey = `cbt_exam_${sessionId}_${appEl.dataset.examId}_${appEl.dataset.resetMarker || 'none'}`;
     const indexKey = `${storageKey}:index`;
     let buffer = {};
     try { buffer = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (_) { buffer = {}; }
@@ -716,8 +722,8 @@ ob_start();
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
         if (!req) {
-            // Browser tidak mendukung: tawarkan lanjut tanpa fullscreen
-            document.getElementById('btnSkipFullscreen').style.display = 'inline-flex';
+            // Browser tidak mendukung: tampilkan error, tidak tawarkan skip
+            window.showToast({ variant: 'danger', message: 'Browser tidak mendukung fullscreen. Gunakan browser modern (Chrome/Firefox/Edge).', timeout: 0 });
             return;
         }
         const p = req.call(el);
@@ -812,10 +818,87 @@ ob_start();
             cameraStream = null;
         }
     }
-    // Sinyal copy/paste/klik kanan (dicatat untuk kronologi pengawas, tidak memblokir siswa)
-    document.addEventListener('copy', () => debouncedEvent('copy_attempt'));
-    document.addEventListener('paste', () => debouncedEvent('paste_attempt'));
-    document.addEventListener('contextmenu', () => debouncedEvent('context_menu'));
+    // === Toast peringatan pelanggaran & pemblokiran keras copy/paste/klik kanan/shortcut ===
+    function showExamWarningToast(msg) {
+        let el = document.getElementById('examWarningToast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'examWarningToast';
+            el.style.cssText = 'position:fixed;top:18px;right:18px;z-index:9999;background:#b91c1c;color:#fff;padding:12px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 12px 28px rgba(185,28,28,0.35);max-width:340px;';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el._hideTimer);
+        el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    document.addEventListener('copy', (e) => {
+        e.preventDefault();
+        debouncedEvent('copy_attempt');
+        showExamWarningToast('Menyalin soal dilarang dan dicatat pengawas.');
+    });
+    document.addEventListener('paste', (e) => {
+        e.preventDefault();
+        debouncedEvent('paste_attempt');
+        showExamWarningToast('Menempel teks (paste) dilarang selama ujian.');
+    });
+    document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        debouncedEvent('context_menu');
+        showExamWarningToast('Klik kanan dinonaktifkan selama ujian.');
+    });
+    document.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toLowerCase();
+        if (key === 'f12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key)) || (e.ctrlKey && ['c', 'v', 'x', 'u', 'p'].includes(key))) {
+            e.preventDefault();
+            debouncedEvent('shortcut_attempt');
+            showExamWarningToast('Pintasan keyboard tersebut dinonaktifkan selama ujian.');
+        }
+    });
+
+    // === Zoom Font & Gambar Soal ===
+    let examFontSize = 15.5;
+    function adjustExamFont(delta) {
+        examFontSize = Math.max(13, Math.min(22, examFontSize + delta * 1.5));
+        document.querySelectorAll('.question-text, .answer-option .text').forEach((el) => {
+            el.style.fontSize = examFontSize + 'px';
+        });
+    }
+    function openExamImageZoom(src) {
+        let modal = document.getElementById('modalImageZoom');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'modalImageZoom';
+            modal.className = 'modal-backdrop';
+            modal.innerHTML = '<div class="modal" style="max-width:90vw;width:auto;"><div class="modal-header"><h3>Perbesar Gambar</h3><button type="button" class="btn btn-sm btn-gray" onclick="closeModal(\'modalImageZoom\')">Tutup</button></div><div class="modal-body" style="text-align:center;"><img id="zoomedExamImg" src="" alt="" style="max-width:100%;max-height:75vh;border-radius:10px;"></div></div>';
+            document.body.appendChild(modal);
+        }
+        document.getElementById('zoomedExamImg').src = src;
+        openModal('modalImageZoom');
+    }
+
+    // === Status Tombol Selesai Saat Soal Terisi (Esai Opsional) ===
+    function refreshFinishButtonState() {
+        const cells = Array.from(document.querySelectorAll('.nav-cell'));
+        const nonEssay = cells.filter(c => (c.dataset.qtype || '') !== 'essay');
+        const nonEssayDone = nonEssay.filter(c => c.classList.contains('answered')).length;
+        const totalDone = cells.filter(c => c.classList.contains('answered')).length;
+        const btn = document.getElementById('topbarFinishBtn');
+        if (!btn) return;
+        if (nonEssay.length > 0 && nonEssayDone === nonEssay.length) {
+            btn.classList.remove('btn-danger');
+            btn.classList.add('btn-primary');
+            btn.innerHTML = `Kirim / Selesai (${totalDone}/${cells.length})`;
+        } else {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-danger');
+            btn.innerHTML = `Selesai Ujian (${totalDone}/${cells.length})`;
+        }
+    }
+    const navObserver = new MutationObserver(refreshFinishButtonState);
+    document.querySelectorAll('.nav-cell').forEach(cell => navObserver.observe(cell, { attributes: true, attributeFilter: ['class'] }));
+    window.addEventListener('load', refreshFinishButtonState);
 
     // === Tahan koneksi putus ===
     let offlineSince = null;
@@ -935,12 +1018,33 @@ ob_start();
     function openFinishModal() {
         let answered = 0;
         let doubtful = 0;
+        let nonEssayTotal = 0;
+        let nonEssayAnswered = 0;
+        let essayTotal = 0;
         document.querySelectorAll('.nav-cell').forEach(cell => {
-            if (cell.classList.contains('answered')) answered++;
+            const isEssay = (cell.dataset.qtype || '') === 'essay';
+            const isAns = cell.classList.contains('answered');
+            if (isAns) answered++;
             if (cell.classList.contains('doubtful')) doubtful++;
+            if (isEssay) {
+                essayTotal++;
+            } else {
+                nonEssayTotal++;
+                if (isAns) nonEssayAnswered++;
+            }
         });
 
         document.getElementById('modalAnsweredCount').textContent = answered;
+        const neInfo = document.getElementById('modalNonEssayInfo');
+        if (neInfo) {
+            neInfo.textContent = nonEssayTotal > 0
+                ? `Soal objektif terjawab: ${nonEssayAnswered} dari ${nonEssayTotal} soal.`
+                : '';
+        }
+        const eNote = document.getElementById('modalEssayNote');
+        if (eNote) {
+            eNote.style.display = essayTotal > 0 ? 'block' : 'none';
+        }
         const dNotice = document.getElementById('modalDoubtfulNotice');
         dNotice.style.display = (doubtful > 0) ? 'block' : 'none';
 
