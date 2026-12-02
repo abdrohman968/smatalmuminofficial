@@ -486,4 +486,5 @@ dan sengaja tidak dimasukkan.
 ### Fix 99 — soal rombel sejajar terbaca saat siswa mulai ujian
 - Ringkasan: CBT XII B tidak bisa memakai soal XII A. Pool jadwal memang sudah menyerap soal rombel saudara (`bankPool`, Fix 93), tetapi `poolForStudent()` masih menyaring pool per `class_id` rombel sehingga soal XII A dibuang saat sesi XII B dibuat dan muncul "Bank soal untuk kelas Anda masih kosong". Lingkup kelas siswa kini mencakup seluruh rombel sejajar (jenjang + tahun ajaran sama); soal yang tersimpan di XII A terbaca otomatis oleh XII B dan sebaliknya. Isolasi kelas non-sejajar tetap dijaga. Tanpa migrasi database.
 - Lokasi utama: `ExamService.php`, `StudentExamEngineTest.php`
+- Deploy: 2 Des 2026 (commit `b095968`). Berkas terunggah SHA-256 `B92AD42158291DA33BDED696E2F231DDDBB97F2F02F90CC065AA89292AD95FEF`. Backup production lama di `storage/backups/manual/app_Services_ExamService.php.20261202-082326.bak` (SHA-256 `B977FB6A...`). Verifikasi: `/health` 200, `/` 200, `/login` 200; belum ada uji mulai ujian nyata di production.
 
