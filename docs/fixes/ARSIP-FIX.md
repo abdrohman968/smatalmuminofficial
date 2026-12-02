@@ -593,3 +593,11 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
 - Verifikasi lokal: `php -l` PASS; inline JS `node -c` PASS; `git diff --check` PASS (peringatan line ending Windows); targeted `QuestionWebRoutesTest 32 tests, 151 assertions` PASS; full suite `440 tests, 2436 assertions` PASS. QA browser = NOT RUN.
 - Deploy: 3 Des 2026 (commit `fad694b`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; berkas remote memuat `.import-sum`, nomor tampilan `displayIndex`, dan kode tipe `PG`. Backup remote pra-deploy tersimpan lokal. QA tampilan import nyata = NOT RUN.
+
+
+<a id="fix-113"></a>
+### Fix 113 - Ringkasan dan peringatan import dipadatkan
+- Ringkasan: Panel Ringkasan Validasi & Kesiapan Import kini ringkas: judul dan persentase pada satu baris, meter 4px, empat statistik (Total, Siap, Duplikat, Bermasalah) berbagi garis pemisah dan menjadi dua kolom di layar sempit. Peringatan soal bermasalah berubah dari kartu besar menjadi satu baris kompak: ikon 22px, teks 12px, salinan singkat "Soal tetap ada di pratinjau. Gunakan tombol Perbaiki pada baris terkait." Banner selalu ada di DOM dengan `hidden` saat tidak ada masalah, dan judulnya ikut diperbarui setelah baris diedit. Tanpa migrasi.
+- Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
+- Verifikasi lokal: `php -l` PASS; inline JS `node -c` PASS; targeted `QuestionWebRoutesTest 32 tests, 155 assertions` PASS; full suite `440 tests, 2440 assertions` PASS. QA browser = NOT RUN.
+- Deploy: 3 Des 2026 (commit `e76b017`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; berkas remote memuat `import-note--compact` dan salinan ringkas. Backup remote pra-deploy tersimpan lokal. QA tampilan import nyata = NOT RUN.
