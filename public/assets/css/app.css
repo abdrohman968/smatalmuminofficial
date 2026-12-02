@@ -941,6 +941,17 @@ table.data-table.table-compact tbody td,
 table.data-table.table-compact tbody td > strong,
 table.data-table.table-compact tbody td > a { line-height: 1.35; }
 
+/* Hasil Ujian: tabel lebih padat agar tidak perlu banyak geser horizontal. */
+table.data-table.results-table { font-size: 12px; }
+table.data-table.results-table thead th { padding: 8px 10px; font-size: 11px; }
+table.data-table.results-table tbody td { padding: 8px 10px; }
+table.data-table.results-table .cell-title { font-size: 12.5px; }
+table.data-table.results-table .cell-sub { font-size: 10.5px; }
+table.data-table.results-table .cell-muted { font-size: 12px; }
+table.data-table.results-table .badge { font-size: 11px; }
+table.data-table.results-table .row-index { font-size: 12px; }
+table.data-table.results-table .row-actions { gap: 4px; }
+
 /* Nama & subteks sel tetap satu baris agar tinggi baris tabel konsisten. */
 .cell-title { font-size: 14px; font-weight: 700; color: var(--ink-900); white-space: nowrap; }
 .cell-title a { text-decoration: none; }

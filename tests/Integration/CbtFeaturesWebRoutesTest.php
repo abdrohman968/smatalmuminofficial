@@ -411,17 +411,17 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('CbtFeature ujian ampu', $list);
         $this->assertStringNotContainsString('CbtFeature ujian lain', $list);
 
-        // Laporan ujian mapel lain ditolak
+        // Koreksi esai ujian mapel lain ditolak
         try {
-            $this->get("/admin/exams/{$unscoped['exam_id']}/recap");
-            $this->fail('Expected 403 for unscoped recap');
+            $this->get("/admin/exams/{$unscoped['exam_id']}/essay-grading");
+            $this->fail('Expected 403 for unscoped essay grading');
         } catch (HttpException $e) {
             $this->assertSame(403, $e->statusCode);
         }
 
-        // Rekap mapel yang diampu tetap bisa
-        $recap = $this->get("/admin/exams/{$scoped['exam_id']}/recap");
-        $this->assertStringContainsString('CbtFeature ujian ampu', $recap);
+        // Koreksi esai mapel yang diampu tetap bisa
+        $grading = $this->get("/admin/exams/{$scoped['exam_id']}/essay-grading");
+        $this->assertStringContainsString('CbtFeature ujian ampu', $grading);
     }
 
     public function testTeacherWithoutSubjectsSeesNothing(): void

@@ -47,7 +47,17 @@ $renderRich = static function (string $html): string {
         <p><?= htmlspecialchars((string)$exam['title'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= count($items) ?> jawaban esai &bull; <span id="ungradedCount"><?= $ungraded ?></span> belum dinilai</p>
     </div>
     <div class="page-actions">
-        <a href="/admin/exams/<?= (int)$exam['id'] ?>/recap" class="btn btn-secondary">Kembali ke Rekap</a>
+        <?php $classQuery = (int)$filters['class_id'] > 0 ? '?class_id=' . (int)$filters['class_id'] : ''; ?>
+        <a href="/admin/exams/<?= (int)$exam['id'] ?>/answers-excel<?= $classQuery ?>" class="icon-link" data-tip="Excel rincian jawaban" aria-label="Excel rincian jawaban">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+        </a>
+        <a href="/admin/exams/<?= (int)$exam['id'] ?>/pdf<?= $classQuery ?>" class="icon-link" data-tip="Laporan PDF" aria-label="Laporan PDF" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        </a>
+        <a href="/admin/exams/<?= (int)$exam['id'] ?>/students-pdf<?= $classQuery ?>" class="icon-link" data-tip="PDF per siswa" aria-label="PDF per siswa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+        </a>
+        <a href="/admin/reports/results" class="btn btn-secondary">Kembali</a>
     </div>
 </div>
 

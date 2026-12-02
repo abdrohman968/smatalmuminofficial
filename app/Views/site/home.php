@@ -82,6 +82,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
         <div class="hero-media" data-hero-slider role="region" aria-roledescription="carousel" aria-label="Sorotan sekolah">
             <div class="hero-stage">
                 <?php foreach ($heroSlides as $index => $slide): ?>
+                    <?php $slideImg = trim((string)($slide['image'] ?? '')); ?>
                     <figure
                         class="hero-slide<?= $index === 0 ? ' is-active' : '' ?>"
                         data-slide
@@ -91,9 +92,12 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
                         <?= $index === 0 ? '' : 'aria-hidden="true"' ?>
                     >
                         <img
-                            src="<?= $e($slide['image']) ?>"
+                            src="<?= $e($slideImg !== '' ? $slideImg : '/assets/img/hero/hero-informasi.svg') ?>"
                             alt="<?= $e($slide['alt']) ?>"
-                            <?= $index === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>
+                            <?= $index === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"' ?>
+                            width="1200"
+                            height="960"
+                            onerror="this.onerror=null;this.src='/assets/img/hero/hero-informasi.svg';this.classList.add('is-fallback');"
                         >
                         <figcaption class="hero-slide-caption">
                             <span class="hero-slide-kicker"><?= $e($slide['kicker']) ?></span>
@@ -172,7 +176,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
     <div class="container">
         <div class="quick-grid">
             <a class="quick-item" href="/spmb">
-                <img class="quick-media" src="/assets/img/hero/hero-spmb.svg" alt="" loading="lazy">
+                <img class="quick-media" src="/assets/img/hero/hero-spmb.svg" alt="" loading="lazy" decoding="async" width="1200" height="640">
                 <span class="quick-number">01</span>
                 <strong>SPMB</strong>
                 <span class="quick-desc">Alur, syarat, jadwal, dan pendaftaran murid baru.</span>
@@ -181,7 +185,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
                 </span>
             </a>
             <a class="quick-item" href="/cbt">
-                <img class="quick-media" src="/assets/img/hero/hero-cbt.svg" alt="" loading="lazy">
+                <img class="quick-media" src="/assets/img/hero/hero-cbt.svg" alt="" loading="lazy" decoding="async" width="1200" height="640">
                 <span class="quick-number">02</span>
                 <strong>CBT</strong>
                 <span class="quick-desc">Panduan dan pintu masuk ujian berbasis komputer.</span>
@@ -190,7 +194,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
                 </span>
             </a>
             <a class="quick-item" href="/berita">
-                <img class="quick-media" src="/assets/img/hero/hero-informasi.svg" alt="" loading="lazy">
+                <img class="quick-media" src="/assets/img/hero/hero-informasi.svg" alt="" loading="lazy" decoding="async" width="1200" height="640">
                 <span class="quick-number">03</span>
                 <strong>Berita</strong>
                 <span class="quick-desc">Kabar kegiatan dan informasi terbaru dari sekolah.</span>
@@ -199,7 +203,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
                 </span>
             </a>
             <a class="quick-item" href="/kontak">
-                <img class="quick-media" src="/assets/img/hero/hero-kontak.svg" alt="" loading="lazy">
+                <img class="quick-media" src="/assets/img/hero/hero-kontak.svg" alt="" loading="lazy" decoding="async" width="1200" height="640">
                 <span class="quick-number">04</span>
                 <strong>Kontak</strong>
                 <span class="quick-desc">Hubungi sekolah atau kirim pesan melalui formulir.</span>
@@ -418,7 +422,7 @@ $heroEyebrow = $year !== '' ? 'Tahun Ajaran ' . $year : 'Website Resmi Sekolah';
                     <a class="gallery-card" href="/galeri/<?= $e($album['slug']) ?>">
                         <div class="card-cover">
                             <?php if ($cover !== ''): ?>
-                                <img src="<?= $e(SchoolProfile::mediaUrl($cover)) ?>" alt="<?= $e((string)($album['cover_alt'] ?? '')) ?>" loading="lazy">
+                                <img src="<?= $e(SchoolProfile::mediaUrl($cover)) ?>" alt="<?= $e((string)($album['cover_alt'] ?? '')) ?>" loading="lazy" decoding="async" width="800" height="600" onerror="this.onerror=null;this.style.display='none';var p=this.closest('.card-cover');if(p){p.querySelector('.media-placeholder-fallback')?.removeAttribute('hidden');}">                                <div class="media-placeholder media-placeholder-fallback" hidden><span>Foto belum tersedia</span></div>
                             <?php else: ?>
                                 <div class="media-placeholder"><span>Foto belum tersedia</span></div>
                             <?php endif; ?>

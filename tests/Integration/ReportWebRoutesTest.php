@@ -114,32 +114,14 @@ final class ReportWebRoutesTest extends TestCase
         $this->db->exec("DELETE FROM questions WHERE question_text = 'Tuliskan kesimpulan materi!'");
     }
 
-    public function testRendersExamRecapView(): void
+    public function testRecapRouteIsRemoved(): void
     {
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/recap"]);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsString('Rekap Nilai:', $output);
-        $this->assertStringContainsString('Report Route Exam Test', $output);
-        $this->assertStringContainsString('Download Laporan PDF', $output);
-        $this->assertStringNotContainsString('Analisis Butir Soal', $output);
-        $this->assertStringNotContainsString('/analysis', $output);
-    }
-
-    public function testRecapViewShowsStoredLocalTime(): void
-    {
-        $this->db->prepare('UPDATE exam_sessions SET submitted_at = ? WHERE id = ?')
-            ->execute(['2026-11-29 07:30:00', $this->sessionId]);
-
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/recap"]);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsString('Kirim 29 Nov 2026 07:30', $output);
-        $this->assertStringNotContainsString('Kirim 29 Nov 2026 00:30', $output);
+        try {
+            $this->router->dispatch(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/recap"]));
+            $this->fail('Rute recap seharusnya sudah dihapus.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->statusCode);
+        }
     }
 
     public function testResultsViewShowsStoredLocalTime(): void
@@ -172,7 +154,9 @@ final class ReportWebRoutesTest extends TestCase
         // Kolom nilai menampilkan persentase, skor mentah, dan benar/total.
         $this->assertStringContainsString('poin', $output);
         $this->assertStringContainsString('Benar ', $output);
-        $this->assertStringContainsString('Koreksi Esai', $output);
+        $this->assertStringContainsString('results-table', $output);
+        $this->assertStringContainsString('/admin/sessions/' . $this->sessionId . '/grading', $output);
+        $this->assertStringContainsString('data-tip="Koreksi esai"', $output);
     }
 
     public function testResultsPageUsesSubjectFilterAndClearEmptyState(): void
@@ -235,6 +219,10 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Koreksi Jawaban Esai', $output);
         $this->assertStringContainsString('Kesimpulan adalah inti sari pembahasan.', $output);
         $this->assertStringContainsString('Simpan Nilai', $output);
+        $this->assertStringContainsString('Koreksi Esai Massal', $output);
+        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/essay-grading', $output);
+        $this->assertStringContainsString('href="/admin/reports/results"', $output);
+        $this->assertStringNotContainsString('/recap', $output);
     }
 
     public function testRendersEssayGradingQuickFillTools(): void
@@ -250,6 +238,11 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('fillBulk()', $output);
         $this->assertStringContainsString('saveAllGrades()', $output);
         $this->assertStringContainsString('data-max-points="20"', $output);
+        $this->assertStringContainsString('href="/admin/reports/results"', $output);
+        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/answers-excel', $output);
+        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/pdf', $output);
+        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/students-pdf', $output);
+        $this->assertStringNotContainsString('/recap', $output);
     }
 
     public function testGeneratesPdfDownloadResponse(): void

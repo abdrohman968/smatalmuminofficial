@@ -705,33 +705,6 @@ final class ReportController
         exit;
     }
 
-    public function showRecap(Request $request, string $examId): void
-    {
-        $user = Auth::requireRole('admin', 'teacher');
-        $id = (int)$examId;
-
-        TeacherScope::assertExamAccess($this->db, $id, (int)$user['id'], (string)$user['role']);
-
-        $classId = ($request->query('class_id') !== null && $request->query('class_id') !== '') ? (int)$request->query('class_id') : null;
-
-        $recap = $this->reports->getExamRecapData($id, $classId);
-
-        // Fetch assigned classes
-        $clsStmt = $this->db->prepare("SELECT c.id, c.name FROM exam_classes ec JOIN classes c ON c.id = ec.class_id WHERE ec.exam_id = ? ORDER BY c.name ASC");
-        $clsStmt->execute([$id]);
-        $classes = $clsStmt->fetchAll(PDO::FETCH_ASSOC);
-
-        Response::view('admin/reports/recap', [
-            'user' => $user,
-            'exam' => $recap['exam'],
-            'students' => $recap['students'],
-            'summary' => $recap['summary'],
-            'classes' => $classes,
-            'selectedClassId' => $classId,
-            'csrf' => Csrf::token(),
-        ]);
-    }
-
     /** Koreksi esai massal: semua jawaban esai satu ujian dalam satu halaman. */
     public function showEssayGrading(Request $request, string $examId): void
     {
@@ -799,7 +772,7 @@ final class ReportController
         $id = (int)$sessionId;
 
         $sessStmt = $this->db->prepare(
-            "SELECT s.*, u.full_name, st.student_number, c.name AS class_name, e.title AS exam_title, sub.name AS subject_name, e.id AS exam_id, e.subject_id
+            "SELECT s.*, u.full_name, st.student_number, st.class_id, c.name AS class_name, e.title AS exam_title, sub.name AS subject_name, e.id AS exam_id, e.subject_id
              FROM exam_sessions s
              JOIN students st ON st.id = s.student_id
              JOIN users u ON u.id = st.user_id

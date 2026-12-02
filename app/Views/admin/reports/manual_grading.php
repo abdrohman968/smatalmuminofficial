@@ -26,7 +26,11 @@ $renderRich = static function (string $html): string {
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
             Hitung Ulang Skor
         </button>
-        <a href="/admin/exams/<?= (int)$session['exam_id'] ?>/recap" class="btn btn-secondary">Kembali ke Rekap</a>
+        <a href="/admin/exams/<?= (int)$session['exam_id'] ?>/essay-grading<?= (int)($session['class_id'] ?? 0) > 0 ? '?class_id=' . (int)$session['class_id'] : '' ?>" class="btn btn-secondary">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Koreksi Esai Massal
+        </a>
+        <a href="/admin/reports/results" class="btn btn-secondary">Kembali</a>
     </div>
 </div>
 
@@ -40,7 +44,7 @@ $renderRich = static function (string $html): string {
             </span>
             <h3>Tidak Ada Soal Esai</h3>
             <p>Tidak ada jawaban esai yang perlu dikoreksi untuk sesi ujian ini.</p>
-            <a href="/admin/exams/<?= (int)$session['exam_id'] ?>/recap" class="btn btn-primary">Kembali ke Rekap Nilai</a>
+            <a href="/admin/reports/results" class="btn btn-primary">Kembali</a>
         </div>
     </div>
 <?php else: ?>

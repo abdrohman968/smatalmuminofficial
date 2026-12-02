@@ -986,33 +986,46 @@ ol {
     display: flex;
 }
 
-.hero-dots {
+/* Homepage-scoped slider pagination (LP-01-FIX-01) */
+.page-home .hero-dots {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 10px;
+    gap: 2px;
+    padding: 3px 6px;
     border: 1px solid rgba(247, 245, 239, 0.18);
     border-radius: 999px;
     background: rgba(4, 42, 31, 0.5);
     backdrop-filter: blur(8px);
 }
 
-.hero-dot {
-    width: 7px;
-    height: 7px;
+.page-home .hero-dot {
+    position: relative;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.page-home .hero-dot::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 7px;
+    height: 7px;
     border-radius: 999px;
     background: rgba(247, 245, 239, 0.45);
-    cursor: pointer;
+    transform: translate(-50%, -50%);
     transition: width 0.2s ease, background 0.2s ease;
 }
 
-.hero-dot:hover {
+.page-home .hero-dot:hover::before {
     background: rgba(247, 245, 239, 0.8);
 }
 
-.hero-dot.is-active {
+.page-home .hero-dot.is-active::before {
     width: 20px;
     background: var(--accent-soft);
 }
@@ -3353,5 +3366,96 @@ ol {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+/* ==========================================================================
+   LP-01 Homepage scope (.page-home) — Modern Islamic Editorial refinements
+   Only homepage; do not affect other public pages.
+   ========================================================================== */
+.page-home .hero {
+    padding-block: clamp(40px, 5vw, 72px) clamp(44px, 6vw, 80px);
+    border-bottom-color: var(--line);
+}
+
+.page-home .hero-grid {
+    align-items: stretch;
+}
+
+.page-home .hero-title {
+    letter-spacing: -0.04em;
+    max-width: 11ch;
+}
+
+.page-home .hero-lead {
+    color: var(--muted);
+    font-size: clamp(1.02rem, 1.35vw, 1.2rem);
+    line-height: 1.75;
+}
+
+.page-home .hero-media {
+    border-radius: calc(var(--radius-lg) + 4px);
+    border-color: rgba(7, 84, 60, 0.22);
+}
+
+.page-home .hero-stage {
+    aspect-ratio: 4 / 3;
+}
+
+@media (max-width: 1080px) {
+    .page-home .hero-stage {
+        aspect-ratio: 16 / 10;
+    }
+}
+
+.page-home .hero-slide-caption h2 {
+    letter-spacing: -0.02em;
+}
+
+.page-home .hero-slide-link {
+    border-bottom-width: 2px;
+}
+
+.page-home .hero-controls {
+    gap: 10px;
+}
+
+.page-home .hero-spmb {
+    border-color: rgba(247, 245, 239, 0.16);
+    background: linear-gradient(135deg, var(--forest-900) 0%, var(--forest-950) 100%);
+}
+
+.page-home .quick-grid {
+    gap: clamp(14px, 2vw, 22px);
+}
+
+.page-home .quick-item {
+    border-radius: calc(var(--radius-lg) + 2px);
+}
+
+.page-home .facts-strip .fact {
+    background: var(--white);
+}
+
+.page-home .spmb-banner {
+    border: 1px solid rgba(247, 245, 239, 0.1);
+}
+
+.page-home .gallery-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.page-home .gallery-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+
+@media (max-width: 760px) {
+    .page-home .hero-stage {
+        aspect-ratio: 4 / 5;
+    }
+
+    .page-home .hero-title {
+        max-width: 18ch;
     }
 }

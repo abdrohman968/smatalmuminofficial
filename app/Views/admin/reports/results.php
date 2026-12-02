@@ -55,16 +55,16 @@ ob_start();
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table table-compact results-table">
             <thead>
                 <tr>
-                    <th style="width: 70px;">NO</th>
-                    <th style="width: 260px;">SISWA</th>
+                    <th style="width: 52px;">NO</th>
+                    <th style="width: 220px;">SISWA</th>
                     <th>KELAS / JURUSAN</th>
                     <th>UJIAN</th>
-                    <th style="width: 170px;">NILAI</th>
-                    <th style="width: 150px;">WAKTU SELESAI</th>
-                    <th style="width: 140px; text-align: right;">AKSI</th>
+                    <th style="width: 150px;">NILAI</th>
+                    <th style="width: 132px;">WAKTU SELESAI</th>
+                    <th style="width: 72px; text-align: right;">AKSI</th>
                 </tr>
             </thead>
             <tbody>
@@ -90,11 +90,11 @@ ob_start();
                                 <div class="cell-sub">NIS <?= htmlspecialchars((string)$row['student_number'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td>
-                                <div class="cell-title" style="font-size:13px;"><?= htmlspecialchars((string)($row['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-title"><?= htmlspecialchars((string)($row['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub"><?= htmlspecialchars((string)($row['major_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td>
-                                <div class="cell-title" style="font-size:13px;"><?= htmlspecialchars((string)$row['exam_title'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-title"><?= htmlspecialchars((string)$row['exam_title'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub upper"><?= htmlspecialchars((string)$row['subject_name'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td>
@@ -133,12 +133,14 @@ ob_start();
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div class="row-actions" style="justify-content:flex-end;">
+                                <div class="row-actions">
                                     <?php $hasEssay = (int)($row['question_total'] ?? 0) > (int)($row['objective_total'] ?? 0); ?>
                                     <?php if ($hasEssay): ?>
-                                        <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="btn btn-secondary btn-sm">Koreksi Esai</a>
+                                        <a href="/admin/sessions/<?= (int)$row['session_id'] ?>/grading" class="icon-link" data-tip="Koreksi esai" aria-label="Koreksi esai">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                        </a>
                                     <?php else: ?>
-                                        <a href="/admin/exams/<?= (int)$row['exam_id'] ?>/recap" class="btn btn-secondary btn-sm">Rekap</a>
+                                        <span class="cell-muted" aria-hidden="true">-</span>
                                     <?php endif; ?>
                                 </div>
                             </td>
