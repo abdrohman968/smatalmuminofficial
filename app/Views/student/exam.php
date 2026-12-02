@@ -52,10 +52,16 @@ ob_start();
             </div>
             <span class="muted" style="font-size:12.5px;">Sisa waktu ujian</span>
         </div>
-        <button type="button" class="btn btn-danger" onclick="openFinishModal()">
-            Selesai Ujian
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>
-        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-secondary" onclick="openModal('modalQuestionNav')" title="Daftar Nomor Soal">
+                <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                Daftar Soal (<?= $totalQuestions ?>)
+            </button>
+            <button type="button" class="btn btn-danger" onclick="openFinishModal()">
+                Selesai Ujian
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>
+            </button>
+        </div>
     </div>
 
     <div id="offlineBanner" class="offline-banner" hidden>
@@ -210,57 +216,62 @@ ob_start();
             <?php endforeach; ?>
         </main>
 
-        <aside class="exam-sidebar-card">
-            <div class="settings-card" style="margin:0;">
-                <h2 style="font-size:15px;margin-bottom:2px;">Daftar Nomor Soal</h2>
-                <p class="muted" style="margin:0 0 14px;font-size:12.5px;">Klik nomor untuk berpindah soal.</p>
-
-                <div class="nav-grid">
-                    <?php foreach ($questions as $idx => $q): ?>
-                        <?php
-                        $isAns = (
-                            !empty($q['selected_option_id'])
-                            || !empty(trim((string)($q['answer_text'] ?? '')))
-                            || !empty($q['answer_data'])
-                        );
-                        $isDbt = !empty($q['is_doubtful']);
-                        $cls = [];
-                        if ($idx === 0) $cls[] = 'current';
-                        if ($isAns) $cls[] = 'answered';
-                        if ($isDbt) $cls[] = 'doubtful';
-                        ?>
-                        <button type="button" class="nav-cell <?= implode(' ', $cls) ?>" id="nav-cell-<?= $idx ?>" onclick="navigateQuestion(<?= $idx ?>)">
-                            <?= $idx + 1 ?>
-                        </button>
-                    <?php endforeach; ?>
+        <aside id="modalQuestionNav" class="modal-backdrop">
+            <div class="modal" style="max-width:520px;">
+                <div class="modal-header">
+                    <h3>Daftar Nomor Soal</h3>
+                    <button type="button" class="btn btn-sm btn-gray" onclick="closeModal('modalQuestionNav')">Tutup</button>
                 </div>
+                <div class="modal-body">
+                    <p class="muted" style="margin:0 0 14px;font-size:12.5px;">Klik nomor untuk berpindah soal.</p>
 
-                <div class="nav-legend" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:grid;gap:8px;font-size:12.5px;color:var(--ink-500);">
-                    <div class="flex items-center gap-1">
-                        <span style="width:14px;height:14px;border-radius:4px;background:var(--brand-900);"></span>
-                        <span>Sudah Dijawab</span>
+                    <div class="nav-grid">
+                        <?php foreach ($questions as $idx => $q): ?>
+                            <?php
+                            $isAns = (
+                                !empty($q['selected_option_id'])
+                                || !empty(trim((string)($q['answer_text'] ?? '')))
+                                || !empty($q['answer_data'])
+                            );
+                            $isDbt = !empty($q['is_doubtful']);
+                            $cls = [];
+                            if ($idx === 0) $cls[] = 'current';
+                            if ($isAns) $cls[] = 'answered';
+                            if ($isDbt) $cls[] = 'doubtful';
+                            ?>
+                            <button type="button" class="nav-cell <?= implode(' ', $cls) ?>" id="nav-cell-<?= $idx ?>" onclick="navigateQuestion(<?= $idx ?>); closeModal('modalQuestionNav');">
+                                <?= $idx + 1 ?>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
-                    <div class="flex items-center gap-1">
-                        <span style="width:14px;height:14px;border-radius:4px;background:#f5b544;"></span>
-                        <span>Ragu-ragu</span>
-                    </div>
-                    <div class="flex items-center gap-1">
-                        <span style="width:14px;height:14px;border-radius:4px;border:1px solid var(--border-strong);background:#fff;"></span>
-                        <span>Belum Dijawab</span>
-                    </div>
-                </div>
 
-                <div class="save-indicator" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-500);">
-                    <span class="status-dot" id="saveDot"></span>
-                    <span id="saveStatus">Jawaban tersimpan otomatis</span>
-                </div>
-                <div id="proctorStatus" style="display:none;margin-top:10px;font-size:12px;color:var(--ink-500);">
-                    <span class="status-dot status-online"></span> Kamera pengawas aktif
-                </div>
+                    <div class="nav-legend" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12.5px;color:var(--ink-500);">
+                        <div class="flex items-center gap-1">
+                            <span style="width:14px;height:14px;border-radius:4px;background:var(--brand-900);"></span>
+                            <span>Sudah Dijawab</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span style="width:14px;height:14px;border-radius:4px;background:#f5b544;"></span>
+                            <span>Ragu-ragu</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span style="width:14px;height:14px;border-radius:4px;border:1px solid var(--border-strong);background:#fff;"></span>
+                            <span>Belum Dijawab</span>
+                        </div>
+                    </div>
 
-                <div class="hint-strip" id="warningBox" style="margin-top:14px;<?= ((int)$state['warning_count'] > 0) ? '' : 'display:none;' ?>">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-                    <span>Peringatan fokus: <strong id="warningCount"><?= (int)$state['warning_count'] ?></strong> kali</span>
+                    <div class="save-indicator" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-500);">
+                        <span class="status-dot" id="saveDot"></span>
+                        <span id="saveStatus">Jawaban tersimpan otomatis</span>
+                    </div>
+                    <div id="proctorStatus" style="display:none;margin-top:10px;font-size:12px;color:var(--ink-500);">
+                        <span class="status-dot status-online"></span> Kamera pengawas aktif
+                    </div>
+
+                    <div class="hint-strip" id="warningBox" style="margin-top:14px;<?= ((int)$state['warning_count'] > 0) ? '' : 'display:none;' ?>">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+                        <span>Peringatan fokus: <strong id="warningCount"><?= (int)$state['warning_count'] ?></strong> kali</span>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -717,18 +728,21 @@ ob_start();
 
     document.addEventListener('fullscreenchange', () => {
         if (!isFullscreen()) {
+            appEl.classList.add('exam-locked-blur');
             debouncedEvent('fullscreen_exit');
             openModal('modalFullscreen');
         } else {
+            appEl.classList.remove('exam-locked-blur');
             closeModal('modalFullscreen');
             initProctorCamera();
         }
     });
-    // Tampilan awal: minta siswa masuk fullscreen melalui gerakan klik (syarat browser)
-    // dan mulai kamera pengawas. app.js dimuat setelah konten ini, jadi tunggu
-    // halaman selesai dimuat agar helper openModal() sudah tersedia.
+    // Tampilan awal: wajib masuk fullscreen sebelum mengerjakan soal
     window.addEventListener('load', () => {
-        if (!isFullscreen()) openModal('modalFullscreen');
+        if (!isFullscreen()) {
+            appEl.classList.add('exam-locked-blur');
+            openModal('modalFullscreen');
+        }
         initProctorCamera();
     });
 
@@ -1005,4 +1019,5 @@ ob_start();
 <?php
 $content = ob_get_clean();
 $activeMenu = 'exams';
+$examMode = true;
 require dirname(__DIR__) . '/layouts/student.php';

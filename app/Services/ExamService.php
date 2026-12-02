@@ -139,7 +139,7 @@ final class ExamService
                 throw new HttpException(422, 'Bank soal untuk kelas Anda masih kosong.');
             }
             if ((int)$exam['randomize_questions'] === 1) {
-                shuffle($pool);
+                $pool = $this->shuffleByQuestionType($pool);
             }
             if ($exam['question_limit'] !== null) {
                 $pool = array_slice($pool, 0, (int)$exam['question_limit']);
@@ -654,5 +654,42 @@ final class ExamService
         if (!$stmt->fetchColumn()) {
             throw new HttpException(409, 'Sesi ujian tidak aktif atau waktu telah habis.');
         }
+    }
+
+    /**
+     * Randomize questions within fixed question-type groups so PG stays first,
+     * followed by complex/true-false/matching, and essay last.
+     */
+    private function shuffleByQuestionType(array $pool): array
+    {
+        $typeOrder = [
+            'single_choice' => 1,
+            'multiple_choice' => 2,
+            'true_false' => 3,
+            'matching' => 4,
+            'essay' => 5,
+        ];
+
+        $groups = [];
+        foreach ($pool as $item) {
+            $type = (string)($item['question_type'] ?? 'single_choice');
+            $groups[$type][] = $item;
+        }
+
+        uksort($groups, static function (string $a, string $b) use ($typeOrder): int {
+            $rankA = $typeOrder[$a] ?? 99;
+            $rankB = $typeOrder[$b] ?? 99;
+            return $rankA <=> $rankB ?: strcmp($a, $b);
+        });
+
+        $result = [];
+        foreach ($groups as $items) {
+            shuffle($items);
+            foreach ($items as $item) {
+                $result[] = $item;
+            }
+        }
+
+        return $result;
     }
 }
