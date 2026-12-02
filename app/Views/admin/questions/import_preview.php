@@ -31,6 +31,20 @@ $warnings = (array)($result['warnings'] ?? []);
 $renderRich = static fn(string $html): string => \App\Services\HtmlSanitizer::sanitize($html);
 $validPercent = $totalCount > 0 ? (int)round($validCount / $totalCount * 100) : 0;
 $validWidth = max(0, min(100, $validPercent));
+
+$typeCounts = [];
+foreach ($allRows as $row) {
+    $type = (string)($row['question_type'] ?? 'single_choice');
+    $typeCounts[$type] = ($typeCounts[$type] ?? 0) + 1;
+}
+$typeCodes = [
+    'single_choice' => 'PG',
+    'multiple_choice' => 'PGK',
+    'true_false' => 'BS',
+    'matching' => 'JD',
+    'short_answer' => 'IS',
+    'essay' => 'ES',
+];
 ?>
 <div class="page-head page-head--import-preview">
     <div class="page-title">
@@ -52,51 +66,45 @@ $validWidth = max(0, min(100, $validPercent));
     <span class="step-pill"><b>3</b> Simpan</span>
 </div>
 
-<section class="import-review" aria-labelledby="importReviewTitle">
-    <div class="import-review__head">
-        <div class="import-review__intro">
-            <p class="import-review__kicker">Hasil validasi berkas (<?= $isWord ? 'Dokumen Word .docx' : 'Spreadsheet Excel/CSV' ?>)</p>
-            <h2 id="importReviewTitle">Ringkasan Validasi &amp; Kesiapan Import</h2>
-            <p>
-                <strong><?= $validCount ?></strong> dari <strong><?= $sourceCount ?></strong> butir soal siap disimpan.
-                <?php if ($duplicateCount > 0): ?>
-                    <?= $duplicateCount ?> baris duplikat akan otomatis dilewati saat simpan.
-                <?php endif; ?>
-                <?php if ($needsFixCount > 0): ?>
-                    <?= $needsFixCount ?> baris perlu perbaikan sebelum dapat diimpor.
-                <?php endif; ?>
-            </p>
+<style>
+    .import-sum { border:1px solid var(--border); border-radius:12px; background:#fff; padding:12px 14px; margin-bottom:14px; }
+    .import-sum__main { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .import-sum__line { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink-700); }
+    .import-sum__line b { color:var(--ink-900); font-size:14px; }
+    .import-sum__dot { color:var(--border-strong); }
+    .import-sum__pct { font-size:12px; color:var(--ink-600); white-space:nowrap; }
+    .import-sum__pct b { font-size:15px; color:var(--brand-700); }
+    .import-sum__bar { height:5px; border-radius:999px; background:var(--border); overflow:hidden; margin:9px 0 10px; }
+    .import-sum__bar span { display:block; height:100%; background:var(--brand-600, #2563eb); }
+    .import-sum__stats { display:flex; gap:18px; flex-wrap:wrap; margin:0; padding:0; }
+    .import-sum__stats div { display:flex; align-items:baseline; gap:6px; }
+    .import-sum__stats dt { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-500); }
+    .import-sum__stats dd { margin:0; font-size:14px; font-weight:700; color:var(--ink-900); }
+    .import-type-chips { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    .import-type-chip { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:#fafbfc; color:var(--ink-700); }
+    .import-type-chip b { color:var(--ink-900); }
+    @media (max-width:560px){ .import-sum__stats { gap:12px; } }
+</style>
+
+<section class="import-sum" aria-labelledby="importSumTitle">
+    <div class="import-sum__main">
+        <div class="import-sum__line">
+            <strong id="importSumTitle">Ringkasan Validasi</strong>
+            <span><b id="sumValid"><?= $validCount ?></b>/<b id="sumTotal"><?= $sourceCount ?></b> siap disimpan</span>
+            <span class="import-sum__dot">·</span>
+            <span><b id="sumFix"><?= $needsFixCount ?></b> perlu perbaikan</span>
+            <span class="import-sum__dot">·</span>
+            <span><b id="sumDup"><?= $duplicateCount ?></b> duplikat</span>
         </div>
-        <div class="import-review__score">
-            <strong id="statValidPercent"><?= $validPercent ?>%</strong>
-            <span>lolos validasi</span>
-        </div>
+        <div class="import-sum__pct"><b id="statValidPercent"><?= $validPercent ?>%</b> lolos validasi</div>
     </div>
-    <div class="import-review__meter" aria-hidden="true">
-        <span id="statMeterBar" style="width: <?= $validWidth ?>%;"></span>
-    </div>
-    <div class="import-review__metrics">
-        <article class="import-metric">
-            <span class="import-metric__label">Total Baris Terbaca</span>
-            <strong class="import-metric__value" id="statSourceCount"><?= $sourceCount ?></strong>
-            <span class="import-metric__hint">Nomor &amp; urutan dokumen utuh terjaga</span>
-        </article>
-        <article class="import-metric import-metric--valid">
-            <span class="import-metric__label">Siap Diimpor</span>
-            <strong class="import-metric__value" id="statValidCount"><?= $validCount ?></strong>
-            <span class="import-metric__hint">Lolos validasi struktur &amp; kunci</span>
-        </article>
-        <article class="import-metric<?= $duplicateCount > 0 ? ' import-metric--duplicate' : '' ?>">
-            <span class="import-metric__label">Duplikat</span>
-            <strong class="import-metric__value" id="statDuplicateCount"><?= $duplicateCount ?></strong>
-            <span class="import-metric__hint">Sudah ada di bank soal / berulang</span>
-        </article>
-        <article class="import-metric<?= $needsFixCount > 0 ? ' import-metric--issue' : '' ?>">
-            <span class="import-metric__label">Baris Bermasalah</span>
-            <strong class="import-metric__value" id="statNeedsFixCount"><?= $needsFixCount ?></strong>
-            <span class="import-metric__hint">Perlu perbaikan, dapat diedit langsung</span>
-        </article>
-    </div>
+    <div class="import-sum__bar" aria-hidden="true"><span id="statMeterBar" style="width: <?= $validWidth ?>%;"></span></div>
+    <dl class="import-sum__stats">
+        <div><dt>Total</dt><dd id="statSourceCount"><?= $sourceCount ?></dd></div>
+        <div><dt>Siap</dt><dd id="statValidCount"><?= $validCount ?></dd></div>
+        <div><dt>Duplikat</dt><dd id="statDuplicateCount"><?= $duplicateCount ?></dd></div>
+        <div><dt>Bermasalah</dt><dd id="statNeedsFixCount"><?= $needsFixCount ?></dd></div>
+    </dl>
 </section>
 
 <?php if ($needsFixCount > 0): ?>
@@ -106,7 +114,7 @@ $validWidth = max(0, min(100, $validPercent));
         </span>
         <div class="import-note__body">
             <div class="import-note__head">
-                <h2 id="needsFixBannerTitle">Terdapat <?= $needsFixCount ?> Soal Perlu Perbaikan</h2>
+                <h2 id="needsFixBannerTitle"><?= $needsFixCount ?> soal perlu perbaikan</h2>
             </div>
             <p>Soal yang formatnya belum lengkap tidak dibuang. Anda dapat langsung mengklik tombol <strong>Perbaiki Soal</strong> pada baris terkait untuk melengkapi naskah, opsi, atau kunci jawaban tanpa harus mengunggah ulang dokumen.</p>
         </div>
@@ -151,7 +159,7 @@ $validWidth = max(0, min(100, $validPercent));
     <div class="import-section-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div>
             <h2>Daftar Butir Soal Dokumen</h2>
-            <p>Menampilkan seluruh butir soal berurutan dari nomor pertama hingga akhir.</p>
+            <p>Seluruh butir soal, urut dari nomor pertama.</p>
         </div>
         <div class="import-filter-tabs" style="display:inline-flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-secondary is-active filter-btn" data-filter="all" onclick="filterTableRows('all')">
@@ -166,6 +174,13 @@ $validWidth = max(0, min(100, $validPercent));
             <button type="button" class="btn btn-sm btn-secondary filter-btn" data-filter="duplicate" onclick="filterTableRows('duplicate')">
                 Duplikat (<span id="tabCountDuplicate"><?= $duplicateCount ?></span>)
             </button>
+            <?php if ($typeCounts !== []): ?>
+                <span class="import-type-chips" aria-label="Rincian tipe soal">
+                    <?php foreach ($typeCounts as $type => $count): ?>
+                        <span class="import-type-chip" data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($typeCodes[$type] ?? 'Soal', ENT_QUOTES, 'UTF-8') ?> <b>(<?= $count ?>)</b></span>
+                    <?php endforeach; ?>
+                </span>
+            <?php endif; ?>
         </div>
     </div>
     <div class="table-responsive">
@@ -190,8 +205,10 @@ $validWidth = max(0, min(100, $validPercent));
                         </td>
                     </tr>
                 <?php else: ?>
+                    <?php $displayIndex = 0; ?>
                     <?php foreach ($allRows as $row): ?>
                         <?php
+                        $displayIndex++;
                         $rowIndex = (int)($row['row_index'] ?? 0);
                         $rowStatus = (string)($row['status'] ?? 'valid');
                         $isNeedsFix = $rowStatus === 'needs_fix';
@@ -200,9 +217,9 @@ $validWidth = max(0, min(100, $validPercent));
                         $rowType = (string)($row['question_type'] ?? 'single_choice');
                         $rowErrors = (array)($row['errors'] ?? []);
                         ?>
-                        <tr id="row-<?= $rowIndex ?>" class="import-item-row" data-status="<?= htmlspecialchars($rowStatus, ENT_QUOTES, 'UTF-8') ?>">
+                        <tr id="row-<?= $rowIndex ?>" class="import-item-row" data-display="<?= $displayIndex ?>" data-status="<?= htmlspecialchars($rowStatus, ENT_QUOTES, 'UTF-8') ?>" data-type="<?= htmlspecialchars($rowType, ENT_QUOTES, 'UTF-8') ?>">
                             <td>
-                                <span class="row-index">#<?= $rowIndex ?></span>
+                                <span class="row-index">#<?= $displayIndex ?></span>
                             </td>
                             <td>
                                 <?php if ($isValid): ?>
@@ -284,7 +301,7 @@ $validWidth = max(0, min(100, $validPercent));
                             <td style="text-align:center; vertical-align:top;">
                                 <?php if (!$isDuplicate): ?>
                                     <button type="button" class="btn btn-sm <?= $isNeedsFix ? 'btn-primary' : 'btn-secondary' ?>"
-                                            onclick='openEditModal(<?= json_encode($row, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'>
+                                            onclick='openEditModal(<?= json_encode($row, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= $displayIndex ?>)'>
                                         <?= $isNeedsFix ? 'Perbaiki' : 'Edit' ?>
                                     </button>
                                 <?php else: ?>
@@ -476,10 +493,10 @@ $validWidth = max(0, min(100, $validPercent));
         return tmp.textContent || tmp.innerText || '';
     }
 
-    function openEditModal(row) {
+    function openEditModal(row, displayIndex) {
         document.getElementById('editModalAlert').style.display = 'none';
         document.getElementById('editRowIndex').value = row.row_index || '';
-        document.getElementById('editRowNumberBadge').textContent = '#' + (row.row_index || '');
+        document.getElementById('editRowNumberBadge').textContent = '#' + (displayIndex || row.row_index || '');
         document.getElementById('editQuestionType').value = row.question_type || 'single_choice';
 
         const rawText = row.question_text || '';
@@ -512,12 +529,12 @@ $validWidth = max(0, min(100, $validPercent));
     }
 
     const TYPE_LABELS = {
-        single_choice: 'Pilihan Ganda',
-        multiple_choice: 'PG Kompleks',
-        true_false: 'Benar/Salah',
-        matching: 'Menjodohkan',
-        short_answer: 'Isian Singkat',
-        essay: 'Esai'
+        single_choice: ['PG', 'badge-info'],
+        multiple_choice: ['PGK', 'badge-info'],
+        true_false: ['BS', 'badge-neutral'],
+        matching: ['JD', 'tag-purple'],
+        short_answer: ['IS', 'badge-warning'],
+        essay: ['ES', 'tag-purple']
     };
 
     function buildStatusCell(td, row) {
@@ -549,9 +566,10 @@ $validWidth = max(0, min(100, $validPercent));
     function buildTypeCell(td, row) {
         td.innerHTML = '';
         const type = row.question_type || 'single_choice';
+        const typeMeta = TYPE_LABELS[type] || [type, 'badge-neutral'];
         const span = document.createElement('span');
-        span.className = 'badge';
-        span.textContent = TYPE_LABELS[type] || type;
+        span.className = 'badge ' + typeMeta[1];
+        span.textContent = typeMeta[0];
         td.appendChild(span);
         if (row.topic) {
             const sub = document.createElement('div');
@@ -637,7 +655,7 @@ $validWidth = max(0, min(100, $validPercent));
         }
     }
 
-    function buildActionCell(td, row) {
+    function buildActionCell(td, row, displayIndex) {
         td.innerHTML = '';
         if (row.status === 'duplicate') {
             const span = document.createElement('span');
@@ -651,21 +669,45 @@ $validWidth = max(0, min(100, $validPercent));
         btn.type = 'button';
         btn.className = 'btn btn-sm ' + (row.status === 'needs_fix' ? 'btn-primary' : 'btn-secondary');
         btn.textContent = row.status === 'needs_fix' ? 'Perbaiki' : 'Edit';
-        btn.setAttribute('onclick', 'openEditModal(' + JSON.stringify(row) + ')');
+        btn.setAttribute('onclick', 'openEditModal(' + JSON.stringify(row) + ', ' + displayIndex + ')');
         td.appendChild(btn);
     }
 
     function updateRowInTable(row) {
         const tr = document.getElementById('row-' + row.row_index);
         if (!tr || !row.row_index) return;
+        const displayIndex = tr.getAttribute('data-display') || row.row_index;
         tr.dataset.status = row.status || 'valid';
         const cells = tr.querySelectorAll('td');
         if (cells.length < 5) return;
+        tr.dataset.type = row.question_type || 'single_choice';
         buildStatusCell(cells[1], row);
         buildTypeCell(cells[2], row);
         buildContentCell(cells[3], row);
-        buildActionCell(cells[4], row);
+        buildActionCell(cells[4], row, displayIndex);
         filterTableRows(currentFilter);
+    }
+
+    function updateTypeCounts() {
+        const counts = {};
+        document.querySelectorAll('.import-item-row').forEach(function (row) {
+            const type = row.getAttribute('data-type') || 'single_choice';
+            counts[type] = (counts[type] || 0) + 1;
+        });
+        const container = document.querySelector('.import-type-chips');
+        if (!container) return;
+        container.innerHTML = '';
+        Object.keys(counts).forEach(function (type) {
+            const chip = document.createElement('span');
+            chip.className = 'import-type-chip';
+            chip.setAttribute('data-type', type);
+            const code = TYPE_LABELS[type] ? TYPE_LABELS[type][0] : 'Soal';
+            chip.appendChild(document.createTextNode(code + ' '));
+            const count = document.createElement('b');
+            count.textContent = '(' + counts[type] + ')';
+            chip.appendChild(count);
+            container.appendChild(chip);
+        });
     }
 
     function updateMetrics(result) {
@@ -678,6 +720,10 @@ $validWidth = max(0, min(100, $validPercent));
         set('statValidCount', result.valid_count);
         set('statDuplicateCount', result.duplicate_count);
         set('statNeedsFixCount', result.needs_fix_count);
+        set('sumTotal', result.source_count);
+        set('sumValid', result.valid_count);
+        set('sumDup', result.duplicate_count);
+        set('sumFix', result.needs_fix_count);
         set('tabCountAll', result.source_count);
         set('tabCountValid', result.valid_count);
         set('tabCountDuplicate', result.duplicate_count);
@@ -699,6 +745,7 @@ $validWidth = max(0, min(100, $validPercent));
         if (dupMsg) dupMsg.style.display = (parseInt(result.duplicate_count, 10) || 0) > 0 ? '' : 'none';
         const banner = document.getElementById('needsFixBanner');
         if (banner) banner.style.display = (parseInt(result.needs_fix_count, 10) || 0) > 0 ? '' : 'none';
+        updateTypeCounts();
     }
 
     async function submitRowEdit(event) {

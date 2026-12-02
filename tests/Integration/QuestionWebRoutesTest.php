@@ -378,14 +378,15 @@ final class QuestionWebRoutesTest extends TestCase
             'Batal dari pratinjau harus kembali dengan mapel yang sama.'
         );
         $this->assertStringContainsString('class="page-head page-head--import-preview"', $output);
-        $this->assertStringContainsString('class="import-review"', $output);
-        $this->assertStringContainsString('class="import-metric import-metric--valid"', $output);
+        $this->assertStringContainsString('class="import-sum"', $output);
+        $this->assertStringContainsString('class="import-sum__stats"', $output);
+        $this->assertStringContainsString('id="statNeedsFixCount"', $output);
         $this->assertStringContainsString('style="width: 100%;"', $output);
         $this->assertStringContainsString('class="import-section-head"', $output);
+        $this->assertStringContainsString('class="import-type-chip"', $output);
         $this->assertStringContainsString('class="import-option is-correct"', $output);
         $this->assertStringContainsString('class="import-confirm"', $output);
-        $this->assertStringContainsString('Total Baris Terbaca', $output);
-        $this->assertStringContainsString('Baris Bermasalah', $output);
+        $this->assertStringContainsString('Bermasalah', $output);
     }
 
     public function testImportPreviewWarningUsesReviewNotice(): void
