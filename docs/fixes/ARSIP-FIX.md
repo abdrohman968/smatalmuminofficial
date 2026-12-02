@@ -601,3 +601,11 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
 - Verifikasi lokal: `php -l` PASS; inline JS `node -c` PASS; targeted `QuestionWebRoutesTest 32 tests, 155 assertions` PASS; full suite `440 tests, 2440 assertions` PASS. QA browser = NOT RUN.
 - Deploy: 3 Des 2026 (commit `e76b017`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; berkas remote memuat `import-note--compact` dan salinan ringkas. Backup remote pra-deploy tersimpan lokal. QA tampilan import nyata = NOT RUN.
+
+
+<a id="fix-114"></a>
+### Fix 114 - Hapus ringkasan statistik di Preview Import
+- Ringkasan: Atas keputusan akhir, panel "Ringkasan Validasi & Kesiapan Import", persentase lolos validasi, progress bar, serta statistik Total/Siap/Duplikat/Bermasalah dihapus seluruhnya dari halaman import. Peringatan ringkas untuk soal yang perlu perbaikan tetap tersedia. Jumlah tab/filter dan alur simpan tetap berfungsi. Tanpa migrasi.
+- Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
+- Verifikasi lokal: `php -l` PASS; targeted `QuestionWebRoutesTest 32 tests, 153 assertions` PASS; full suite `440 tests, 2438 assertions` PASS. Run awal full suite mengalami bentrok data uji (`Duplicate entry NISDIFF13520`), rerun bersih. QA browser = NOT RUN.
+- Deploy: 3 Des 2026 (commit `1732784`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; pemeriksaan remote memastikan panel hilang dan peringatan tetap ada. Backup remote pra-deploy tersimpan lokal. QA visual nyata = NOT RUN.
