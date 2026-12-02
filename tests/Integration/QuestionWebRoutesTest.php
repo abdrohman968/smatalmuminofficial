@@ -381,6 +381,10 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertStringContainsString('class="import-sum"', $output);
         $this->assertStringContainsString('class="import-sum__stats"', $output);
         $this->assertStringContainsString('id="statNeedsFixCount"', $output);
+        $this->assertStringContainsString('id="needsFixBannerTitle"', $output);
+        $this->assertStringContainsString('import-note--compact', $output);
+        $this->assertStringContainsString('Soal tetap ada di pratinjau.', $output);
+        $this->assertStringNotContainsString('Soal yang formatnya belum lengkap tidak dibuang.', $output);
         $this->assertStringContainsString('style="width: 100%;"', $output);
         $this->assertStringContainsString('class="import-section-head"', $output);
         $this->assertStringContainsString('class="import-type-chip"', $output);

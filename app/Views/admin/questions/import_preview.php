@@ -67,35 +67,41 @@ $typeCodes = [
 </div>
 
 <style>
-    .import-sum { border:1px solid var(--border); border-radius:12px; background:#fff; padding:12px 14px; margin-bottom:14px; }
-    .import-sum__main { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-    .import-sum__line { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink-700); }
-    .import-sum__line b { color:var(--ink-900); font-size:14px; }
-    .import-sum__dot { color:var(--border-strong); }
-    .import-sum__pct { font-size:12px; color:var(--ink-600); white-space:nowrap; }
-    .import-sum__pct b { font-size:15px; color:var(--brand-700); }
-    .import-sum__bar { height:5px; border-radius:999px; background:var(--border); overflow:hidden; margin:9px 0 10px; }
-    .import-sum__bar span { display:block; height:100%; background:var(--brand-600, #2563eb); }
-    .import-sum__stats { display:flex; gap:18px; flex-wrap:wrap; margin:0; padding:0; }
-    .import-sum__stats div { display:flex; align-items:baseline; gap:6px; }
-    .import-sum__stats dt { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-500); }
-    .import-sum__stats dd { margin:0; font-size:14px; font-weight:700; color:var(--ink-900); }
-    .import-type-chips { display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center; }
-    .import-type-chip { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:#fafbfc; color:var(--ink-700); }
+    .import-sum { border:1px solid var(--border); border-radius:10px; background:var(--surface,#fff); padding:10px 12px; margin-bottom:10px; }
+    .import-sum__main { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .import-sum__title { font-size:13px; font-weight:700; color:var(--ink-900); }
+
+    .import-sum__pct { font-size:12px; color:var(--ink-700); white-space:nowrap; }
+    .import-sum__pct b { font-size:14px; color:var(--brand-900); }
+    .import-sum__bar { height:4px; border-radius:2px; background:var(--border); overflow:hidden; margin:7px 0 8px; }
+    .import-sum__bar span { display:block; height:100%; background:var(--brand-500); }
+    .import-sum__stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:0; }
+    .import-sum__stats div { display:flex; align-items:baseline; justify-content:center; gap:6px; padding:2px 8px; border-left:1px solid var(--border); }
+    .import-sum__stats div:first-child { border-left:0; justify-content:flex-start; padding-left:0; }
+    .import-sum__stats dt { font-size:11px; color:var(--ink-700); }
+    .import-sum__stats dd { margin:0; font-size:13px; font-weight:700; color:var(--ink-900); }
+    .import-note[hidden] { display:none; }
+    .import-note--compact { align-items:center; gap:8px; margin-bottom:10px; padding:7px 10px; border-radius:9px; }
+    .import-note--compact .import-note__icon { width:22px; height:22px; flex-basis:22px; background:transparent; }
+    .import-note--compact .import-note__icon svg { width:17px; height:17px; }
+    .import-note--compact .import-note__body { flex:1 1 auto; }
+    .import-note--compact p { margin:0; font-size:12px; line-height:1.45; }
+    .import-note--compact strong { font-weight:700; }
+    .import-type-chips { display:inline-flex; gap:5px; flex-wrap:wrap; align-items:center; }
+    .import-type-chip { display:inline-flex; align-items:center; gap:3px; font-size:11px; padding:2px 6px; border:1px solid var(--border); border-radius:7px; background:var(--surface,#fff); color:var(--ink-700); }
     .import-type-chip b { color:var(--ink-900); }
-    @media (max-width:560px){ .import-sum__stats { gap:12px; } }
+    @media (max-width:600px) {
+        .import-sum { padding:9px 10px; }
+        .import-sum__stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:5px; }
+        .import-sum__stats div, .import-sum__stats div:first-child { justify-content:space-between; padding:2px 7px; border-left:1px solid var(--border); }
+        .import-sum__stats div:nth-child(odd) { border-left:0; padding-left:0; }
+        .import-note--compact { align-items:flex-start; }
+    }
 </style>
 
 <section class="import-sum" aria-labelledby="importSumTitle">
     <div class="import-sum__main">
-        <div class="import-sum__line">
-            <strong id="importSumTitle">Ringkasan Validasi</strong>
-            <span><b id="sumValid"><?= $validCount ?></b>/<b id="sumTotal"><?= $sourceCount ?></b> siap disimpan</span>
-            <span class="import-sum__dot">·</span>
-            <span><b id="sumFix"><?= $needsFixCount ?></b> perlu perbaikan</span>
-            <span class="import-sum__dot">·</span>
-            <span><b id="sumDup"><?= $duplicateCount ?></b> duplikat</span>
-        </div>
+        <strong class="import-sum__title" id="importSumTitle">Ringkasan Validasi &amp; Kesiapan Import</strong>
         <div class="import-sum__pct"><b id="statValidPercent"><?= $validPercent ?>%</b> lolos validasi</div>
     </div>
     <div class="import-sum__bar" aria-hidden="true"><span id="statMeterBar" style="width: <?= $validWidth ?>%;"></span></div>
@@ -107,19 +113,14 @@ $typeCodes = [
     </dl>
 </section>
 
-<?php if ($needsFixCount > 0): ?>
-    <section class="import-note import-note--warning" id="needsFixBanner" aria-labelledby="needsFixBannerTitle">
-        <span class="import-note__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
-        </span>
-        <div class="import-note__body">
-            <div class="import-note__head">
-                <h2 id="needsFixBannerTitle"><?= $needsFixCount ?> soal perlu perbaikan</h2>
-            </div>
-            <p>Soal yang formatnya belum lengkap tidak dibuang. Anda dapat langsung mengklik tombol <strong>Perbaiki Soal</strong> pada baris terkait untuk melengkapi naskah, opsi, atau kunci jawaban tanpa harus mengunggah ulang dokumen.</p>
-        </div>
-    </section>
-<?php endif; ?>
+<section class="import-note import-note--warning import-note--compact" id="needsFixBanner" role="status" aria-labelledby="needsFixBannerTitle" <?= $needsFixCount > 0 ? '' : 'hidden' ?>>
+    <span class="import-note__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+    </span>
+    <div class="import-note__body">
+        <p><strong id="needsFixBannerTitle"><?= $needsFixCount ?> soal perlu perbaikan.</strong> Soal tetap ada di pratinjau. Gunakan tombol <strong>Perbaiki</strong> pada baris terkait.</p>
+    </div>
+</section>
 
 <?php if (!empty($result['fallback'])): ?>
     <section class="import-note import-note--info" aria-labelledby="importFallbackTitle">
@@ -720,10 +721,6 @@ $typeCodes = [
         set('statValidCount', result.valid_count);
         set('statDuplicateCount', result.duplicate_count);
         set('statNeedsFixCount', result.needs_fix_count);
-        set('sumTotal', result.source_count);
-        set('sumValid', result.valid_count);
-        set('sumDup', result.duplicate_count);
-        set('sumFix', result.needs_fix_count);
         set('tabCountAll', result.source_count);
         set('tabCountValid', result.valid_count);
         set('tabCountDuplicate', result.duplicate_count);
@@ -744,7 +741,9 @@ $typeCodes = [
         const dupMsg = document.getElementById('commitDupMsg');
         if (dupMsg) dupMsg.style.display = (parseInt(result.duplicate_count, 10) || 0) > 0 ? '' : 'none';
         const banner = document.getElementById('needsFixBanner');
-        if (banner) banner.style.display = (parseInt(result.needs_fix_count, 10) || 0) > 0 ? '' : 'none';
+        if (banner) banner.hidden = (parseInt(result.needs_fix_count, 10) || 0) === 0;
+        const bannerTitle = document.getElementById('needsFixBannerTitle');
+        if (bannerTitle) bannerTitle.textContent = (parseInt(result.needs_fix_count, 10) || 0) + ' soal perlu perbaikan.';
         updateTypeCounts();
     }
 
