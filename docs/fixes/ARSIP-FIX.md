@@ -482,3 +482,8 @@ dan sengaja tidak dimasukkan.
 - Ringkasan: Putaran 2 UI jadwal: modal create/edit `is-lg` 760px + panel flat modern; header kartu teks besar & ikon kunci rata tengah; jarak tombol status seimbang; kartu baris Soal menampilkan rincian per tipe (Pilgan 3 · Benar/Salah 1 · Esai 1). Cache-buster `20261201c`. Terdeploy 1 Des 2026.
 - Lokasi utama: `ExamController`, `exams/index.php`, `_edit_modal.php`, `app.css`, layouts, tes
 
+<a id="fix-99"></a>
+### Fix 99 — soal rombel sejajar terbaca saat siswa mulai ujian
+- Ringkasan: CBT XII B tidak bisa memakai soal XII A. Pool jadwal memang sudah menyerap soal rombel saudara (`bankPool`, Fix 93), tetapi `poolForStudent()` masih menyaring pool per `class_id` rombel sehingga soal XII A dibuang saat sesi XII B dibuat dan muncul "Bank soal untuk kelas Anda masih kosong". Lingkup kelas siswa kini mencakup seluruh rombel sejajar (jenjang + tahun ajaran sama); soal yang tersimpan di XII A terbaca otomatis oleh XII B dan sebaliknya. Isolasi kelas non-sejajar tetap dijaga. Tanpa migrasi database.
+- Lokasi utama: `ExamService.php`, `StudentExamEngineTest.php`
+

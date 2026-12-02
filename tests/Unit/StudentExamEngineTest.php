@@ -277,4 +277,71 @@ final class StudentExamEngineTest extends TestCase
 
         $this->assertSame([$sharedText], $texts);
     }
+
+    public function testPoolIncludesQuestionsStoredInParallelClass(): void
+    {
+        $suffix = strtoupper(substr(uniqid(), -8));
+        $adminId = (int)$this->db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn();
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $majorId = (int)$this->db->query('SELECT id FROM majors LIMIT 1')->fetchColumn();
+        $year = '2098/2099';
+        $grade = 98;
+
+        $insertClass = $this->db->prepare(
+            'INSERT INTO classes (major_id, name, academic_year, grade_level, is_active) VALUES (?, ?, ?, ?, 1)'
+        );
+        $insertClass->execute([$majorId, 'XII A Paralel ' . $suffix, $year, $grade]);
+        $classA = (int)$this->db->lastInsertId();
+        $insertClass->execute([$majorId, 'XII B Paralel ' . $suffix, $year, $grade]);
+        $classB = (int)$this->db->lastInsertId();
+
+        $this->db->prepare(
+            "INSERT INTO users (username, full_name, password_hash, role, is_active) VALUES (?, ?, ?, 'student', 1)"
+        )->execute(['paralel_b_' . strtolower($suffix), 'Siswa Paralel B ' . $suffix, password_hash('Pass123!', PASSWORD_DEFAULT)]);
+        $userId = (int)$this->db->lastInsertId();
+        $this->db->prepare('INSERT INTO students (user_id, class_id, student_number) VALUES (?, ?, ?)')
+            ->execute([$userId, $classB, 'PARB' . $suffix]);
+        $studentB = (int)$this->db->lastInsertId();
+
+        $text = 'Soal kelas XII A dibaca XII B ' . $suffix;
+        $this->db->prepare(
+            "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, ?, 'single_choice', ?, 2.00, 1)"
+        )->execute([$subjectId, $classA, $adminId, $text]);
+        $questionId = (int)$this->db->lastInsertId();
+        $this->db->prepare(
+            "INSERT INTO question_options (question_id, option_key, option_text, is_correct) VALUES (?, 'A', 'Benar', 1)"
+        )->execute([$questionId]);
+
+        $this->db->prepare(
+            "INSERT INTO exams (subject_id, created_by, title, duration_minutes, opens_at, closes_at, status)
+             VALUES (?, ?, ?, 60, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 'published')"
+        )->execute([$subjectId, $adminId, 'Ujian Paralel ' . $suffix]);
+        $examId = (int)$this->db->lastInsertId();
+
+        try {
+            // Jadwal hanya untuk XII B; soal fisik tersimpan di XII A.
+            $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$examId, $classB]);
+            $this->db->prepare('INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 2.00)')
+                ->execute([$examId, $questionId]);
+
+            $token = $this->tokenService->issue($examId, $adminId);
+            $session = $this->examService->startOrResume($studentB, $examId, $token, '127.0.0.1', 'PHPUnit Paralel');
+            $questions = $this->examService->questionsForStudent((int)$session['id'], $studentB);
+            $texts = array_map(static fn (array $q): string => (string)$q['question_text'], $questions);
+
+            $this->assertSame([$text], $texts, 'Siswa XII B harus menerima soal yang tersimpan di XII A.');
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exams WHERE id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM question_options WHERE question_id = ?')->execute([$questionId]);
+            $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$questionId]);
+            $this->db->prepare('DELETE FROM students WHERE id = ?')->execute([$studentB]);
+            $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+            $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
+        }
+    }
 }

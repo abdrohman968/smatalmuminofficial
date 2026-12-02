@@ -157,8 +157,10 @@ final class ExamService
 
     /**
      * Satu jadwal boleh melayani beberapa kelas, jadi pool yang sudah digabung
-     * tidak boleh masuk ke sesi siswa kelas lain. Soal identik yang sengaja
-     * digabung Fix 82 tetap dipertahankan lewat sidik jari isi soal.
+     * tidak boleh masuk ke sesi siswa kelas lain. Kelas sejajar (jenjang dan
+     * tahun ajaran sama, mis. XII A dan XII B) dianggap satu lingkup karena
+     * bank soalnya memang dibagi (Fix 93). Soal identik yang sengaja digabung
+     * Fix 82 tetap dipertahankan lewat sidik jari isi soal.
      *
      * @param array<int, array<string, mixed>> $pool
      * @return array<int, array<string, mixed>>
@@ -168,13 +170,15 @@ final class ExamService
         $classStmt = $this->db->prepare('SELECT class_id FROM students WHERE id = ?');
         $classStmt->execute([$studentId]);
         $classId = (int)($classStmt->fetchColumn() ?: 0);
+        $classScope = $this->parallelClassIds($classId);
 
+        $placeholders = implode(',', array_fill(0, count($classScope), '?'));
         $ownStmt = $this->db->prepare(
-            'SELECT id, question_type, question_text, default_points
+            "SELECT id, question_type, question_text, default_points
              FROM questions
-             WHERE subject_id = ? AND is_active = 1 AND (class_id IS NULL OR class_id = 0 OR class_id = ?)'
+             WHERE subject_id = ? AND is_active = 1 AND (class_id IS NULL OR class_id = 0 OR class_id IN ({$placeholders}))"
         );
-        $ownStmt->execute([$subjectId, $classId]);
+        $ownStmt->execute([$subjectId, ...$classScope]);
         $ownRows = $ownStmt->fetchAll(PDO::FETCH_ASSOC);
         $ownOptions = QuestionFingerprint::optionsByQuestion(
             $this->db,
@@ -193,7 +197,7 @@ final class ExamService
         foreach ($pool as $item) {
             $questionId = (int)$item['question_id'];
             $questionClass = (int)($item['class_id'] ?? 0);
-            if ($questionClass === 0 || $questionClass === $classId) {
+            if ($questionClass === 0 || in_array($questionClass, $classScope, true)) {
                 $filtered[] = $item;
                 continue;
             }
@@ -203,6 +207,30 @@ final class ExamService
         }
 
         return $filtered;
+    }
+
+    /**
+     * Lingkup kelas siswa: kelas itu sendiri ditambah seluruh rombel sejajar
+     * pada jenjang dan tahun ajaran yang sama.
+     *
+     * @return array<int, int>
+     */
+    private function parallelClassIds(int $classId): array
+    {
+        if ($classId <= 0) {
+            return [0];
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT c2.id
+             FROM classes c1
+             JOIN classes c2 ON c2.grade_level = c1.grade_level AND c2.academic_year = c1.academic_year
+             WHERE c1.id = ? AND c1.grade_level > 0 AND c1.academic_year <> ''"
+        );
+        $stmt->execute([$classId]);
+        $ids = array_values(array_unique(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))));
+
+        return $ids === [] ? [$classId] : $ids;
     }
 
     public function sessionState(int $sessionId, int $studentId): array
