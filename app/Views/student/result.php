@@ -9,8 +9,15 @@
 $title = 'Ringkasan Hasil Ujian';
 $studentName = $user['name'] ?? 'Siswa';
 $isSubmitted = ($summary['status'] === 'submitted');
-$showResult = ((int)$summary['show_result'] === 1);
+$isCancelled = ($summary['status'] === 'cancelled');
+$showResult = !$isCancelled && ((int)$summary['show_result'] === 1);
 $hasScore = $showResult && $summary['score'] !== null;
+$cancelReason = null;
+if ($isCancelled && !empty($summary['proctor_notes'])) {
+    if (preg_match_all('/\[Dibatalkan\]:\s*(.+)/u', (string)$summary['proctor_notes'], $matches) && $matches[1] !== []) {
+        $cancelReason = trim((string)end($matches[1]));
+    }
+}
 
 ob_start();
 ?>
@@ -29,9 +36,16 @@ ob_start();
 </div>
 
 <div class="result-hero">
-    <span class="eyebrow"><?= $isSubmitted ? 'Ujian Selesai' : 'Waktu Ujian Berakhir' ?></span>
+    <span class="eyebrow"><?= $isCancelled ? 'Sesi Dibatalkan Pengawas' : ($isSubmitted ? 'Ujian Selesai' : 'Waktu Ujian Berakhir') ?></span>
 
-    <?php if ($hasScore): ?>
+    <?php if ($isCancelled): ?>
+        <h2 style="font-size:26px;font-weight:800;margin:16px 0 8px;letter-spacing:-0.02em;">Sesi Ujian Dihentikan</h2>
+        <p>Pengawas menghentikan sesi ujian ini. Jawaban yang sudah tersimpan tetap aman di server sekolah.</p>
+        <?php if ($cancelReason !== null && $cancelReason !== ''): ?>
+            <p style="margin-top:12px;">Alasan: <strong><?= htmlspecialchars($cancelReason, ENT_QUOTES, 'UTF-8') ?></strong></p>
+        <?php endif; ?>
+        <p style="margin-top:12px;">Hubungi pengawas bila Anda diizinkan melanjutkan ujian.</p>
+    <?php elseif ($hasScore): ?>
         <div class="score">
             <?= number_format((float)$summary['score'], 2) ?>
             <small>/ <?= number_format((float)$summary['max_score'], 2) ?></small>
@@ -42,10 +56,12 @@ ob_start();
         <p>Nilai dan pembahasan ujian ini belum dirilis atau sedang dalam proses rekapitulasi oleh dewan guru.</p>
     <?php endif; ?>
 
-    <p style="margin-top:12px;">
-        Terima kasih, <strong><?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?></strong>.
-        Seluruh jawaban Anda telah tersimpan secara permanen di server sekolah.
-    </p>
+    <?php if (!$isCancelled): ?>
+        <p style="margin-top:12px;">
+            Terima kasih, <strong><?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?></strong>.
+            Seluruh jawaban Anda telah tersimpan secara permanen di server sekolah.
+        </p>
+    <?php endif; ?>
 
     <?php if ($hasScore): ?>
         <div style="margin-top:18px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgb(255 255 255 / 14%);font-size:13px;font-weight:600;">
@@ -92,8 +108,8 @@ ob_start();
 
 <div class="settings-card" style="display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;">
     <div>
-        <h2 style="font-size:16px;margin-bottom:4px;">Ujian Telah Ditutup</h2>
-        <p class="muted" style="margin:0;font-size:13px;">Anda dapat melihat kembali riwayat ujian dan nilai yang telah dirilis.</p>
+        <h2 style="font-size:16px;margin-bottom:4px;"><?= $isCancelled ? 'Sesi Telah Dibatalkan' : 'Ujian Telah Ditutup' ?></h2>
+        <p class="muted" style="margin:0;font-size:13px;"><?= $isCancelled ? 'Sesi ini tidak dapat dilanjutkan tanpa persetujuan pengawas.' : 'Anda dapat melihat kembali riwayat ujian dan nilai yang telah dirilis.' ?></p>
     </div>
     <div class="flex gap-1 flex-wrap">
         <a href="/student/history" class="btn btn-secondary">Lihat Riwayat</a>

@@ -317,20 +317,46 @@ ob_start();
     </div>
 </div>
 
+<div id="modalLocked" class="modal-backdrop" data-locked>
+    <div class="modal is-sm">
+        <div class="modal-header">
+            <h3>Sesi Ujian Dikunci Pengawas</h3>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" style="font-size:13px;">Sesi ujian Anda telah dihentikan oleh pengawas. Anda tidak dapat menyimpan jawaban lagi.</div>
+            <p style="font-size:13.5px;color:var(--ink-700);">Jawaban yang sudah tersimpan tetap aman di server sekolah. Hubungi pengawas bila Anda diizinkan melanjutkan.</p>
+            <p style="font-size:12.5px;color:var(--ink-500);">Halaman ini akan dialihkan ke ringkasan ujian...</p>
+        </div>
+    </div>
+</div>
+
 <script>
     const appEl = document.getElementById('examContainer');
     const sessionId = appEl.dataset.sessionId;
     const csrfToken = appEl.dataset.csrf;
+    let isSubmitting = false;
+    let isLocked = false;
     function redirectAfterForcedLogout(res) {
         if (res.status !== 401) return false;
         window.location.href = '/login?next=' + encodeURIComponent('/student/exam/' + sessionId);
         return true;
     }
+    // Sesi dibatalkan pengawas: hentikan pengerjaan dan beri tahu siswa sebelum
+    // dialihkan ke ringkasan. Tanpa ini siswa hanya terlempar tanpa penjelasan.
+    function lockExamSession() {
+        if (isLocked) return;
+        isLocked = true;
+        isSubmitting = true;
+        try { localStorage.removeItem(storageKey); } catch (_) {}
+        openModal('modalLocked');
+        setTimeout(function () {
+            window.location.href = `/student/exam/${sessionId}/result`;
+        }, 3000);
+    }
     let remainingSeconds = parseInt(appEl.dataset.remaining, 10);
     let serverSyncEpoch = Date.now();
     let currentIndex = 0;
     const totalQuestions = <?= $totalQuestions ?>;
-    let isSubmitting = false;
     let essayDebounceTimer = null;
 
     // Offline queue (tahan koneksi putus): jawaban tertahan disimpan di localStorage
@@ -383,6 +409,7 @@ ob_start();
 
     // Sync with server state every 30 seconds
     async function syncServerState() {
+        if (isLocked) return;
         try {
             const res = await fetch(`/api/sessions/${sessionId}/state`, {
                 headers: { 'Cache-Control': 'no-store' }
@@ -394,6 +421,10 @@ ob_start();
                 serverSyncEpoch = Date.now();
                 // Sinkronisasi berhasil: koneksi pulih bila sebelumnya dianggap putus
                 if (offlineSince !== null) setOffline(false);
+                if (data.state.status === 'cancelled') {
+                    lockExamSession();
+                    return;
+                }
                 if (data.state.status !== 'in_progress') {
                     window.location.href = `/student/exam/${sessionId}/result`;
                 }
@@ -402,7 +433,7 @@ ob_start();
             // Network glitch; keep local countdown going
         }
     }
-    setInterval(syncServerState, 30000);
+    setInterval(syncServerState, 15000);
 
     // Navigation between questions
     function navigateQuestion(idx) {
@@ -435,6 +466,7 @@ ob_start();
 
     // Send Answer with Offline/Retry Queue
     async function sendAnswerPayload(payload) {
+        if (isLocked) return null;
         setSaveStatus('saving');
         const sqId = payload.session_question_id;
         if (sqId) { buffer[sqId] = payload; persistBuffer(); }
@@ -450,6 +482,14 @@ ob_start();
             const data = await res.json();
             if (redirectAfterForcedLogout(res)) return null;
             if (!res.ok) {
+                if (res.status === 409) {
+                    // Sesi tidak aktif (mis. dikunci pengawas): cek status terbaru
+                    // agar siswa langsung melihat alasan, bukan retry tanpa henti.
+                    await syncServerState();
+                    const inactive = new Error(data.message || 'Sesi ujian tidak aktif.');
+                    inactive.sessionInactive = true;
+                    throw inactive;
+                }
                 throw new Error(data.message || 'Gagal menyimpan.');
             }
             if (sqId) { delete buffer[sqId]; persistBuffer(); }
@@ -457,6 +497,9 @@ ob_start();
             return data;
         } catch (err) {
             setSaveStatus('error', err.message);
+            if (err.sessionInactive || isLocked) {
+                throw err;
+            }
             setOffline(true);
             scheduleQueueFlush();
             throw err;
@@ -682,9 +725,12 @@ ob_start();
         }
     });
     // Tampilan awal: minta siswa masuk fullscreen melalui gerakan klik (syarat browser)
-    if (!isFullscreen()) openModal('modalFullscreen');
-    // Kamera pengawas dimulai segera bila diaktifkan (izin kamera muncul sekali)
-    initProctorCamera();
+    // dan mulai kamera pengawas. app.js dimuat setelah konten ini, jadi tunggu
+    // halaman selesai dimuat agar helper openModal() sudah tersedia.
+    window.addEventListener('load', () => {
+        if (!isFullscreen()) openModal('modalFullscreen');
+        initProctorCamera();
+    });
 
     // === Peringatan modal saat pindah tab/aplikasi ===
     let pendingTabWarning = false;
@@ -696,6 +742,10 @@ ob_start();
             pendingTabWarning = false;
             document.getElementById('tabWarningCount').textContent = lastWarningCount;
             openModal('modalTabWarning');
+        } else {
+            // Kembali ke tab: cek status sesi segera agar pembatalan pengawas
+            // langsung terlihat tanpa menunggu interval berikutnya.
+            syncServerState();
         }
     });
 
@@ -888,7 +938,7 @@ ob_start();
     }
 
     async function submitFinishExam() {
-        if (isSubmitting) return;
+        if (isSubmitting || isLocked) return;
         isSubmitting = true;
         const btn = document.getElementById('btnConfirmFinish');
         btn.disabled = true;
@@ -930,7 +980,7 @@ ob_start();
     }
 
     async function autoSubmitExpired() {
-        if (isSubmitting) return;
+        if (isSubmitting || isLocked) return;
         isSubmitting = true;
         try {
             const res = await fetch(`/api/sessions/${sessionId}/finish`, {

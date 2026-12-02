@@ -286,7 +286,16 @@ final class MonitoringService
             throw new HttpException(409, 'Hanya sesi yang sedang berjalan yang dapat diterminasi.');
         }
 
-        $upd = $this->db->prepare("UPDATE exam_sessions SET status = 'cancelled', proctor_notes = CONCAT(COALESCE(proctor_notes, ''), '\n[Dibatalkan]: ', ?), updated_at = NOW() WHERE id = ?");
+        // Ikatan perangkat dilepas agar sesi yang dibuka kembali oleh pengawas bisa
+        // dilanjutkan dari perangkat lain tanpa terhalang device_hash lama.
+        $upd = $this->db->prepare(
+            "UPDATE exam_sessions
+             SET status = 'cancelled',
+                 device_hash = NULL,
+                 proctor_notes = CONCAT(COALESCE(proctor_notes, ''), '\n[Dibatalkan]: ', ?),
+                 updated_at = NOW()
+             WHERE id = ?"
+        );
         $upd->execute([$reason, $sessionId]);
 
         $this->audit->log('monitoring.terminate_session', 'exam_sessions', $sessionId, [

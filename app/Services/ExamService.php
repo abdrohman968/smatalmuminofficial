@@ -59,6 +59,19 @@ final class ExamService
                 }
             }
 
+            // Sesi yang dibatalkan pengawas mengunci siswa: jangan buat sesi baru
+            // diam-diam. Pengawas harus membuka kembali sesi tersebut (Buka Sesi)
+            // atau mereset paksa agar siswa dapat melanjutkan.
+            $latest = null;
+            foreach ($sessions as $session) {
+                if ($latest === null || (int)$session['id'] > (int)$latest['id']) {
+                    $latest = $session;
+                }
+            }
+            if ($latest !== null && $latest['status'] === 'cancelled') {
+                throw new HttpException(409, 'Sesi ujian Anda telah dibatalkan pengawas. Hubungi pengawas untuk membuka kembali sesi.');
+            }
+
             // Lock ujian hanya pada jalur pembuatan sesi baru. Resume in_progress
             // tidak mengunci ujian sehingga siswa lain tidak terserialisasi.
             $examLock = $this->db->prepare('SELECT id FROM exams WHERE id = ? FOR UPDATE');
@@ -75,7 +88,7 @@ final class ExamService
             }
 
             // Batas percobaan: sesi selesai (submitted/expired) dihitung sebagai 1 percobaan.
-            // Sesi cancelled tidak dihitung - pengawas membatalkan, siswa boleh mulai lagi.
+            // Sesi cancelled sudah ditolak di atas sampai pengawas membukanya kembali.
             $finished = 0;
             foreach ($sessions as $session) {
                 if (in_array($session['status'], ['submitted', 'expired'], true)) {
@@ -615,7 +628,7 @@ final class ExamService
     public function getResultSummary(int $sessionId, int $studentId): array    {
         $stmt = $this->db->prepare(
             "SELECT s.id, s.exam_id, s.status, s.started_at, s.submitted_at, s.score, s.max_score,
-                    s.correct_count, s.answered_count,
+                    s.correct_count, s.answered_count, s.proctor_notes,
                     e.title AS exam_title, e.instructions, e.duration_minutes, e.show_result, e.show_explanation,
                     sub.name AS subject_name, sub.code AS subject_code,
                     (SELECT COUNT(*) FROM exam_session_questions sq WHERE sq.session_id = s.id) AS total_questions

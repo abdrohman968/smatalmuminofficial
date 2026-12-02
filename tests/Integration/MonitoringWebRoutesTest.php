@@ -198,6 +198,58 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringContainsString('participantTableBody', $output);
     }
 
+    public function testMainMonitoringPageOwnsSessionActionsAndSpecialModals(): void
+    {
+        $studentName = (string)$this->db->query(
+            "SELECT u.full_name FROM exam_sessions s
+             JOIN students st ON st.id = s.student_id
+             JOIN users u ON u.id = st.user_id
+             WHERE s.id = {$this->sessionId}"
+        )->fetchColumn();
+
+        ob_start();
+        $this->router->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring?search=' . urlencode($studentName)],
+            ['search' => $studentName]
+        ));
+        $output = (string)ob_get_clean();
+
+        $this->assertStringContainsString('Batalkan Sesi', $output);
+        $this->assertStringContainsString('Kronologi Integritas', $output);
+        $this->assertStringContainsString('Kamera Pengawas', $output);
+        $this->assertStringContainsString('id="integrityModal"', $output);
+        $this->assertStringContainsString('id="cameraModal"', $output);
+        $this->assertStringContainsString('openTerminateModal(', $output);
+    }
+
+    public function testCancelledSessionShowsLockedResultPageForStudent(): void
+    {
+        $userId = $this->sessionUserId();
+        $this->db->prepare(
+            "UPDATE exam_sessions SET status = 'cancelled', proctor_notes = '[Dibatalkan]: Terindikasi kecurangan' WHERE id = ?"
+        )->execute([$this->sessionId]);
+
+        $_SESSION['user'] = [
+            'id' => $userId,
+            'username' => 'siswa-cancelled',
+            'name' => 'Siswa Dibatalkan',
+            'role' => 'student',
+            'login_marker' => null,
+        ];
+        $_SESSION['last_activity'] = time();
+
+        ob_start();
+        $this->router->dispatch(new Request(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/student/exam/{$this->sessionId}/result"]
+        ));
+        $output = (string)ob_get_clean();
+
+        $this->assertStringContainsString('Sesi Dibatalkan Pengawas', $output);
+        $this->assertStringContainsString('Sesi Ujian Dihentikan', $output);
+        $this->assertStringContainsString('Terindikasi kecurangan', $output);
+        $this->assertStringNotContainsString('Jawaban Terkirim', $output);
+    }
+
     public function testExamMonitoringDetailMarksMonitoringMenuActiveAndRendersEventsSafely(): void
     {
         ob_start();
@@ -212,6 +264,13 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('tr.innerHTML', $source);
         $this->assertStringContainsString('appendIntegrityCell', $source);
         $this->assertStringContainsString('target.textContent', $source);
+        // Aksi sesi dipusatkan di halaman utama Monitoring; live view tidak
+        // boleh menduplikasi tombol reset/tambah waktu/batalkan/kamera.
+        $this->assertStringNotContainsString('openTerminateModal', $source);
+        $this->assertStringNotContainsString('openAddTimeModal', $source);
+        $this->assertStringNotContainsString('openResetLoginModal', $source);
+        $this->assertStringNotContainsString('openHardResetModal', $source);
+        $this->assertStringNotContainsString('openCameraModal', $source);
     }
 
     public function testMonitoringEncodesParticipantNameAsJsLiteral(): void
@@ -232,7 +291,10 @@ final class MonitoringWebRoutesTest extends TestCase
 
         try {
             ob_start();
-            $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/monitoring"]);
+            $request = new Request(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/monitoring?search=' . urlencode($specialName)],
+                ['search' => $specialName]
+            );
             $this->router->dispatch($request);
             $output = (string)ob_get_clean();
 

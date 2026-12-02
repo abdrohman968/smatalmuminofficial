@@ -96,15 +96,9 @@ ob_start();
                                             </button>
                                         <?php endif; ?>
                                     <?php elseif ($status === 'cancelled'): ?>
-                                        <?php if ($remedialAvailable): ?>
-                                            <button type="button" class="icon-link" data-tip="Mulai ulang setelah sesi dibatalkan" aria-label="Mulai ulang" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-                                            </button>
-                                        <?php else: ?>
-                                            <span class="icon-link neutral is-disabled" data-tip="Hubungi pengawas untuk melanjutkan" aria-label="Sesi dibatalkan pengawas">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                                            </span>
-                                        <?php endif; ?>
+                                        <span class="icon-link neutral is-disabled" data-tip="Sesi dibatalkan pengawas. Hubungi pengawas untuk melanjutkan." aria-label="Sesi dibatalkan pengawas">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                                        </span>
                                     <?php elseif (!$isUpcoming && !$isExpired): ?>
                                         <button type="button" class="icon-link" data-tip="Mulai ujian" aria-label="Mulai ujian" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 5 4-5 4Z"/></svg>

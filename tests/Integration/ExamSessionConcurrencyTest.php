@@ -363,15 +363,29 @@ final class ExamSessionConcurrencyTest extends TestCase
         }
     }
 
-    public function testCancelledSessionDoesNotCountTowardAttempts(): void
+    public function testCancelledSessionBlocksRestartUntilProctorReopens(): void
     {
         $f = $this->createFixture('macan', 1);
         $s = $this->examService->startOrResume($f['studentId'], $f['examId'], $f['token'], '127.0.0.1', 'UA-A');
         $this->db->prepare("UPDATE exam_sessions SET status='cancelled' WHERE id=?")->execute([$s['id']]);
 
         $token2 = $this->tokenService->issue($f['examId'], (int)$this->db->query("SELECT id FROM users WHERE role='admin' LIMIT 1")->fetchColumn());
+
+        // Sesi cancelled tidak dihitung sebagai percobaan, tetapi juga tidak boleh
+        // langsung dimulai ulang tanpa persetujuan pengawas.
+        try {
+            $this->examService->startOrResume($f['studentId'], $f['examId'], $token2, '127.0.0.1', 'UA-A');
+            $this->fail('Sesi cancelled harus menolak start baru sampai pengawas membukanya.');
+        } catch (HttpException $e) {
+            $this->assertSame(409, $e->statusCode);
+            $this->assertStringContainsString('dibatalkan pengawas', $e->getMessage());
+        }
+
+        // Pengawas membuka kembali sesi yang sama (Buka Sesi): siswa melanjutkan
+        // dari sesi lama, bukan membuat sesi baru.
+        $this->db->prepare("UPDATE exam_sessions SET status='in_progress', ends_at=DATE_ADD(NOW(), INTERVAL 60 MINUTE) WHERE id=?")->execute([$s['id']]);
         $s2 = $this->examService->startOrResume($f['studentId'], $f['examId'], $token2, '127.0.0.1', 'UA-A');
-        $this->assertNotSame($s['id'], $s2['id']);
+        $this->assertSame($s['id'], $s2['id']);
         $this->assertSame('in_progress', $s2['status']);
     }
 

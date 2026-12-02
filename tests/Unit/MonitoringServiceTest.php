@@ -118,11 +118,13 @@ final class MonitoringServiceTest extends TestCase
 
     public function testTerminatesSessionWithProctorNotes(): void
     {
+        $this->db->prepare("UPDATE exam_sessions SET device_hash = 'device-lama' WHERE id = ?")->execute([$this->sessionId]);
         $this->service->terminateSession($this->sessionId, $this->adminId, 'Siswa melanggar tata tertib ruangan');
 
-        $session = $this->db->query("SELECT status, proctor_notes FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
+        $session = $this->db->query("SELECT status, proctor_notes, device_hash FROM exam_sessions WHERE id = {$this->sessionId}")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('cancelled', $session['status']);
         $this->assertStringContainsString('Siswa melanggar tata tertib ruangan', $session['proctor_notes']);
+        $this->assertNull($session['device_hash'], 'Pembatalan harus melepas ikatan perangkat agar sesi bisa dibuka kembali.');
     }
 
     public function testResetsSessionReactivatesAndKeepsAnswers(): void

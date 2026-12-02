@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (416 tests, 2319 assertions).
+Status: Selesai, seluruh suite pengujian lulus (441 tests, 2415 assertions).
 
 Indeks ini adalah satu-satunya daftar fix. Catatan per-fix sudah dikonsolidasikan
 ke [ARSIP-FIX.md](ARSIP-FIX.md); invariant yang masih mengikat ada di
@@ -114,6 +114,7 @@ perbaikan kini tersimpan ringkas di `ARSIP-FIX.md`, bukan lagi satu file per fix
 | 100 | [100](ARSIP-FIX.md#fix-100) | Peserta telat masuk hanya dapat sisa jendela karena durasi dipotong `closes_at`; kini Waktu Tutup hanya batas memulai dan durasi selalu penuh. Sesi `expired` bisa dibuka kembali lewat Tambah Waktu (jawaban tetap, nilai dihitung ulang), dan reset/reset login/reset semua tetap bekerja setelah jendela tutup tanpa cap `closes_at`. | `ExamService.php`, `MonitoringService.php`, `MonitoringController.php`, `monitoring/index.php`, `monitoring/show.php`, tes |
 | 101 | [101](ARSIP-FIX.md#fix-101) | Toleransi keterlambatan per jadwal: siswa boleh mulai setelah Waktu Tutup sampai batas toleransi (default 15 menit, dapat diatur 0-60) dan tetap mendapat durasi penuh. Toleransi ikut menentukan status "Berakhir" di daftar ujian siswa. Ujian terbit boleh menambah toleransi, tidak boleh menguranginya. Wajib migrasi kolom `exams.late_tolerance_minutes`. Terdeploy 2 Des 2026. | `ExamService.php`, `ExamController.php`, `ExamRepository.php`, `StudentExamController.php`, form/daftar ujian, migrasi, tes |
 | 102 | [102](ARSIP-FIX.md#fix-102) | Form Buat/Edit Jadwal: empat field jadwal (Waktu Buka, Waktu Tutup, Durasi, Toleransi) dirapatkan menjadi satu baris 4 kolom tanpa baris setengah kosong; hint toleransi dipindah ke bawah panel penuh. Kolom Batas Integritas + Kelas Peserta disederhanakan (grid 2 kolom 50/50, kelas flex-wrap) agar tidak ada item yang turun ke baris baru. Berlaku di modal 760px maupun halaman create/edit, turun ke 2 kolom di 760px dan 1 kolom di 600px. Cache-buster `20261202a`. | `_form_fields.php`, `app.css`, layouts, tes |
+| 103 | [103](ARSIP-FIX.md#fix-103) | Monitoring: "Batalkan Sesi" kini benar-benar mengunci (device_hash dilepas, siswa tidak bisa membuat sesi baru sampai pengawas memilih Buka Sesi), halaman ujian menampilkan modal dikunci lalu dialihkan, dan halaman hasil menampilkan status Dibatalkan beserta alasannya. Aksi sesi dipusatkan di halaman utama Monitoring; modal Kronologi Integritas dan Kamera Pengawas ditambahkan di sana, sedangkan Live Monitoring tidak lagi menduplikasi tombol aksi. Sinkronisasi status 30→15 detik + cek saat kembali ke tab, dan bug `openModal` sebelum `app.js` termuat diperbaiki. Tanpa migrasi. | `MonitoringService.php`, `ExamService.php`, views siswa, `monitoring/index.php`, `monitoring/show.php`, tes |
 
 ## Tes Baru (tambahan 27-30 November 2026, termasuk audit lanjutan `27`, audit Manajemen Soal `28`, dan audit Monitoring `44`)
 

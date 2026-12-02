@@ -120,7 +120,14 @@ ob_start();
                         $sessionId = (int)($r['session_id'] ?? 0);
                         $hasSession = $sessionId > 0;
                         $status = (string)($r['session_status'] ?? '');
-                        $studentNameJs = htmlspecialchars(addslashes((string)$r['full_name']), ENT_QUOTES, 'UTF-8');
+                        $studentNameJs = htmlspecialchars(
+                            json_encode(
+                                (string)$r['full_name'],
+                                JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                            ),
+                            ENT_QUOTES,
+                            'UTF-8'
+                        );
                         $studentNameEsc = htmlspecialchars((string)$r['full_name'], ENT_QUOTES, 'UTF-8');
                         $answered = (int)($r['answered_count'] ?? 0);
                         $totalQ = (int)($r['exam_total_questions'] ?? 0);
@@ -182,7 +189,9 @@ ob_start();
                                 <?php if (!$hasSession): ?>
                                     <span class="cell-muted">-</span>
                                 <?php elseif ($warnings > 0): ?>
-                                    <span class="badge badge-warning"><?= $warnings ?> Peringatan</span>
+                                    <button type="button" class="badge badge-warning badge-as-action" onclick="openIntegrityModal(<?= $sessionId ?>)" title="Lihat kronologi kejadian">
+                                        <?= $warnings ?> Peringatan
+                                    </button>
                                 <?php else: ?>
                                     <span class="badge badge-success">Aman</span>
                                 <?php endif; ?>
@@ -200,25 +209,33 @@ ob_start();
                                                     Pantau Ujian
                                                 </a>
                                             <?php endif; ?>
-                                            <button type="button" class="menu-item" <?= $status !== 'submitted' ? '' : 'disabled' ?> onclick="openResetLoginModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                            <button type="button" class="menu-item" onclick="openCameraModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8.5-6 3.5 6 3.5v-7Z"/></svg>
+                                                Kamera Pengawas
+                                            </button>
+                                            <button type="button" class="menu-item" onclick="openIntegrityModal(<?= $sessionId ?>)">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v6c0 4.5 3.4 7.6 8 9 4.6-1.4 8-4.5 8-9V6l-8-3Z"/><path d="M12 8v4M12 16h.01"/></svg>
+                                                Kronologi Integritas
+                                            </button>
+                                            <button type="button" class="menu-item" <?= $status !== 'submitted' ? '' : 'disabled' ?> onclick="openResetLoginModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
                                                 Reset Login
                                             </button>
-                                            <button type="button" class="menu-item danger" onclick="openHardResetModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                            <button type="button" class="menu-item danger" onclick="openHardResetModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
                                                 Reset Paksa
                                             </button>
-                                            <button type="button" class="menu-item" <?= in_array($status, ['in_progress', 'expired'], true) ? '' : 'disabled' ?> onclick="openAddTimeModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                            <button type="button" class="menu-item" <?= in_array($status, ['in_progress', 'expired'], true) ? '' : 'disabled' ?> onclick="openAddTimeModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                                                 Tambah Waktu
                                             </button>
                                             <?php if ($status === 'in_progress'): ?>
-                                                <button type="button" class="menu-item danger" onclick="openTerminateModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                                <button type="button" class="menu-item danger" onclick="openTerminateModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                                                    Kunci Sesi
+                                                    Batalkan Sesi
                                                 </button>
                                             <?php elseif (in_array($status, ['expired', 'cancelled'], true)): ?>
-                                                <button type="button" class="menu-item" onclick="openResetModal(<?= $sessionId ?>, '<?= $studentNameJs ?>')">
+                                                <button type="button" class="menu-item" onclick="openResetModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
                                                     Buka Sesi
                                                 </button>
@@ -362,9 +379,9 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
 <div id="modalTerminate" class="modal-backdrop">
     <div class="dialog-card">
         <div class="modal-body">
-            <h2 class="dialog-title" style="text-align:left;">Kunci Sesi</h2>
+            <h2 class="dialog-title" style="text-align:left;">Batalkan Sesi</h2>
             <p class="modal-context">Peserta: <strong id="terminateStudentName"></strong></p>
-            <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Sesi dihentikan dan ditandai <strong>Dibatalkan</strong>.</div>
+            <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Sesi langsung dihentikan dan dikunci. Siswa terlempar dari halaman ujian dan tidak dapat melanjutkan sampai Anda memilih <strong>Buka Sesi</strong>.</div>
             <form onsubmit="submitTerminate(event)">
                 <input type="hidden" id="terminateSessionId">
                 <div class="field">
@@ -372,10 +389,61 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                     <textarea id="terminateReason" class="field-input" rows="2" required placeholder="Contoh: terindikasi kecurangan"></textarea>
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
-                    <button type="submit" class="btn btn-danger">Kunci</button>
+                    <button type="submit" class="btn btn-danger">Batalkan Sesi</button>
                     <button type="button" class="btn btn-gray" onclick="closeModal('modalTerminate')">Batal</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div id="integrityModal" class="modal-backdrop">
+    <div class="modal is-lg">
+        <div class="modal-header">
+            <h3>Kronologi Kejadian Browser</h3>
+            <button type="button" class="modal-close" onclick="closeIntegrityModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="integrityLoading" class="integrity-loading">Memuat rincian aktivitas...</div>
+            <div id="integrityContent" style="display:none;">
+                <p class="modal-context">
+                    Peserta: <strong id="integParticipant"></strong> &bull; Ambang batas: <span id="integThreshold"></span>
+                </p>
+                <div class="integrity-scroll">
+                    <table class="integrity-table">
+                        <thead>
+                            <tr>
+                                <th>Waktu</th>
+                                <th>Sinyal</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="integEventsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeIntegrityModal()">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<div id="cameraModal" class="modal-backdrop">
+    <div class="modal is-lg">
+        <div class="modal-header">
+            <h3>Rekaman Kamera Pengawas</h3>
+            <button type="button" class="modal-close" onclick="closeCameraModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="cameraLoading" class="integrity-loading">Memuat rekaman kamera...</div>
+            <div id="cameraContent" style="display:none;">
+                <p class="modal-context">Peserta: <strong id="cameraParticipant"></strong></p>
+                <div id="cameraGrid" class="proctor-grid"></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeCameraModal()">Tutup</button>
         </div>
     </div>
 </div>
@@ -394,6 +462,101 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
     document.addEventListener('click', function () {
         document.querySelectorAll('.menu-wrap.open').forEach(function (w) { w.classList.remove('open'); });
     });
+
+    /* Modal khusus: kronologi integritas & kamera pengawas */
+    function appendIntegrityCell(tr, value, className, asStrong) {
+        const cell = document.createElement('td');
+        if (className && !asStrong) cell.className = className;
+        const target = asStrong ? document.createElement('strong') : cell;
+        if (asStrong) {
+            target.className = className;
+            cell.appendChild(target);
+        }
+        target.textContent = value === null || value === undefined ? '' : String(value);
+        tr.appendChild(cell);
+    }
+
+    async function openIntegrityModal(sessionId) {
+        document.getElementById('integrityLoading').style.display = 'block';
+        document.getElementById('integrityContent').style.display = 'none';
+        document.getElementById('integrityModal').classList.add('open');
+        try {
+            const res = await fetch(`/api/monitoring/sessions/${sessionId}/integrity`);
+            const data = await res.json();
+            if (data.ok && data.data) {
+                const s = data.data.session;
+                const events = data.data.events;
+                document.getElementById('integParticipant').textContent = `${s.full_name} (${s.student_number})`;
+                document.getElementById('integThreshold').textContent = `${s.max_tab_warnings} peringatan maksimal`;
+                const tbody = document.getElementById('integEventsTable');
+                tbody.innerHTML = '';
+                if (events.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="integrity-empty">Tidak ada catatan kejadian.</td></tr>';
+                } else {
+                    events.forEach(function (e) {
+                        const tr = document.createElement('tr');
+                        let detailsStr = '-';
+                        try {
+                            const d = JSON.parse(e.details);
+                            const parts = [];
+                            if (d.visibility) parts.push('Visibility: ' + d.visibility);
+                            if (d.fullscreen !== undefined) parts.push('Fullscreen: ' + (d.fullscreen ? 'Ya' : 'Tidak'));
+                            if (parts.length > 0) detailsStr = parts.join(' ');
+                        } catch (_) {}
+                        appendIntegrityCell(tr, e.occurred_at);
+                        appendIntegrityCell(tr, e.event_type, 'event-type', true);
+                        appendIntegrityCell(tr, detailsStr, 'event-detail');
+                        tbody.appendChild(tr);
+                    });
+                }
+                document.getElementById('integrityLoading').style.display = 'none';
+                document.getElementById('integrityContent').style.display = 'block';
+            }
+        } catch (err) {
+            window.showToast({ variant: 'danger', message: 'Gagal memuat log integritas: ' + err.message });
+            closeIntegrityModal();
+        }
+    }
+    function closeIntegrityModal() { document.getElementById('integrityModal').classList.remove('open'); }
+
+    async function openCameraModal(sessionId, name) {
+        document.getElementById('cameraLoading').style.display = 'block';
+        document.getElementById('cameraContent').style.display = 'none';
+        document.getElementById('cameraModal').classList.add('open');
+        try {
+            const res = await fetch(`/api/monitoring/sessions/${sessionId}/camera`);
+            const data = await res.json();
+            if (data.ok) {
+                document.getElementById('cameraParticipant').textContent = name;
+                const grid = document.getElementById('cameraGrid');
+                grid.innerHTML = '';
+                if (!data.shots || data.shots.length === 0) {
+                    grid.innerHTML = '<div class="proctor-empty">Belum ada rekaman kamera.</div>';
+                } else {
+                    data.shots.forEach(function (s) {
+                        const item = document.createElement('div');
+                        item.className = 'proctor-item';
+                        const img = document.createElement('img');
+                        img.src = `/api/monitoring/sessions/${sessionId}/camera/${s.id}`;
+                        img.loading = 'lazy';
+                        img.alt = 'Snapshot kamera ' + s.taken_at;
+                        const cap = document.createElement('span');
+                        cap.className = 'proctor-caption';
+                        cap.textContent = s.taken_at;
+                        item.appendChild(img);
+                        item.appendChild(cap);
+                        grid.appendChild(item);
+                    });
+                }
+                document.getElementById('cameraLoading').style.display = 'none';
+                document.getElementById('cameraContent').style.display = 'block';
+            }
+        } catch (err) {
+            window.showToast({ variant: 'danger', message: 'Gagal memuat rekaman kamera.' });
+            closeCameraModal();
+        }
+    }
+    function closeCameraModal() { document.getElementById('cameraModal').classList.remove('open'); }
 
     /* Ceklis + aksi massal */
     function updateBulkBar() {

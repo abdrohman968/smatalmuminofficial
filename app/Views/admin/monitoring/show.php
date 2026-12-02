@@ -19,7 +19,7 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
     </div>
     <div class="page-actions">
         <span class="live-chip"><span class="pulse-dot"></span> Auto-Sync 10s</span>
-        <a href="/admin/exams" class="btn btn-secondary">Kembali</a>
+        <a href="/admin/monitoring" class="btn btn-secondary">Kembali ke Monitoring</a>
     </div>
 </div>
 
@@ -108,13 +108,12 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
                     <th style="width:130px;">Progres</th>
                     <th style="width:110px;">Sisa Waktu</th>
                     <th style="width:120px;">Fokus</th>
-                    <th style="width:128px;text-align:right;">Aksi</th>
                 </tr>
             </thead>
             <tbody id="participantTableBody">
                 <?php if (empty($participants)): ?>
                     <tr>
-                        <td colspan="8">
+                        <td colspan="7">
                             <div class="empty-state">
                                 <span class="empty-icon">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
@@ -126,19 +125,6 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
                     </tr>
                 <?php else: ?>
                     <?php foreach ($participants as $p): ?>
-                        <?php
-                        // Nama peserta dipakai sebagai argumen literal JavaScript. JSON encoding
-                        // menangani kutip, backslash, dan newline dengan aman; htmlspecialchars
-                        // menjaga atribut HTML tetap utuh.
-                        $jsName = htmlspecialchars(
-                            json_encode(
-                                (string)$p['full_name'],
-                                JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-                            ),
-                            ENT_QUOTES,
-                            'UTF-8'
-                        );
-                        ?>
                         <tr id="row-student-<?= (int)$p['student_id'] ?>">
                             <td>
                                 <div class="cell-title"><?= htmlspecialchars((string)$p['student_number'], ENT_QUOTES, 'UTF-8') ?></div>
@@ -199,41 +185,6 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
-                                <div class="row-actions">
-                                    <?php if ($p['session_id']): ?>
-                                        <button type="button" class="icon-link" data-tip="Kamera pengawas" aria-label="Kamera pengawas" onclick="openCameraModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8.5-6 3.5 6 3.5v-7Z"/></svg>
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if ($p['session_id'] && $p['session_status'] !== 'submitted'): ?>
-                                        <button type="button" class="icon-link neutral" data-tip="Reset login" aria-label="Reset login" onclick="openResetLoginModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if ($p['session_id']): ?>
-                                        <button type="button" class="icon-link danger" data-tip="Reset paksa" aria-label="Reset paksa" onclick="openHardResetModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if (in_array($p['session_status'], ['in_progress', 'expired'], true)): ?>
-                                        <button type="button" class="icon-link neutral" data-tip="Tambah waktu" aria-label="Tambah waktu" onclick="openAddTimeModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M17.5 3.5 20 6"/></svg>
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if ($p['session_status'] === 'in_progress'): ?>
-                                        <button type="button" class="icon-link danger" data-tip="Batalkan sesi" aria-label="Batalkan sesi" onclick="openTerminateModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
-                                        </button>
-                                    <?php elseif (in_array($p['session_status'], ['expired', 'cancelled'], true)): ?>
-                                        <button type="button" class="icon-link neutral" data-tip="Reset sesi" aria-label="Reset sesi" onclick="openResetModal(<?= (int)$p['session_id'] ?>, <?= $jsName ?>)">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-                                        </button>
-                                    <?php else: ?>
-                                        <span class="cell-muted">Belum Aktif</span>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -288,152 +239,8 @@ $totalQuestions = max(1, (int)$exam['total_questions']);
     </div>
 </div>
 
-<div id="cameraModal" class="modal-backdrop">
-    <div class="modal is-lg">
-        <div class="modal-header">
-            <h3>Rekaman Kamera Pengawas</h3>
-            <button type="button" class="modal-close" onclick="closeCameraModal()">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div id="cameraLoading" class="integrity-loading">Memuat rekaman kamera...</div>
-            <div id="cameraContent" style="display:none;">
-                <p class="modal-context">Peserta: <strong id="cameraParticipant"></strong></p>
-                <div id="cameraGrid" class="proctor-grid"></div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeCameraModal()">Tutup</button>
-        </div>
-    </div>
-</div>
-
-<div id="addTimeModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Tambah Waktu Pengerjaan</h3>
-            <button type="button" class="modal-close" onclick="closeAddTimeModal()">&times;</button>
-        </div>
-        <form onsubmit="submitAddTime(event)">
-            <input type="hidden" id="addTimeSessionId">
-            <div class="modal-body">
-                <p class="modal-context">Peserta: <strong id="addTimeStudentName"></strong></p>
-                <p class="modal-context" style="font-size:12.5px;">Jika waktu siswa sudah habis, sesi dibuka kembali dan siswa melanjutkan dari jawaban terakhir.</p>
-                <div class="field">
-                    <label class="field-label" for="addTimeMinutes">Tambahan Menit (1–120)</label>
-                    <input type="number" id="addTimeMinutes" class="form-control" value="15" min="1" max="120" required>
-                </div>
-                <div class="field mb-0">
-                    <label class="field-label" for="addTimeReason">Alasan Penambahan</label>
-                    <textarea id="addTimeReason" class="form-control" rows="2" placeholder="Misal: gangguan listrik / laptop restart" required></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeAddTimeModal()">Batal</button>
-                <button type="submit" class="btn btn-primary">Tambah Waktu</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="terminateModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Batalkan Sesi</h3>
-            <button type="button" class="modal-close" onclick="closeTerminateModal()">&times;</button>
-        </div>
-        <form onsubmit="submitTerminate(event)">
-            <input type="hidden" id="terminateSessionId">
-            <div class="modal-body">
-                <p class="modal-context">Peserta: <strong id="terminateStudentName"></strong></p>
-                <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Sesi dihentikan dan ditandai <strong>Dibatalkan</strong>.</div>
-                <div class="field mb-0">
-                    <label class="field-label" for="terminateReason">Alasan Pembatalan <span style="color:var(--danger)">*</span></label>
-                    <textarea id="terminateReason" class="form-control" rows="3" placeholder="Catatan dan bukti pengawasan..." required></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeTerminateModal()">Batal</button>
-                <button type="submit" class="btn btn-danger">Konfirmasi Pembatalan</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="resetModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Reset Sesi Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeResetModal()">&times;</button>
-        </div>
-        <form onsubmit="submitReset(event)">
-            <input type="hidden" id="resetSessionId">
-            <div class="modal-body">
-                <p class="modal-context">Peserta: <strong id="resetStudentName"></strong></p>
-                <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Jawaban terakhir dipertahankan. Siswa melanjutkan dengan sisa waktu asli; bila sudah habis, durasi dihitung ulang.</div>
-                <div class="field mb-0">
-                    <label class="field-label" for="resetReason">Alasan Reset <span style="color:var(--danger)">*</span></label>
-                    <textarea id="resetReason" class="form-control" rows="2" placeholder="Misal: perangkat rusak total" required></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Batal</button>
-                <button type="submit" class="btn btn-danger">Reset Sesi Sekarang</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="resetLoginModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Reset Login Siswa</h3>
-            <button type="button" class="modal-close" onclick="closeModalById('resetLoginModal')">&times;</button>
-        </div>
-        <form onsubmit="submitResetLogin(event)">
-            <input type="hidden" id="resetLoginSessionId">
-            <div class="modal-body">
-                <p class="modal-context">Peserta: <strong id="resetLoginStudentName"></strong></p>
-                <div class="alert alert-warning" style="font-size:12.5px;margin-bottom:14px;">Siswa langsung dikeluarkan. Jawaban dan nilai tetap tersimpan, dan ujian dapat dilanjutkan setelah login ulang.</div>
-                <div class="field mb-0">
-                    <label class="field-label" for="resetLoginReason">Alasan <span style="color:var(--danger)">*</span></label>
-                    <textarea id="resetLoginReason" class="form-control" rows="2" placeholder="Misal: akun dipakai orang lain" required></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModalById('resetLoginModal')">Batal</button>
-                <button type="submit" class="btn btn-primary">Keluarkan Siswa</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="hardResetModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Reset Paksa Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeModalById('hardResetModal')">&times;</button>
-        </div>
-        <form onsubmit="submitHardReset(event)">
-            <input type="hidden" id="hardResetSessionId">
-            <div class="modal-body">
-                <p class="modal-context">Peserta: <strong id="hardResetStudentName"></strong></p>
-                <div class="alert alert-danger" style="font-size:12.5px;margin-bottom:14px;">Semua jawaban dan nilai dihapus dan dikembalikan ke nol. Siswa tetap dapat mengerjakan lagi sesuai jadwal. Tidak dapat dibatalkan.</div>
-                <div class="field mb-0">
-                    <label class="field-label" for="hardResetReason">Alasan <span style="color:var(--danger)">*</span></label>
-                    <textarea id="hardResetReason" class="form-control" rows="2" placeholder="Misal: soal bocor atau ujian error" required></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModalById('hardResetModal')">Batal</button>
-                <button type="submit" class="btn btn-danger">Reset ke Nol</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <script>
 const examId = <?= (int)$exam['id'] ?>;
-const csrfToken = <?= json_encode($csrf) ?>;
 
 async function pollMonitoring() {
     try {
@@ -506,192 +313,6 @@ async function openIntegrityModal(sessionId) {
 }
 function closeIntegrityModal() { document.getElementById('integrityModal').classList.remove('open'); }
 
-async function openCameraModal(sessionId, name) {
-    document.getElementById('cameraLoading').style.display = 'block';
-    document.getElementById('cameraContent').style.display = 'none';
-    document.getElementById('cameraModal').classList.add('open');
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sessionId}/camera`);
-        const data = await res.json();
-        if (data.ok) {
-            document.getElementById('cameraParticipant').textContent = name;
-            const grid = document.getElementById('cameraGrid');
-            grid.innerHTML = '';
-            if (!data.shots || data.shots.length === 0) {
-                grid.innerHTML = '<div class="proctor-empty">Belum ada rekaman kamera.</div>';
-            } else {
-                data.shots.forEach(function (s) {
-                    const item = document.createElement('div');
-                    item.className = 'proctor-item';
-                    const img = document.createElement('img');
-                    img.src = `/api/monitoring/sessions/${sessionId}/camera/${s.id}`;
-                    img.loading = 'lazy';
-                    img.alt = 'Snapshot kamera ' + s.taken_at;
-                    const cap = document.createElement('span');
-                    cap.className = 'proctor-caption';
-                    cap.textContent = s.taken_at;
-                    item.appendChild(img);
-                    item.appendChild(cap);
-                    grid.appendChild(item);
-                });
-            }
-            document.getElementById('cameraLoading').style.display = 'none';
-            document.getElementById('cameraContent').style.display = 'block';
-        }
-    } catch (err) {
-        window.showToast({ variant: 'danger', message: 'Gagal memuat rekaman kamera.' });
-        closeCameraModal();
-    }
-}
-function closeCameraModal() { document.getElementById('cameraModal').classList.remove('open'); }
-
-function openAddTimeModal(sessionId, name) {
-    document.getElementById('addTimeSessionId').value = sessionId;
-    document.getElementById('addTimeStudentName').textContent = name;
-    document.getElementById('addTimeModal').classList.add('open');
-}
-function closeAddTimeModal() { document.getElementById('addTimeModal').classList.remove('open'); }
-/* Proteksi klik ganda pada aksi destruktif: tombol dinonaktifkan saat fetch berjalan */
-function setModalBusy(e, busy) {
-    const btn = e.target.querySelector('button[type="submit"]');
-    if (!btn) return;
-    if (busy) {
-        btn.disabled = true;
-        btn.dataset.origText = btn.textContent;
-        btn.textContent = 'Memproses...';
-    } else {
-        btn.disabled = false;
-        btn.textContent = btn.dataset.origText || btn.textContent;
-    }
-}
-
-async function submitAddTime(e) {
-    e.preventDefault();
-    setModalBusy(e, true);
-    const sid = document.getElementById('addTimeSessionId').value;
-    const minutes = document.getElementById('addTimeMinutes').value;
-    const reason = document.getElementById('addTimeReason').value;
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sid}/add-time`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-            body: JSON.stringify({ minutes: minutes, reason: reason })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal menambah waktu.');
-        window.showToast({ variant: 'success', message: data.message });
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        setModalBusy(e, false);
-        window.showToast({ variant: 'danger', message: err.message });
-    }
-}
-
-function openTerminateModal(sessionId, name) {
-    document.getElementById('terminateSessionId').value = sessionId;
-    document.getElementById('terminateStudentName').textContent = name;
-    document.getElementById('terminateModal').classList.add('open');
-}
-function closeTerminateModal() { document.getElementById('terminateModal').classList.remove('open'); }
-async function submitTerminate(e) {
-    e.preventDefault();
-    setModalBusy(e, true);
-    const sid = document.getElementById('terminateSessionId').value;
-    const reason = document.getElementById('terminateReason').value;
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sid}/terminate`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-            body: JSON.stringify({ reason: reason })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal membatalkan sesi.');
-        window.showToast({ variant: 'success', message: data.message });
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        setModalBusy(e, false);
-        window.showToast({ variant: 'danger', message: err.message });
-    }
-}
-
-function openResetModal(sessionId, name) {
-    document.getElementById('resetSessionId').value = sessionId;
-    document.getElementById('resetStudentName').textContent = name;
-    document.getElementById('resetModal').classList.add('open');
-}
-function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
-async function submitReset(e) {
-    e.preventDefault();
-    setModalBusy(e, true);
-    const sid = document.getElementById('resetSessionId').value;
-    const reason = document.getElementById('resetReason').value;
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sid}/reset`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-            body: JSON.stringify({ reason: reason })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal mereset sesi.');
-        window.showToast({ variant: 'success', message: data.message });
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        setModalBusy(e, false);
-        window.showToast({ variant: 'danger', message: err.message });
-    }
-}
-
-function closeModalById(id) { document.getElementById(id).classList.remove('open'); }
-function openResetLoginModal(sessionId, name) {
-    document.getElementById('resetLoginSessionId').value = sessionId;
-    document.getElementById('resetLoginStudentName').textContent = name;
-    document.getElementById('resetLoginModal').classList.add('open');
-}
-function openHardResetModal(sessionId, name) {
-    document.getElementById('hardResetSessionId').value = sessionId;
-    document.getElementById('hardResetStudentName').textContent = name;
-    document.getElementById('hardResetModal').classList.add('open');
-}
-async function submitResetLogin(e) {
-    e.preventDefault();
-    setModalBusy(e, true);
-    const sid = document.getElementById('resetLoginSessionId').value;
-    const reason = document.getElementById('resetLoginReason').value;
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sid}/reset-login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-            body: JSON.stringify({ reason: reason })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal mereset login siswa.');
-        window.showToast({ variant: 'success', message: data.message });
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        setModalBusy(e, false);
-        window.showToast({ variant: 'danger', message: err.message });
-    }
-}
-async function submitHardReset(e) {
-    e.preventDefault();
-    setModalBusy(e, true);
-    const sid = document.getElementById('hardResetSessionId').value;
-    const reason = document.getElementById('hardResetReason').value;
-    try {
-        const res = await fetch(`/api/monitoring/sessions/${sid}/reset-hard`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-            body: JSON.stringify({ reason: reason })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal mereset paksa ujian.');
-        window.showToast({ variant: 'success', message: data.message });
-        setTimeout(() => location.reload(), 700);
-    } catch (err) {
-        setModalBusy(e, false);
-        window.showToast({ variant: 'danger', message: err.message });
-    }
-}
 </script>
 
 <?php

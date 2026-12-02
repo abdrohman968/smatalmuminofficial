@@ -12,6 +12,8 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\RateLimiter;
 use App\Services\ExamService;
+use App\Services\MonitoringService;
+use App\Services\AuditService;
 use App\Services\TokenAttemptLimiter;
 use App\Services\TokenService;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -257,7 +259,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         }
     }
 
-    public function testAttemptLimitAllowsRestartAfterCancelledSession(): void
+    public function testCancelledSessionBlocksRestartUntilProctorReopens(): void
     {
         $this->actAsAdmin();
         $f = $this->makeExam('Test Exam Cbt cancelled retry');
@@ -265,6 +267,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
             "INSERT INTO exam_sessions (exam_id, student_id, status, started_at, ends_at) VALUES (?, ?, 'cancelled', NOW(), DATE_ADD(NOW(), INTERVAL 60 MINUTE))"
         );
         $stmt->execute([$f['exam_id'], $f['student_id']]);
+        $cancelledSessionId = (int)$this->db->lastInsertId();
 
         // Token aktif + satu soal di pool agar start bisa diproses penuh
         $this->db->prepare("INSERT INTO exam_tokens (exam_id, token_hash, status, created_by, usage_count) VALUES (?, ?, 'active', ?, 0)")
@@ -278,9 +281,22 @@ final class CbtFeaturesWebRoutesTest extends TestCase
             ->execute([$f['exam_id'], $questionId]);
 
         $service = new ExamService($this->db, new TokenService($this->db));
-        // Sesi cancelled tidak dihitung sebagai percobaan, start kembali diperbolehkan
+
+        // Sesi yang dibatalkan pengawas tidak boleh langsung dimulai ulang.
+        try {
+            $service->startOrResume($f['student_id'], $f['exam_id'], 'ABCD1234', '127.0.0.1', 'ua-test');
+            $this->fail('Sesi cancelled harus menolak start baru sampai pengawas membukanya.');
+        } catch (HttpException $e) {
+            $this->assertSame(409, $e->statusCode);
+            $this->assertStringContainsString('dibatalkan pengawas', $e->getMessage());
+        }
+
+        // Pengawas membuka kembali sesi yang sama; siswa melanjutkan dari jawaban terakhir.
+        (new MonitoringService($this->db, new AuditService($this->db)))
+            ->resetSession($cancelledSessionId, (int)$_SESSION['user']['id'], 'Dibuka kembali oleh pengawas');
         $state = $service->startOrResume($f['student_id'], $f['exam_id'], 'ABCD1234', '127.0.0.1', 'ua-test');
         $this->assertSame('in_progress', $state['status']);
+        $this->assertSame($cancelledSessionId, (int)$state['id']);
     }
 
     public function testTokenGuessingIsRateLimitedOnStudentStartRoute(): void
