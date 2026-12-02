@@ -23,54 +23,6 @@ final class MonitoringController
         private \App\Services\AuditService $audit
     ) {}
 
-    public function show(Request $request, string $examId): void
-    {
-        $user = Auth::requireRole('admin', 'teacher');
-        $id = (int)$examId;
-
-        \App\Services\TeacherScope::assertExamAccess($this->db, $id, (int)$user['id'], (string)$user['role']);
-
-        $summary = $this->monitoring->getExamMonitoringSummary($id);
-
-        $page = max(1, (int)($request->query('page') ?? 1));
-        $search = $request->query('search') ?: null;
-        $status = $request->query('status') ?: null;
-        $flaggedRaw = $request->query('flagged');
-        $flagged = ($flaggedRaw !== null && $flaggedRaw !== '') ? ((int)$flaggedRaw > 0 ? 1 : 0) : null;
-        $classId = ($request->query('class_id') !== null && $request->query('class_id') !== '') ? (int)$request->query('class_id') : null;
-
-        $participants = $this->monitoring->paginateParticipants(
-            $id,
-            $page,
-            15,
-            $search,
-            $status,
-            $flagged,
-            $classId
-        );
-
-        // Fetch assigned classes for filter
-        $clsStmt = $this->db->prepare("SELECT c.id, c.name FROM exam_classes ec JOIN classes c ON c.id = ec.class_id WHERE ec.exam_id = ? ORDER BY c.name ASC");
-        $clsStmt->execute([$id]);
-        $classes = $clsStmt->fetchAll(PDO::FETCH_ASSOC);
-
-        Response::view('admin/monitoring/show', [
-            'user' => $user,
-            'exam' => $summary['exam'],
-            'metrics' => $summary['metrics'],
-            'participants' => $participants['data'],
-            'pagination' => $participants,
-            'classes' => $classes,
-            'filters' => [
-                'search' => $search ?? '',
-                'status' => $status ?? '',
-                'flagged' => $flagged ?? '',
-                'class_id' => $classId ?? '',
-            ],
-            'csrf' => Csrf::token(),
-        ]);
-    }
-
     public function index(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');

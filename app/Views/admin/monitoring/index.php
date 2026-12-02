@@ -203,12 +203,6 @@ ob_start();
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                         </button>
                                         <div class="menu-pop">
-                                            <?php if (!empty($r['exam_id'])): ?>
-                                                <a class="menu-item" href="/admin/exams/<?= (int)$r['exam_id'] ?>/monitoring">
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-                                                    Pantau Ujian
-                                                </a>
-                                            <?php endif; ?>
                                             <button type="button" class="menu-item" onclick="openCameraModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8.5-6 3.5 6 3.5v-7Z"/></svg>
                                                 Kamera Pengawas

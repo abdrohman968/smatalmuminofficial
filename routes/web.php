@@ -320,7 +320,6 @@ $router->post('/admin/monitoring/reset-all', [MonitoringController::class, 'rese
 $router->post('/admin/monitoring/reset-selected', [MonitoringController::class, 'resetSelected'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/monitoring/reset-login-selected', [MonitoringController::class, 'resetLoginSelected'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/monitoring/reset-hard-selected', [MonitoringController::class, 'resetHardSelected'], ['auth', 'role:admin,teacher']);
-$router->get('/admin/exams/{id}/monitoring', [MonitoringController::class, 'show'], ['auth', 'role:admin,teacher']);
 $router->get('/api/monitoring/exams/{id}/poll', [MonitoringController::class, 'poll'], ['auth', 'role:admin,teacher']);
 $router->get('/api/monitoring/sessions/{sessionId}/integrity', [MonitoringController::class, 'integrity'], ['auth', 'role:admin,teacher']);
 $router->get('/api/monitoring/sessions/{sessionId}/camera', [MonitoringController::class, 'camera'], ['auth', 'role:admin,teacher']);

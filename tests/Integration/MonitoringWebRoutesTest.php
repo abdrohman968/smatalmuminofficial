@@ -186,18 +186,6 @@ final class MonitoringWebRoutesTest extends TestCase
         return (array)Response::$lastJsonData;
     }
 
-    public function testRendersLiveMonitoringDashboard(): void
-    {
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/monitoring"]);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertStringContainsString('Live Monitoring:', $output);
-        $this->assertStringContainsString('Sedang Mengerjakan', $output);
-        $this->assertStringContainsString('participantTableBody', $output);
-    }
-
     public function testMainMonitoringPageOwnsSessionActionsAndSpecialModals(): void
     {
         $studentName = (string)$this->db->query(
@@ -220,6 +208,10 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringContainsString('id="integrityModal"', $output);
         $this->assertStringContainsString('id="cameraModal"', $output);
         $this->assertStringContainsString('openTerminateModal(', $output);
+        // Menu "Pantau Ujian" per siswa dihapus: halaman live-nya duplikat
+        // dengan halaman utama Monitoring, dan tautannya menuju semua siswa.
+        $this->assertStringNotContainsString('Pantau Ujian', $output);
+        $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/monitoring"', $output);
     }
 
     public function testCancelledSessionShowsLockedResultPageForStudent(): void
@@ -248,29 +240,6 @@ final class MonitoringWebRoutesTest extends TestCase
         $this->assertStringContainsString('Sesi Ujian Dihentikan', $output);
         $this->assertStringContainsString('Terindikasi kecurangan', $output);
         $this->assertStringNotContainsString('Jawaban Terkirim', $output);
-    }
-
-    public function testExamMonitoringDetailMarksMonitoringMenuActiveAndRendersEventsSafely(): void
-    {
-        ob_start();
-        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/monitoring"]);
-        $this->router->dispatch($request);
-        $output = ob_get_clean();
-
-        $this->assertMatchesRegularExpression('/href="\/admin\/monitoring" class="nav-subitem active"/', $output);
-        $this->assertStringNotContainsString('href="/admin/exams" class="nav-subitem active"', $output);
-
-        $source = (string)file_get_contents(dirname(__DIR__, 2) . '/app/Views/admin/monitoring/show.php');
-        $this->assertStringNotContainsString('tr.innerHTML', $source);
-        $this->assertStringContainsString('appendIntegrityCell', $source);
-        $this->assertStringContainsString('target.textContent', $source);
-        // Aksi sesi dipusatkan di halaman utama Monitoring; live view tidak
-        // boleh menduplikasi tombol reset/tambah waktu/batalkan/kamera.
-        $this->assertStringNotContainsString('openTerminateModal', $source);
-        $this->assertStringNotContainsString('openAddTimeModal', $source);
-        $this->assertStringNotContainsString('openResetLoginModal', $source);
-        $this->assertStringNotContainsString('openHardResetModal', $source);
-        $this->assertStringNotContainsString('openCameraModal', $source);
     }
 
     public function testMonitoringEncodesParticipantNameAsJsLiteral(): void
