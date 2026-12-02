@@ -94,8 +94,25 @@ $examMode = !empty($examMode);
         }
         .student-bottom-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .student-bottom-item.active { background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); color: #fff; box-shadow: 0 6px 16px rgba(15,23,42,0.16); }
-        .student-bottom-item.is-logout { color: #dc2626; }
-        .exam-only-shell { display: block; min-height: 100vh; background: #f8fafc; }
+        .student-bottom-item.is-profile { color: #0f172a; }
+        .student-bottom-profile-wrap { position: relative; display: flex; }
+        .student-bottom-profile-wrap .student-bottom-item { width: 100%; }
+        .student-profile-popover {
+            position: absolute; right: 0; bottom: calc(100% + 12px); min-width: 220px;
+            background: #ffffff; color: #0f172a; border: 1px solid rgba(15,23,42,0.12);
+            border-radius: 16px; padding: 12px; box-shadow: 0 16px 36px rgba(15,23,42,0.18);
+            display: none; z-index: 100;
+        }
+        .student-profile-popover.open { display: block; }
+        .student-profile-popover .pop-label { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+        .student-profile-popover .pop-name { font-size: 14px; font-weight: 800; color: #0f172a; margin: 2px 0 10px; }
+        .student-profile-popover .pop-logout {
+            width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px 12px; border-radius: 10px; border: none; cursor: pointer;
+            background: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 13px;
+        }
+        .student-profile-popover .pop-logout:hover { background: #fecaca; }
+        .exam-only-shell { display: block; min-height: 100vh; background: #f8fafc; color: #0f172a; }
         .exam-only-shell .app-main { margin-left: 0 !important; width: 100% !important; max-width: 100% !important; }
     </style>
 </head>
@@ -121,29 +138,6 @@ $examMode = !empty($examMode);
                 <button type="button" class="icon-btn" data-fullscreen title="Layar penuh" aria-label="Layar penuh">
                     <svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
                 </button>
-                <div class="account" id="accountMenu">
-                    <div class="account-meta">
-                        <span>Peserta</span>
-                        <strong><?= $userName ?></strong>
-                    </div>
-                    <button type="button" class="account-toggle" aria-haspopup="true" aria-expanded="false">
-                        <span class="account-avatar">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-                        </span>
-                        <svg class="account-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-                    </button>
-                    <div class="account-menu" role="menu">
-                        <div class="menu-eyebrow">Identitas</div>
-                        <div class="menu-name"><?= $userName ?></div>
-                        <form method="post" action="/logout" data-confirm="Keluar dari akun ini?" data-confirm-title="Keluar dari Sistem?" data-confirm-ok="Ya, Keluar" data-confirm-danger="false">
-                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                            <button type="submit" class="danger" role="menuitem">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
-                                Keluar Sistem
-                            </button>
-                        </form>
-                    </div>
-                </div>
             </div>
         </header>
         <?php endif; ?>
@@ -167,14 +161,43 @@ $examMode = !empty($examMode);
             <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
             <span>Riwayat</span>
         </a>
-        <form method="post" action="/logout" data-confirm="Keluar dari akun ini?" data-confirm-title="Keluar dari Sistem?" data-confirm-ok="Ya, Keluar" data-confirm-danger="false" style="margin:0;display:contents;">
-            <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-            <button type="submit" class="student-bottom-item is-logout">
-                <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
-                <span>Keluar</span>
+        <div class="student-bottom-profile-wrap" id="studentBottomProfileWrap">
+            <button type="button" class="student-bottom-item is-profile" id="studentProfileBtn" aria-haspopup="true" aria-expanded="false" onclick="toggleStudentProfileMenu(event)">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <span>Profil</span>
             </button>
-        </form>
+            <div class="student-profile-popover" id="studentProfilePopover" role="menu">
+                <div class="pop-label">Peserta Ujian</div>
+                <div class="pop-name"><?= $userName ?></div>
+                <form method="post" action="/logout" data-confirm="Keluar dari akun ini?" data-confirm-title="Keluar dari Sistem?" data-confirm-ok="Ya, Keluar" data-confirm-danger="false" style="margin:0;">
+                    <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="submit" class="pop-logout" role="menuitem">
+                        <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+                        Keluar Sistem
+                    </button>
+                </form>
+            </div>
+        </div>
     </nav>
+    <script>
+    function toggleStudentProfileMenu(e) {
+        e.stopPropagation();
+        const pop = document.getElementById('studentProfilePopover');
+        const btn = document.getElementById('studentProfileBtn');
+        if (!pop || !btn) return;
+        const open = pop.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    document.addEventListener('click', function (e) {
+        const wrap = document.getElementById('studentBottomProfileWrap');
+        const pop = document.getElementById('studentProfilePopover');
+        const btn = document.getElementById('studentProfileBtn');
+        if (wrap && pop && !wrap.contains(e.target)) {
+            pop.classList.remove('open');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    });
+    </script>
     <?php endif; ?>
 </div>
 

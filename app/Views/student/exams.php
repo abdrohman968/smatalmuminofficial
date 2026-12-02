@@ -19,7 +19,7 @@ ob_start();
         <span class="empty-icon" style="width:86px;height:86px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:42px;height:42px;"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/><path d="m10 15 4 4M14 15l-4 4"/></svg>
         </span>
-        <p style="font-size:16px;color:var(--ink-400);">Saat ini belum ada jadwal ujian aktif.</p>
+        <p style="font-size:16px;color:var(--ink-600);">Saat ini belum ada jadwal ujian aktif.</p>
     </div>
 <?php else: ?>
     <div class="table-card">
@@ -80,33 +80,26 @@ ob_start();
                                     <span class="badge badge-success">Siap Dimulai</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
-                                <div class="row-actions">
+                            <td style="text-align:right;">
+                                <div class="row-actions" style="justify-content:flex-end;">
                                     <?php if ($status === 'in_progress'): ?>
-                                        <a href="/student/exam/<?= (int)$exam['session_id'] ?>" class="icon-link" data-tip="Lanjutkan ujian" aria-label="Lanjutkan ujian">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 5 4-5 4Z"/></svg>
-                                        </a>
+                                        <a href="/student/exam/<?= (int)$exam['session_id'] ?>" class="btn btn-sm btn-primary">Lanjutkan</a>
                                     <?php elseif (in_array($status, ['submitted', 'expired'], true)): ?>
-                                        <a href="/student/exam/<?= (int)$exam['session_id'] ?>/result" class="icon-link neutral" data-tip="Lihat hasil" aria-label="Lihat hasil">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        </a>
+                                        <?php $isReleased = (int)($exam['show_result'] ?? 0) === 1 || (int)($exam['is_practice'] ?? 0) === 1; ?>
+                                        <?php if ($isReleased): ?>
+                                            <a href="/student/exam/<?= (int)$exam['session_id'] ?>/result" class="btn btn-sm btn-secondary">Lihat Hasil</a>
+                                        <?php else: ?>
+                                            <span class="badge badge-neutral" style="min-width:40px;">Belum Dirilis</span>
+                                        <?php endif; ?>
                                         <?php if ($remedialAvailable): ?>
-                                            <button type="button" class="icon-link" data-tip="Kerjakan lagi (percobaan <?= $finished + 1 ?> dari <?= $maxAttempts ?>)" aria-label="Kerjakan lagi" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-                                            </button>
+                                            <button type="button" class="btn btn-sm btn-primary" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">Kerjakan Lagi</button>
                                         <?php endif; ?>
                                     <?php elseif ($status === 'cancelled'): ?>
-                                        <span class="icon-link neutral is-disabled" data-tip="Sesi dibatalkan pengawas. Hubungi pengawas untuk melanjutkan." aria-label="Sesi dibatalkan pengawas">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                                        </span>
+                                        <span class="badge badge-danger">Dibatalkan</span>
                                     <?php elseif (!$isUpcoming && !$isExpired): ?>
-                                        <button type="button" class="icon-link" data-tip="Mulai ujian" aria-label="Mulai ujian" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 5 4-5 4Z"/></svg>
-                                        </button>
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="openTokenModal(<?= (int)$exam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$exam['title']), ENT_QUOTES, 'UTF-8') ?>')">Mulai Ujian</button>
                                     <?php else: ?>
-                                        <span class="icon-link neutral is-disabled" data-tip="Belum tersedia" aria-label="Belum tersedia">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                                        </span>
+                                        <span class="badge badge-neutral">Terkunci</span>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -118,65 +111,7 @@ ob_start();
     </div>
 <?php endif; ?>
 
-<div id="tokenModal" class="modal-backdrop">
-    <div class="modal is-sm">
-        <div class="modal-header">
-            <h3>Mulai Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeTokenModal()">&times;</button>
-        </div>
-        <form onsubmit="submitToken(event)">
-            <input type="hidden" id="modalExamId" value="">
-            <div class="modal-body">
-                <p id="modalExamTitle" style="font-weight:700;color:var(--brand-900);margin-bottom:8px;"></p>
-                <div class="field">
-                    <label class="field-label" for="tokenInput">Kode Token Ujian</label>
-                    <input type="text" id="tokenInput" class="form-control mono" maxlength="8" required autocomplete="off" style="text-align:center;letter-spacing:.18em;text-transform:uppercase;font-weight:700;">
-                </div>
-                <div id="modalError" class="field-error" style="display:none;"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeTokenModal()">Batal</button>
-                <button type="submit" id="btnSubmitToken" class="btn btn-primary">Mulai Mengerjakan</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script>
-const csrfToken = <?= json_encode($csrf) ?>;
-function openTokenModal(examId, title) {
-    document.getElementById('modalExamId').value = examId;
-    document.getElementById('modalExamTitle').textContent = title;
-    document.getElementById('tokenInput').value = '';
-    document.getElementById('modalError').style.display = 'none';
-    document.getElementById('tokenModal').classList.add('open');
-    setTimeout(() => document.getElementById('tokenInput').focus(), 50);
-}
-function closeTokenModal() { document.getElementById('tokenModal').classList.remove('open'); }
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTokenModal(); });
-async function submitToken(e) {
-    e.preventDefault();
-    const examId = document.getElementById('modalExamId').value;
-    const token = document.getElementById('tokenInput').value.trim();
-    const btn = document.getElementById('btnSubmitToken');
-    const errDiv = document.getElementById('modalError');
-    if (!token) return;
-    btn.disabled = true; btn.textContent = 'Memverifikasi...'; errDiv.style.display = 'none';
-    try {
-        const res = await fetch(`/api/exams/${examId}/start`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken},
-            body: JSON.stringify({token: token})
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal memulai ujian.');
-        window.location.href = data.redirect;
-    } catch (err) {
-        errDiv.textContent = err.message; errDiv.style.display = 'block';
-        btn.disabled = false; btn.textContent = 'Mulai Mengerjakan';
-    }
-}
-</script>
+<?php require dirname(__DIR__) . '/student/partials/token_modal.php'; ?>
 
 <?php
 $content = ob_get_clean();

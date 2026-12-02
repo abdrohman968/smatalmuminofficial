@@ -20,8 +20,8 @@ ob_start();
             <span class="empty-icon" style="width:126px;height:126px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:64px;height:64px;"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
             </span>
-            <h3 style="font-size:23px;color:var(--ink-300);">Belum Ada Riwayat</h3>
-            <p style="max-width:360px;color:var(--ink-400);">Ujian yang Anda selesaikan akan muncul di sini untuk Anda tinjau kembali.</p>
+            <h3 style="font-size:23px;color:var(--ink-800);">Belum Ada Riwayat</h3>
+            <p style="max-width:360px;color:var(--ink-600);">Ujian yang Anda selesaikan akan muncul di sini untuk Anda tinjau kembali.</p>
             <a href="/student/dashboard" class="btn btn-primary" style="min-width:210px;min-height:48px;">Kembali ke Dashboard</a>
         </div>
     </div>
@@ -69,13 +69,11 @@ ob_start();
                                     <span class="cell-muted" data-tip="Nilai belum dirilis">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="cell-muted"><?= $completedAt ? date('d M Y H:i', strtotime((string)$completedAt)) : '-' ?></td>
+                            <td class="cell-muted"><?= $completedAt ? \App\Core\LocalTime::format((string)$completedAt) : '-' ?></td>
                             <td>
-                                <div class="row-actions">
+                                <div class="row-actions" style="justify-content:flex-end;">
                                     <?php if ($isReleased): ?>
-                                        <a href="/student/exam/<?= (int)$row['session_id'] ?>/result" class="icon-link neutral" data-tip="Lihat hasil" aria-label="Lihat hasil">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        </a>
+                                        <a href="/student/exam/<?= (int)$row['session_id'] ?>/result" class="btn btn-sm btn-secondary">Lihat Hasil</a>
                                     <?php else: ?>
                                         <span class="badge badge-neutral">Selesai</span>
                                     <?php endif; ?>
