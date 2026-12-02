@@ -143,6 +143,99 @@ if ($majorName !== '') {
     </div>
 </div>
 
+<?php
+$upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int)$e['now_epoch'] < (int)$e['opens_epoch']));
+$floatingExam = null;
+$floatingMode = '';
+foreach ($exams as $ex) {
+    if (($ex['session_status'] ?? null) === 'in_progress') {
+        $floatingExam = $ex;
+        $floatingMode = 'in_progress';
+        break;
+    }
+}
+if ($floatingExam === null) {
+    foreach ($exams as $ex) {
+        $st = $ex['session_status'] ?? null;
+        $n = (int)$ex['now_epoch'];
+        $o = (int)$ex['opens_epoch'];
+        $c = (int)$ex['closes_epoch'];
+        if ($n >= $o && $n < $c && !in_array($st, ['submitted', 'expired', 'cancelled'], true)) {
+            $floatingExam = $ex;
+            $floatingMode = 'ready';
+            break;
+        }
+    }
+}
+if ($floatingExam === null && !empty($upcoming)) {
+    $floatingExam = $upcoming[0];
+    $floatingMode = 'upcoming';
+}
+?>
+
+<?php if ($floatingExam !== null): ?>
+<style>
+.floating-exam-pill {
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    color: #ffffff;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 12px 28px rgba(15,23,42,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.floating-exam-info { min-width: 0; flex: 1; }
+.floating-exam-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #38bdf8; margin-bottom: 2px; }
+.floating-exam-title { font-size: 15px; font-weight: 800; color: #ffffff; }
+.floating-exam-timer { font-size: 13px; font-weight: 700; color: #fde047; font-variant-numeric: tabular-nums; margin-top: 2px; }
+</style>
+<div class="floating-exam-pill" id="floatingExamPill" data-target-epoch="<?= (int)$floatingExam['opens_epoch'] ?>" data-now-epoch="<?= (int)$floatingExam['now_epoch'] ?>" data-mode="<?= htmlspecialchars($floatingMode, ENT_QUOTES, 'UTF-8') ?>">
+    <div class="floating-exam-info">
+        <div class="floating-exam-tag">
+            <?= $floatingMode === 'in_progress' ? 'Ujian Sedang Berlangsung' : ($floatingMode === 'ready' ? 'Ujian Siap Dimulai' : 'Menuju Waktu Ujian') ?>
+        </div>
+        <div class="floating-exam-title"><?= htmlspecialchars((string)$floatingExam['title'], ENT_QUOTES, 'UTF-8') ?></div>
+        <?php if ($floatingMode === 'upcoming'): ?>
+            <div class="floating-exam-timer" id="floatingCountdown">Menghitung waktu...</div>
+        <?php endif; ?>
+    </div>
+    <?php if ($floatingMode === 'in_progress'): ?>
+        <a href="/student/exam/<?= (int)$floatingExam['session_id'] ?>" class="btn btn-primary" style="flex-shrink:0;">Lanjutkan Ujian</a>
+    <?php elseif ($floatingMode === 'ready'): ?>
+        <button type="button" class="btn btn-primary" style="flex-shrink:0;" onclick="openTokenModal(<?= (int)$floatingExam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$floatingExam['title']), ENT_QUOTES, 'UTF-8') ?>')">Mulai Ujian</button>
+    <?php else: ?>
+        <a href="/student/exams" class="btn btn-secondary" style="flex-shrink:0;">Buka Menu Ujian</a>
+    <?php endif; ?>
+</div>
+<script>
+(function () {
+    const pill = document.getElementById('floatingExamPill');
+    const out = document.getElementById('floatingCountdown');
+    if (!pill || !out || pill.dataset.mode !== 'upcoming') return;
+    const target = parseInt(pill.dataset.targetEpoch || '0', 10);
+    const serverNow = parseInt(pill.dataset.nowEpoch || '0', 10);
+    const startedAt = Date.now();
+    function tick() {
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        const rem = Math.max(0, target - (serverNow + elapsed));
+        const h = Math.floor(rem / 3600);
+        const m = Math.floor((rem % 3600) / 60);
+        const s = rem % 60;
+        out.textContent = rem === 0
+            ? 'Waktu ujian telah dibuka!'
+            : `Mulai dalam ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+<?php endif; ?>
+
 <div class="dash-widgets">
     <section class="dash-panel">
         <h3>Grafik Nilai Ujian</h3>
@@ -298,102 +391,6 @@ $upcoming = array_values(array_filter($exams, static fn (array $e): bool => (int
 <?php endif; ?>
 
 <?php require dirname(__DIR__) . '/student/partials/token_modal.php'; ?>
-
-<?php
-$floatingExam = null;
-$floatingMode = '';
-foreach ($exams as $ex) {
-    if (($ex['session_status'] ?? null) === 'in_progress') {
-        $floatingExam = $ex;
-        $floatingMode = 'in_progress';
-        break;
-    }
-}
-if ($floatingExam === null) {
-    foreach ($exams as $ex) {
-        $st = $ex['session_status'] ?? null;
-        $n = (int)$ex['now_epoch'];
-        $o = (int)$ex['opens_epoch'];
-        $c = (int)$ex['closes_epoch'];
-        if ($n >= $o && $n < $c && !in_array($st, ['submitted', 'expired', 'cancelled'], true)) {
-            $floatingExam = $ex;
-            $floatingMode = 'ready';
-            break;
-        }
-    }
-}
-if ($floatingExam === null && !empty($upcoming)) {
-    $floatingExam = $upcoming[0];
-    $floatingMode = 'upcoming';
-}
-?>
-
-<?php if ($floatingExam !== null): ?>
-<style>
-.floating-exam-pill {
-    position: fixed;
-    left: 50%;
-    bottom: 84px;
-    transform: translateX(-50%);
-    width: min(540px, calc(100% - 24px));
-    background: linear-gradient(135deg, #0f172a, #1e293b);
-    color: #ffffff;
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 16px;
-    padding: 10px 14px;
-    box-shadow: 0 14px 32px rgba(15,23,42,0.28);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    z-index: 85;
-}
-.floating-exam-info { min-width: 0; }
-.floating-exam-tag { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #38bdf8; }
-.floating-exam-title { font-size: 13px; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.floating-exam-timer { font-size: 12px; font-weight: 700; color: #fde047; font-variant-numeric: tabular-nums; }
-</style>
-<div class="floating-exam-pill" id="floatingExamPill" data-target-epoch="<?= (int)$floatingExam['opens_epoch'] ?>" data-now-epoch="<?= (int)$floatingExam['now_epoch'] ?>" data-mode="<?= htmlspecialchars($floatingMode, ENT_QUOTES, 'UTF-8') ?>">
-    <div class="floating-exam-info">
-        <div class="floating-exam-tag">
-            <?= $floatingMode === 'in_progress' ? 'Sedang Berlangsung' : ($floatingMode === 'ready' ? 'Siap Dimulai' : 'Menuju Waktu Ujian') ?>
-        </div>
-        <div class="floating-exam-title"><?= htmlspecialchars((string)$floatingExam['title'], ENT_QUOTES, 'UTF-8') ?></div>
-        <?php if ($floatingMode === 'upcoming'): ?>
-            <div class="floating-exam-timer" id="floatingCountdown">Menghitung waktu...</div>
-        <?php endif; ?>
-    </div>
-    <?php if ($floatingMode === 'in_progress'): ?>
-        <a href="/student/exam/<?= (int)$floatingExam['session_id'] ?>" class="btn btn-sm btn-primary" style="flex-shrink:0;">Lanjutkan</a>
-    <?php elseif ($floatingMode === 'ready'): ?>
-        <button type="button" class="btn btn-sm btn-primary" style="flex-shrink:0;" onclick="openTokenModal(<?= (int)$floatingExam['id'] ?>, '<?= htmlspecialchars(addslashes((string)$floatingExam['title']), ENT_QUOTES, 'UTF-8') ?>')">Mulai Ujian</button>
-    <?php else: ?>
-        <a href="/student/exams" class="btn btn-sm btn-secondary" style="flex-shrink:0;">Buka Ujian</a>
-    <?php endif; ?>
-</div>
-<script>
-(function () {
-    const pill = document.getElementById('floatingExamPill');
-    const out = document.getElementById('floatingCountdown');
-    if (!pill || !out || pill.dataset.mode !== 'upcoming') return;
-    const target = parseInt(pill.dataset.targetEpoch || '0', 10);
-    const serverNow = parseInt(pill.dataset.nowEpoch || '0', 10);
-    const startedAt = Date.now();
-    function tick() {
-        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-        const rem = Math.max(0, target - (serverNow + elapsed));
-        const h = Math.floor(rem / 3600);
-        const m = Math.floor((rem % 3600) / 60);
-        const s = rem % 60;
-        out.textContent = rem === 0
-            ? 'Waktu ujian telah dibuka!'
-            : `Mulai dalam ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    }
-    tick();
-    setInterval(tick, 1000);
-})();
-</script>
-<?php endif; ?>
 
 <?php
 $content = ob_get_clean();
