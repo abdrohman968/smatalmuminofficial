@@ -723,6 +723,12 @@ final class ReportController
         $classId = ($request->query('class_id') !== null && $request->query('class_id') !== '') ? (int)$request->query('class_id') : 0;
         $statusFilter = (string)($request->query('status') ?? '');
 
+        $partial = $request->query('partial') === '1';
+        if ($partial) {
+            $classId = 0;
+            $statusFilter = '';
+        }
+
         $sql = "SELECT a.id AS answer_id, a.answer_text, a.awarded_points, a.feedback, a.graded_at,
                        sq.question_id, sq.question_text_snapshot, sq.explanation_snapshot, sq.display_order, sq.points AS max_points,
                        s.id AS session_id, u.full_name AS student_name, st.student_number, c.name AS class_name,
@@ -763,6 +769,7 @@ final class ReportController
                 'status' => $statusFilter,
             ],
             'csrf' => Csrf::token(),
+            'partial' => $partial,
         ]);
     }
 

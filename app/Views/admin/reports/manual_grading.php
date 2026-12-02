@@ -26,10 +26,10 @@ $renderRich = static function (string $html): string {
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
             Hitung Ulang Skor
         </button>
-        <a href="/admin/exams/<?= (int)$session['exam_id'] ?>/essay-grading<?= (int)($session['class_id'] ?? 0) > 0 ? '?class_id=' . (int)$session['class_id'] : '' ?>" class="btn btn-secondary">
+        <button type="button" class="btn btn-secondary" data-open-essay-grading data-exam-id="<?= (int)$session['exam_id'] ?>">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
             Koreksi Esai Massal
-        </a>
+        </button>
         <a href="/admin/reports/results" class="btn btn-secondary">Kembali</a>
     </div>
 </div>
@@ -192,6 +192,47 @@ async function recalculateSession(sessionId) {
         }
     } catch (err) {
         showNotice(false, 'Terjadi kesalahan koneksi.');
+    }
+}
+</script>
+
+<div id="essayGradingModal" class="modal-backdrop">
+    <div class="modal is-lg">
+        <div class="modal-header">
+            <h3>Koreksi Esai Massal</h3>
+            <button type="button" class="modal-close" data-close-modal aria-label="Tutup">&times;</button>
+        </div>
+        <div class="modal-body" id="essayGradingModalBody">
+            <div class="integrity-loading">Memuat jawaban esai...</div>
+        </div>
+    </div>
+</div>
+
+<script src="/assets/js/essay-grading.js?v=20261202c"></script>
+<script>
+document.addEventListener('click', function (event) {
+    var trigger = event.target.closest('[data-open-essay-grading]');
+    if (!trigger) return;
+    openEssayGradingModal(trigger.getAttribute('data-exam-id'));
+});
+
+async function openEssayGradingModal(examId) {
+    var body = document.getElementById('essayGradingModalBody');
+    if (!body) return;
+    body.innerHTML = '<div class="integrity-loading">Memuat jawaban esai...</div>';
+    openModal('essayGradingModal');
+    try {
+        var response = await fetch('/admin/exams/' + encodeURIComponent(examId) + '/essay-grading?partial=1', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        body.innerHTML = await response.text();
+        var root = body.querySelector('[data-essay-grading]');
+        if (root && window.EssayGrading) {
+            window.EssayGrading.init(root);
+        }
+    } catch (err) {
+        body.innerHTML = '<div class="alert alert-danger">Gagal memuat jawaban esai. Coba lagi.</div>';
     }
 }
 </script>

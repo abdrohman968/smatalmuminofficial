@@ -220,9 +220,12 @@ final class ReportWebRoutesTest extends TestCase
         $this->assertStringContainsString('Kesimpulan adalah inti sari pembahasan.', $output);
         $this->assertStringContainsString('Simpan Nilai', $output);
         $this->assertStringContainsString('Koreksi Esai Massal', $output);
-        $this->assertStringContainsString('/admin/exams/' . $this->examId . '/essay-grading', $output);
+        $this->assertStringContainsString('data-open-essay-grading', $output);
+        $this->assertStringContainsString('id="essayGradingModal"', $output);
+        $this->assertStringContainsString('essay-grading.js', $output);
         $this->assertStringContainsString('href="/admin/reports/results"', $output);
         $this->assertStringNotContainsString('/recap', $output);
+        $this->assertStringNotContainsString('href="/admin/exams/' . $this->examId . '/essay-grading', $output);
     }
 
     public function testRendersEssayGradingQuickFillTools(): void
@@ -234,15 +237,31 @@ final class ReportWebRoutesTest extends TestCase
 
         $this->assertStringContainsString('Nilai cepat per soal', $output);
         $this->assertStringContainsString('Simpan semua terisi', $output);
-        $this->assertStringContainsString('setQuick(', $output);
-        $this->assertStringContainsString('fillBulk()', $output);
-        $this->assertStringContainsString('saveAllGrades()', $output);
+        $this->assertStringContainsString('data-essay-grading', $output);
+        $this->assertStringContainsString('data-quick=', $output);
+        $this->assertStringContainsString('data-fill-bulk', $output);
+        $this->assertStringContainsString('data-save-all', $output);
+        $this->assertStringContainsString('essay-grading.js', $output);
         $this->assertStringContainsString('data-max-points="20"', $output);
         $this->assertStringContainsString('href="/admin/reports/results"', $output);
         $this->assertStringContainsString('/admin/exams/' . $this->examId . '/answers-excel', $output);
         $this->assertStringContainsString('/admin/exams/' . $this->examId . '/pdf', $output);
         $this->assertStringContainsString('/admin/exams/' . $this->examId . '/students-pdf', $output);
         $this->assertStringNotContainsString('/recap', $output);
+    }
+
+    public function testEssayGradingPartialOmitsChrome(): void
+    {
+        ob_start();
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/admin/exams/{$this->examId}/essay-grading"], ['partial' => '1']);
+        $this->router->dispatch($request);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('data-essay-grading', $output);
+        $this->assertStringContainsString('Nilai cepat per soal', $output);
+        $this->assertStringNotContainsString('<div class="page-head">', $output);
+        $this->assertStringNotContainsString('essay-grading.js', $output);
+        $this->assertStringNotContainsString('<html', $output);
     }
 
     public function testGeneratesPdfDownloadResponse(): void
