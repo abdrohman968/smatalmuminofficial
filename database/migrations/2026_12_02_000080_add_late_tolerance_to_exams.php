@@ -20,10 +20,21 @@ return static function (PDO $db): void {
     );
     $check->execute();
     if ((int)$check->fetchColumn() === 0) {
-        $db->exec(
-            "ALTER TABLE exams
-             ADD COLUMN late_tolerance_minutes smallint unsigned NOT NULL DEFAULT 15
-             AFTER duration_minutes"
-        );
+        $sql = "ALTER TABLE exams
+                ADD COLUMN late_tolerance_minutes smallint unsigned NOT NULL DEFAULT 15
+                AFTER duration_minutes";
+
+        // Jangan mengunci tabel exams saat ujian berjalan. MySQL 8 mendukung
+        // INSTANT; MariaDB/versi lain memakai INPLACE tanpa lock, lalu fallback
+        // ke ALTER biasa bila algoritma tersebut tidak tersedia.
+        try {
+            $db->exec($sql . ', ALGORITHM=INSTANT');
+        } catch (Throwable $instantError) {
+            try {
+                $db->exec($sql . ', ALGORITHM=INPLACE, LOCK=NONE');
+            } catch (Throwable $inplaceError) {
+                $db->exec($sql);
+            }
+        }
     }
 };

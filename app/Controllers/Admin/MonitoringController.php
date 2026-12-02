@@ -225,14 +225,13 @@ final class MonitoringController
                  ls.device_hash = NULL,
                  ls.ends_at = CASE
                      WHEN ls.ends_at > NOW() THEN ls.ends_at
-                     ELSE LEAST(DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE), e.closes_at)
+                     ELSE DATE_ADD(NOW(), INTERVAL e.duration_minutes MINUTE)
                  END,
                  ls.last_heartbeat_at = NOW(),
                  ls.updated_at = NOW()
              WHERE ls.id IN ({$placeholders})
                AND ls.status IN ('expired', 'cancelled')
-               AND e.status = 'published'
-               AND e.closes_at > NOW(){$scopeWhere}"
+               AND e.status = 'published'{$scopeWhere}"
         );
         // Placeholder session_ids lebih dulu di SQL, diikuti scope guru.
         $stmt->execute(array_merge($ids, $scopeParams));
