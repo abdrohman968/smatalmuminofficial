@@ -24,13 +24,10 @@ $validCount = (int)($result['valid_count'] ?? 0);
 $duplicateCount = (int)($result['duplicate_count'] ?? 0);
 $needsFixCount = (int)($result['needs_fix_count'] ?? ($result['invalid_count'] ?? 0));
 $sourceCount = (int)($result['source_count'] ?? ($result['total_rows'] ?? 0));
-$totalCount = $sourceCount;
 
 $allRows = (array)($result['rows'] ?? $result['valid_rows'] ?? []);
 $warnings = (array)($result['warnings'] ?? []);
 $renderRich = static fn(string $html): string => \App\Services\HtmlSanitizer::sanitize($html);
-$validPercent = $totalCount > 0 ? (int)round($validCount / $totalCount * 100) : 0;
-$validWidth = max(0, min(100, $validPercent));
 
 $typeCounts = [];
 foreach ($allRows as $row) {
@@ -67,19 +64,6 @@ $typeCodes = [
 </div>
 
 <style>
-    .import-sum { border:1px solid var(--border); border-radius:10px; background:var(--surface,#fff); padding:10px 12px; margin-bottom:10px; }
-    .import-sum__main { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-    .import-sum__title { font-size:13px; font-weight:700; color:var(--ink-900); }
-
-    .import-sum__pct { font-size:12px; color:var(--ink-700); white-space:nowrap; }
-    .import-sum__pct b { font-size:14px; color:var(--brand-900); }
-    .import-sum__bar { height:4px; border-radius:2px; background:var(--border); overflow:hidden; margin:7px 0 8px; }
-    .import-sum__bar span { display:block; height:100%; background:var(--brand-500); }
-    .import-sum__stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:0; }
-    .import-sum__stats div { display:flex; align-items:baseline; justify-content:center; gap:6px; padding:2px 8px; border-left:1px solid var(--border); }
-    .import-sum__stats div:first-child { border-left:0; justify-content:flex-start; padding-left:0; }
-    .import-sum__stats dt { font-size:11px; color:var(--ink-700); }
-    .import-sum__stats dd { margin:0; font-size:13px; font-weight:700; color:var(--ink-900); }
     .import-note[hidden] { display:none; }
     .import-note--compact { align-items:center; gap:8px; margin-bottom:10px; padding:7px 10px; border-radius:9px; }
     .import-note--compact .import-note__icon { width:22px; height:22px; flex-basis:22px; background:transparent; }
@@ -91,27 +75,9 @@ $typeCodes = [
     .import-type-chip { display:inline-flex; align-items:center; gap:3px; font-size:11px; padding:2px 6px; border:1px solid var(--border); border-radius:7px; background:var(--surface,#fff); color:var(--ink-700); }
     .import-type-chip b { color:var(--ink-900); }
     @media (max-width:600px) {
-        .import-sum { padding:9px 10px; }
-        .import-sum__stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:5px; }
-        .import-sum__stats div, .import-sum__stats div:first-child { justify-content:space-between; padding:2px 7px; border-left:1px solid var(--border); }
-        .import-sum__stats div:nth-child(odd) { border-left:0; padding-left:0; }
         .import-note--compact { align-items:flex-start; }
     }
 </style>
-
-<section class="import-sum" aria-labelledby="importSumTitle">
-    <div class="import-sum__main">
-        <strong class="import-sum__title" id="importSumTitle">Ringkasan Validasi &amp; Kesiapan Import</strong>
-        <div class="import-sum__pct"><b id="statValidPercent"><?= $validPercent ?>%</b> lolos validasi</div>
-    </div>
-    <div class="import-sum__bar" aria-hidden="true"><span id="statMeterBar" style="width: <?= $validWidth ?>%;"></span></div>
-    <dl class="import-sum__stats">
-        <div><dt>Total</dt><dd id="statSourceCount"><?= $sourceCount ?></dd></div>
-        <div><dt>Siap</dt><dd id="statValidCount"><?= $validCount ?></dd></div>
-        <div><dt>Duplikat</dt><dd id="statDuplicateCount"><?= $duplicateCount ?></dd></div>
-        <div><dt>Bermasalah</dt><dd id="statNeedsFixCount"><?= $needsFixCount ?></dd></div>
-    </dl>
-</section>
 
 <section class="import-note import-note--warning import-note--compact" id="needsFixBanner" role="status" aria-labelledby="needsFixBannerTitle" <?= $needsFixCount > 0 ? '' : 'hidden' ?>>
     <span class="import-note__icon" aria-hidden="true">
@@ -717,21 +683,12 @@ $typeCodes = [
             const el = document.getElementById(id);
             if (el) el.textContent = String(value);
         };
-        set('statSourceCount', result.source_count);
-        set('statValidCount', result.valid_count);
-        set('statDuplicateCount', result.duplicate_count);
-        set('statNeedsFixCount', result.needs_fix_count);
         set('tabCountAll', result.source_count);
         set('tabCountValid', result.valid_count);
         set('tabCountDuplicate', result.duplicate_count);
         set('tabCountNeedsFix', result.needs_fix_count);
         set('commitValidCount', result.valid_count);
-        const total = parseInt(result.source_count, 10) || 0;
         const valid = parseInt(result.valid_count, 10) || 0;
-        const pct = total > 0 ? Math.round(valid / total * 100) : 0;
-        set('statValidPercent', pct + '%');
-        const bar = document.getElementById('statMeterBar');
-        if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
         const commitBtn = document.getElementById('commitSubmitBtn');
         if (commitBtn) commitBtn.disabled = valid === 0;
         const commitLabel = document.getElementById('commitBtnLabel');

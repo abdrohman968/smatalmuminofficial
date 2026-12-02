@@ -378,19 +378,17 @@ final class QuestionWebRoutesTest extends TestCase
             'Batal dari pratinjau harus kembali dengan mapel yang sama.'
         );
         $this->assertStringContainsString('class="page-head page-head--import-preview"', $output);
-        $this->assertStringContainsString('class="import-sum"', $output);
-        $this->assertStringContainsString('class="import-sum__stats"', $output);
-        $this->assertStringContainsString('id="statNeedsFixCount"', $output);
+        $this->assertStringNotContainsString('class="import-sum"', $output);
+        $this->assertStringNotContainsString('Ringkasan Validasi', $output);
+        $this->assertStringNotContainsString('statNeedsFixCount', $output);
         $this->assertStringContainsString('id="needsFixBannerTitle"', $output);
         $this->assertStringContainsString('import-note--compact', $output);
         $this->assertStringContainsString('Soal tetap ada di pratinjau.', $output);
         $this->assertStringNotContainsString('Soal yang formatnya belum lengkap tidak dibuang.', $output);
-        $this->assertStringContainsString('style="width: 100%;"', $output);
         $this->assertStringContainsString('class="import-section-head"', $output);
         $this->assertStringContainsString('class="import-type-chip"', $output);
         $this->assertStringContainsString('class="import-option is-correct"', $output);
         $this->assertStringContainsString('class="import-confirm"', $output);
-        $this->assertStringContainsString('Bermasalah', $output);
     }
 
     public function testImportPreviewWarningUsesReviewNotice(): void
