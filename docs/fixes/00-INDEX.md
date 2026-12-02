@@ -331,5 +331,8 @@ Migrasi baru yang wajib dipakai sebelum rilis:
 `2026_11_29_000072_store_local_timezone.php` (lihat catatan 48), dan
 `2026_11_29_000073_remove_empty_seeded_class.php` (lihat catatan 54), dan
 `2026_11_29_000074_rename_default_major_to_umum.php` (lihat catatan 60). Ambil
-backup yang bisa dipulihkan sebelum menjalankan migrasi pada database produksi.| 113 | [113](ARSIP-FIX.md#fix-113) | Preview impor: ringkasan validasi dipadatkan (judul + persentase satu baris, meter tipis, empat statistik bergaris pemisah, dua kolom di mobile); peringatan soal bermasalah jadi satu baris kompak dengan ikon kecil, salinan singkat, dan atribut `hidden` dinamis. | `questions/import_preview.php`, `QuestionWebRoutesTest.php` |
+backup yang bisa dipulihkan sebelum menjalankan migrasi pada database produksi.
+
+| 113 | [113](ARSIP-FIX.md#fix-113) | Preview impor: ringkasan validasi dipadatkan (judul + persentase satu baris, meter tipis, empat statistik bergaris pemisah, dua kolom di mobile); peringatan soal bermasalah jadi satu baris kompak dengan ikon kecil, salinan singkat, dan atribut `hidden` dinamis. | `questions/import_preview.php`, `QuestionWebRoutesTest.php` |
 | 114 | [114](ARSIP-FIX.md#fix-114) | Preview impor: hapus seluruh panel Ringkasan Validasi dan statistik Total/Siap/Duplikat/Bermasalah; peringatan ringkas untuk soal yang perlu diperbaiki tetap tersedia. | `questions/import_preview.php`, `QuestionWebRoutesTest.php` |
+| 115 | [115](ARSIP-FIX.md#fix-115) | Sapu label mapel ganda: kode yang hanya mengulang nama tidak ditampilkan dua kali; breadcrumb, judul, metadata, kartu mapel, alokasi soal, ekspor, dan laporan memakai `SubjectLabel::unique`/`differs`. Database lokal tanpa duplikat. Terdeploy 3 Des 2026. | `SubjectLabel.php`, `questions/index.php`, `folders.php`, `exams/questions.php`, `QuestionController.php`, `ReportController.php`, `SubjectLabelTest.php` |

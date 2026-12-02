@@ -609,3 +609,11 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Views/admin/questions/import_preview.php`, `tests/Integration/QuestionWebRoutesTest.php`
 - Verifikasi lokal: `php -l` PASS; targeted `QuestionWebRoutesTest 32 tests, 153 assertions` PASS; full suite `440 tests, 2438 assertions` PASS. Run awal full suite mengalami bentrok data uji (`Duplicate entry NISDIFF13520`), rerun bersih. QA browser = NOT RUN.
 - Deploy: 3 Des 2026 (commit `1732784`). `questions/import_preview.php` terpasang (FTP 226). Smoke `/health` 200; pemeriksaan remote memastikan panel hilang dan peringatan tetap ada. Backup remote pra-deploy tersimpan lokal. QA visual nyata = NOT RUN.
+
+
+<a id="fix-115"></a>
+### Fix 115 - Label mapel ganda dibersihkan di Bank Soal dan tampilan terkait
+- Ringkasan: Nama mapel tidak lagi tampil berulang saat kode hanya versi kapital/variasi tanda baca dari nama yang sama (mis. `BAHASA-SUNDA` + `Bahasa Sunda`). Breadcrumb "Kelompok Kelas (Bahasa Sunda)" kembali netral, judul halaman memuat nama + kelas satu kali, dan metadata hanya menampilkan kode/mayor yang benar-benar berbeda dari nama/jenjang (helper `SubjectLabel::unique`). Kartu mapel menampilkan kode bila kode informatif, atau nama sekali bila kode hanya mengulang nama; baris "Mapel" tidak lagi menduplikasi nama dan berubah menjadi "Kelompok" untuk badge kurikulum. Pola yang sama dipakai pada pratinjau/ekspor bank soal, halaman alokasi soal ujian, dan label mapel laporan. Pemeriksaan database lokal: 0 kelompok nama mapel/kelas ganda. Tanpa migrasi.
+- Lokasi utama: `app/Support/SubjectLabel.php`, `app/Views/admin/questions/index.php`, `app/Views/admin/questions/folders.php`, `app/Views/admin/exams/questions.php`, `app/Controllers/Admin/QuestionController.php`, `app/Controllers/Admin/ReportController.php`, `tests/Unit/SubjectLabelTest.php`
+- Verifikasi: `php -l` PASS (7 file); `git diff --check` PASS; targeted `100 tests, 429 assertions` PASS; full suite `444 tests, 2448 assertions` PASS. QA login/browser produksi = NOT RUN (halaman admin 401 tanpa sesi).
+- Deploy: 3 Des 2026 (commit `9483522`). Enam berkas PHP terpasang (FTP 226) dan SHA-256 lokal/remote cocok; backup remote pra-deploy di `storage/backups/manual/deploy_fix115_20261203_030242/`. Smoke: `/health` 200, `/admin/questions` 401, `/admin/exams/1/questions` 401 (rute terlindungi, bukan 500).
