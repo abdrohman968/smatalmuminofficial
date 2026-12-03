@@ -119,7 +119,7 @@ final class QuestionImportBatchHelper
             WHERE ts.subject_id IN (" . implode(',', array_fill(0, count($subjectIds), '?')) . ")
               AND u.is_active = 1
         ");
-        $stmt->execute($subjectIds);
+        $stmt->execute(array_values($subjectIds));
         $result = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $result[(int)$row['subject_id']] = $row['guru_nama'];

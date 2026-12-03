@@ -8,7 +8,6 @@ ob_start();
  * @var array $filters
  * @var string $csrf
  */
-
 $subject = is_array($subject ?? null) ? $subject : [];
 $subjectId = (int)($subject['id'] ?? ($filters['subject_id'] ?? 0));
 $subjectName = (string)($subject['name'] ?? 'Bank Soal');
@@ -72,11 +71,11 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
     </div>
     <div class="page-actions">
         <a href="/admin/questions/import" class="btn btn-emerald">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
             Import Soal
         </a>
         <a href="<?= htmlspecialchars($exportUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-soft-info">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/></svg>
             Ekspor
         </a>
         <a href="/admin/questions/create?subject_id=<?= $subjectId ?><?= ((int)$rawClassId > 0) ? '&amp;class_id=' . (int)$rawClassId : '' ?>" class="btn btn-primary">
@@ -153,20 +152,20 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                     <th style="width:44px;text-align:center;">
                         <input type="checkbox" id="checkAllQuestions" class="question-check" aria-label="Pilih semua soal di halaman ini">
                     </th>
+                    <th style="width:50px;text-align:center;">No.</th>
                     <th>Pertanyaan</th>
-                    <th style="width:118px;">Pemakaian</th>
-                    <th style="width:150px;">Pembuat</th>
                     <th style="width:100px;text-align:center;">Kunci</th>
+                    <th style="width:150px;">Guru Mapel</th>
                     <th style="width:60px;text-align:center;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($questions)): ?>
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <div class="empty-state" style="padding:44px 16px;">
                                 <span class="empty-icon">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0-2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
                                 </span>
                                 <?php if (($filters['search'] ?? '') !== '' || ($filters['type'] ?? '') !== '' || ($filters['status'] ?? '') !== ''): ?>
                                     <h3>Soal Tidak Ditemukan</h3>
@@ -179,8 +178,10 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                         </td>
                     </tr>
                 <?php else: ?>
+                    <?php $rowNumber = ($pagination['page'] - 1) * $pagination['per_page']; ?>
                     <?php foreach ($questions as $question): ?>
                         <?php
+                        $rowNumber++;
                         $qType = (string)$question['question_type'];
                         $plainQuestion = \App\Services\HtmlSanitizer::toPlainText((string)$question['question_text']);
                         $correctKeys = array_values(array_filter(array_map(
@@ -200,6 +201,9 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                        form="questionBulkForm"
                                        aria-label="Pilih soal #<?= (int)$question['id'] ?>">
                             </td>
+                            <td style="text-align:center; font-weight:600; color:var(--ink-700);">
+                                <?= $rowNumber ?>
+                            </td>
                             <td>
                                 <div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;">
                                     <?= htmlspecialchars(mb_substr($plainQuestion, 0, 180) . (mb_strlen($plainQuestion) > 180 ? '…' : ''), ENT_QUOTES, 'UTF-8') ?>
@@ -212,17 +216,6 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                         <span class="badge badge-neutral">Nonaktif</span>
                                     <?php endif; ?>
                                 </div>
-                            </td>
-                            <td>
-                                <?php if ($usageCount > 0): ?>
-                                    <span class="badge badge-info" data-tip="Dipakai di <?= $usageCount ?> ujian"><?= $usageCount ?> ujian</span>
-                                <?php else: ?>
-                                    <span class="muted" style="font-size:12px;">Belum dipakai</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div class="cell-title" style="font-size:12.5px;"><?= htmlspecialchars((string)($question['creator_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
-                                <div class="cell-sub">Diperbarui <?= htmlspecialchars(date('d/m/Y', strtotime((string)$question['updated_at'])), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td style="text-align:center;">
                                 <?php if ($qType === 'single_choice' && $correctKeys !== []): ?>
@@ -238,6 +231,10 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                 <?php else: ?>
                                     <span class="muted">-</span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <div class="cell-title" style="font-size:12.5px;"><?= htmlspecialchars((string)($question['guru_mapel'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="cell-sub">Diperbarui <?= htmlspecialchars(date('d/m/Y', strtotime((string)$question['updated_at'])), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">

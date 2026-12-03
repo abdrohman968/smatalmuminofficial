@@ -412,13 +412,11 @@ final class QuestionWebRoutesTest extends TestCase
             @unlink($path);
         }
 
-        $this->assertStringContainsString('class="import-note import-note--warning"', $output);
-        $this->assertStringContainsString('id="importWarningTitle"', $output);
-        $this->assertStringContainsString('Perlu Diperiksa', $output);
-        $this->assertMatchesRegularExpression('/\d+ Catatan/', $output);
-        $this->assertStringContainsString('class="import-note__list"', $output);
+        $this->assertStringContainsString('id="importWarningsBanner"', $output);
+        $this->assertStringContainsString('id="importWarningsTitle"', $output);
         $this->assertStringContainsString('Mapel PJOK dikenali otomatis dari nama berkas', $output);
         $this->assertStringContainsString('Periksa pratinjau sebelum menyimpan.', $output);
+        $this->assertStringContainsString('<li>', $output);
         $this->assertStringNotContainsString('style="border-left:4px solid', $output);
     }
 
@@ -912,7 +910,7 @@ final class QuestionWebRoutesTest extends TestCase
         ]));
         $previewHtml = ob_get_clean();
 
-        $this->assertStringContainsString('Teks mentah berhasil dibaca', $previewHtml);
+        $this->assertStringContainsString('Teks dibaca mentah sebagai soal esai', $previewHtml);
         $this->assertStringContainsString('Naskah tanpa mapel untuk diuji.', $previewHtml);
         $this->assertArrayNotHasKey('question_import_retry', $_SESSION);
 

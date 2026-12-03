@@ -35,21 +35,26 @@ final class QuestionRepository
         $total = (int)$countStmt->fetchColumn();
 
         $sql = "SELECT q.id, q.subject_id, q.class_id, q.created_by, q.question_type, q.question_text,
-                       q.image_path, q.explanation, q.topic, q.default_points, q.difficulty, q.is_active,
-                       q.created_at, q.updated_at,
-                       s.name AS subject_name, s.code AS subject_code,
-                       COALESCE(qc.name, c.name) AS class_name, m.name AS major_name,
-                       u.full_name AS creator_name,
-                       (SELECT COUNT(*) FROM question_options qo WHERE qo.question_id = q.id) AS options_count,
-                       (SELECT GROUP_CONCAT(qo.option_key ORDER BY qo.option_key SEPARATOR ', ')
-                          FROM question_options qo WHERE qo.question_id = q.id AND qo.is_correct = 1) AS correct_key,
-                       (SELECT COUNT(*) FROM exam_question_pool eqp WHERE eqp.question_id = q.id) AS usage_count
+                        q.image_path, q.explanation, q.topic, q.default_points, q.difficulty, q.is_active,
+                        q.created_at, q.updated_at,
+                        s.name AS subject_name, s.code AS subject_code,
+                        COALESCE(qc.name, c.name) AS class_name, m.name AS major_name,
+                        u_creator.full_name AS creator_name,
+                        (SELECT GROUP_CONCAT(u2.full_name SEPARATOR ', ')
+                           FROM teacher_subjects ts2
+                           JOIN teachers t2 ON t2.id = ts2.teacher_id
+                           JOIN users u2 ON u2.id = t2.user_id
+                           WHERE ts2.subject_id = s.id AND u2.is_active = 1) AS guru_mapel,
+                        (SELECT COUNT(*) FROM question_options qo WHERE qo.question_id = q.id) AS options_count,
+                        (SELECT GROUP_CONCAT(qo.option_key ORDER BY qo.option_key SEPARATOR ', ')
+                           FROM question_options qo WHERE qo.question_id = q.id AND qo.is_correct = 1) AS correct_key,
+                        (SELECT COUNT(*) FROM exam_question_pool eqp WHERE eqp.question_id = q.id) AS usage_count
                 FROM questions q
                 JOIN subjects s ON s.id = q.subject_id
                 LEFT JOIN classes qc ON qc.id = q.class_id
                 LEFT JOIN classes c ON c.id = s.class_id
                 LEFT JOIN majors m ON m.id = s.major_id
-                JOIN users u ON u.id = q.created_by
+                JOIN users u_creator ON u_creator.id = q.created_by
                 {$whereClause}
                 ORDER BY {$typeOrder} ASC, q.id ASC
                 LIMIT {$perPage} OFFSET {$offset}";
