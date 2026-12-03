@@ -139,9 +139,8 @@ final class ExamService
                 throw new HttpException(422, 'Bank soal untuk kelas Anda masih kosong.');
             }
             if ((int)$exam['randomize_questions'] === 1) {
-                $pool = $this->shuffleByQuestionType($pool);
-            }
-            if ($exam['question_limit'] !== null) {
+                $pool = $this->shuffleByQuestionType($pool, (int)($exam['question_limit'] ?? 0));
+            } elseif ($exam['question_limit'] !== null) {
                 $pool = array_slice($pool, 0, (int)$exam['question_limit']);
             }
 
@@ -659,8 +658,9 @@ final class ExamService
     /**
      * Randomize questions within fixed question-type groups so PG stays first,
      * followed by complex/true-false/matching, and essay last.
+     * question_limit dibagi antar tipe tanpa mengubah urutan tipe.
      */
-    private function shuffleByQuestionType(array $pool): array
+    private function shuffleByQuestionType(array $pool, int $questionLimit = 0): array
     {
         $typeOrder = [
             'single_choice' => 1,
@@ -682,14 +682,96 @@ final class ExamService
             return $rankA <=> $rankB ?: strcmp($a, $b);
         });
 
+        foreach ($groups as &$items) {
+            shuffle($items);
+        }
+        unset($items);
+
+        // Terapkan kuota hanya bila memang memotong sebagian soal.
+        if ($questionLimit > 0 && $questionLimit < count($pool)) {
+            $limits = $this->distributeQuestionLimit(array_map('count', $groups), $questionLimit);
+            foreach ($groups as $type => &$items) {
+                $items = array_slice($items, 0, $limits[$type]);
+            }
+            unset($items);
+        }
+
         $result = [];
         foreach ($groups as $items) {
-            shuffle($items);
             foreach ($items as $item) {
                 $result[] = $item;
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Bagi question_limit ke tiap tipe soal. Jumlah soal tiap tipe tidak pernah
+     * dilampaui dan totalnya tepat sebesar kuota. Setiap tipe dimulai dengan
+     * 1 soal (selama kuota mencukupi); sisa kuota dibagi sesuai kapasitas.
+     *
+     * @param array<string, int> $counts Jumlah soal per tipe, sudah terurut.
+     * @return array<string, int>
+     */
+    private function distributeQuestionLimit(array $counts, int $limit): array
+    {
+        $limits = array_fill_keys(array_keys($counts), 0);
+        $types = array_keys($counts);
+        $typeCount = count($types);
+        $total = array_sum($counts);
+
+        if ($limit <= 0 || $total <= 0) {
+            return $limits;
+        }
+        if ($limit >= $total) {
+            return $counts;
+        }
+
+        // Kuota lebih kecil dari jumlah tipe: tipe terdepan yang mendapat soal.
+        if ($limit <= $typeCount) {
+            foreach (array_slice($types, 0, $limit) as $type) {
+                $limits[$type] = 1;
+            }
+            return $limits;
+        }
+
+        $remaining = $limit - $typeCount;
+        $capacity = [];
+        foreach ($types as $type) {
+            $limits[$type] = 1;
+            $capacity[$type] = $counts[$type] - 1;
+        }
+
+        // Sisa kuota dibagi proporsional terhadap kapasitas tiap tipe.
+        $capacityTotal = array_sum($capacity);
+        $quota = [];
+        foreach ($types as $type) {
+            $quota[$type] = $capacityTotal > 0
+                ? $remaining * $capacity[$type] / $capacityTotal
+                : 0.0;
+        }
+
+        // Bagikan sisa satu per satu ke kuota terbesar yang masih punya ruang.
+        // Seri dimenangkan tipe terdahulu agar hasil tetap deterministik.
+        while ($remaining > 0) {
+            $chosen = null;
+            foreach ($types as $type) {
+                if ($limits[$type] >= $counts[$type]) {
+                    continue;
+                }
+                if ($chosen === null || $quota[$type] > $quota[$chosen]) {
+                    $chosen = $type;
+                }
+            }
+            if ($chosen === null) {
+                break;
+            }
+            $limits[$chosen]++;
+            $quota[$chosen] -= 1.0;
+            $remaining--;
+        }
+
+        return $limits;
     }
 }

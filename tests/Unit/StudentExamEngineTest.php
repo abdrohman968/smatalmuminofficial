@@ -387,4 +387,92 @@ final class StudentExamEngineTest extends TestCase
             $this->db->prepare('DELETE FROM classes WHERE id IN (?, ?)')->execute([$classA, $classB]);
         }
     }
+
+    public function testRandomizedExamAppliesQuestionLimitAcrossTypes(): void
+    {
+        $suffix = strtoupper(substr(uniqid(), -8));
+        $adminId = (int)$this->db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn();
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
+        $classId = (int)$this->db->query("SELECT class_id FROM students WHERE id = {$this->studentId}")->fetchColumn();
+
+        // 3 PG + 2 Benar/Salah + 1 Esai, kuota 4 soal.
+        $types = [
+            'single_choice', 'single_choice', 'single_choice',
+            'true_false', 'true_false',
+            'essay',
+        ];
+        $questionIds = [];
+        $insertQuestion = $this->db->prepare(
+            "INSERT INTO questions (subject_id, created_by, question_type, question_text, default_points, is_active)
+             VALUES (?, ?, ?, ?, 5.00, 1)"
+        );
+        foreach ($types as $index => $type) {
+            $insertQuestion->execute([$subjectId, $adminId, $type, 'QA kuota tipe ' . $suffix . ' #' . $index]);
+            $questionIds[] = (int)$this->db->lastInsertId();
+        }
+
+        $this->db->prepare(
+            "INSERT INTO exams (subject_id, created_by, title, duration_minutes, opens_at, closes_at,
+                randomize_questions, randomize_options, show_result, status, question_limit)
+             VALUES (?, ?, ?, 60, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 0, 1, 'published', 4)"
+        )->execute([$subjectId, $adminId, 'Ujian Kuota Tipe ' . $suffix]);
+        $examId = (int)$this->db->lastInsertId();
+
+        try {
+            $this->db->prepare('INSERT INTO exam_classes (exam_id, class_id) VALUES (?, ?)')->execute([$examId, $classId]);
+            $insertPool = $this->db->prepare('INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 5.00)');
+            foreach ($questionIds as $questionId) {
+                $insertPool->execute([$examId, $questionId]);
+            }
+
+            $token = $this->tokenService->issue($examId, $adminId);
+            $session = $this->examService->startOrResume($this->studentId, $examId, $token, '127.0.0.1', 'PHPUnit Kuota');
+
+            $stmt = $this->db->prepare(
+                'SELECT question_type_snapshot FROM exam_session_questions WHERE session_id = ? ORDER BY display_order'
+            );
+            $stmt->execute([(int)$session['id']]);
+            $snapshotTypes = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $this->assertSame(
+                ['single_choice', 'single_choice', 'true_false', 'essay'],
+                $snapshotTypes,
+                'Kuota 4 soal harus terbagi ke semua tipe dan tetap berurutan.'
+            );
+        } finally {
+            $this->db->prepare('DELETE FROM exam_sessions WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exams WHERE id = ?')->execute([$examId]);
+            foreach ($questionIds as $questionId) {
+                $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$questionId]);
+            }
+        }
+    }
+
+    public function testQuestionLimitDistributionEdgeCases(): void
+    {
+        $service = (new \ReflectionClass(ExamService::class))->newInstanceWithoutConstructor();
+        $method = new \ReflectionMethod(ExamService::class, 'distributeQuestionLimit');
+
+        $counts = ['single_choice' => 3, 'true_false' => 2, 'essay' => 1];
+
+        $this->assertSame(
+            ['single_choice' => 1, 'true_false' => 1, 'essay' => 0],
+            $method->invoke($service, $counts, 2),
+            'Kuota lebih kecil dari jumlah tipe hanya mengisi tipe terdepan.'
+        );
+        $this->assertSame(
+            ['single_choice' => 2, 'true_false' => 1, 'essay' => 1],
+            $method->invoke($service, $counts, 4)
+        );
+        $this->assertSame($counts, $method->invoke($service, $counts, 6), 'Kuota penuh memakai semua soal.');
+        $this->assertSame($counts, $method->invoke($service, $counts, 99), 'Kuota besar tidak menambah soal.');
+        $this->assertSame(
+            ['single_choice' => 47, 'true_false' => 1, 'essay' => 1],
+            $method->invoke($service, ['single_choice' => 97, 'true_false' => 1, 'essay' => 1], 49),
+            'Kuota tidak boleh melebihi jumlah soal tiap tipe.'
+        );
+    }
 }
