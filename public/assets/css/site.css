@@ -3159,6 +3159,11 @@ ol {
         gap: 12px;
     }
 
+    .site-brand {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
     .brand-mark {
         width: 40px;
         height: 40px;
