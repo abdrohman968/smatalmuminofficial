@@ -25,6 +25,7 @@
  * @var bool $maintenance
  */
 
+use App\Core\Csrf;
 use App\Core\SchoolProfile;
 use App\Core\Settings;
 use App\Core\Url;
@@ -91,10 +92,16 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07543c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="<?= $e($schoolName) ?>">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="<?= $e(SchoolProfile::faviconPath()) ?>">
+    <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+    <meta name="csrf-token" content="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= $e($pageTitle) ?></title>
-    <?php if ($pageDescription !== ''): ?>
-        <meta name="description" content="<?= $e($pageDescription) ?>">
-    <?php endif; ?>
+    <meta name="description" content="<?= $e($pageDescription !== '' ? $pageDescription : "Website resmi {$schoolName}") ?>">
     <link rel="canonical" href="<?= $e($canonical) ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="<?= $e($schoolName) ?>">
@@ -363,6 +370,17 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     </div>
 </footer>
 
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+            .then((reg) => console.log('SW registered:', reg.scope))
+            .catch((err) => console.log('SW registration failed:', err));
+    });
+}
+</script>
+
+<script src="/assets/js/history-manager.js"></script>
 <script src="/assets/js/site.js?v=20261115c" defer></script>
 <?= $scripts ?? '' ?>
 </body>
