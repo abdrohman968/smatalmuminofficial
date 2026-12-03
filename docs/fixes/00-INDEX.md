@@ -1,7 +1,7 @@
 # Catatan Perbaikan Fase 0 — Bugfix Kritikal
 
 Tanggal: 16-30 November 2026
-Status: Selesai, seluruh suite pengujian lulus (440 tests, 2418 assertions).
+Status: Selesai, seluruh suite pengujian lulus (447 tests, 2456 assertions).
 
 Indeks ini adalah satu-satunya daftar fix. Catatan per-fix sudah dikonsolidasikan
 ke [ARSIP-FIX.md](ARSIP-FIX.md); invariant yang masih mengikat ada di
@@ -336,3 +336,15 @@ backup yang bisa dipulihkan sebelum menjalankan migrasi pada database produksi.
 | 113 | [113](ARSIP-FIX.md#fix-113) | Preview impor: ringkasan validasi dipadatkan (judul + persentase satu baris, meter tipis, empat statistik bergaris pemisah, dua kolom di mobile); peringatan soal bermasalah jadi satu baris kompak dengan ikon kecil, salinan singkat, dan atribut `hidden` dinamis. | `questions/import_preview.php`, `QuestionWebRoutesTest.php` |
 | 114 | [114](ARSIP-FIX.md#fix-114) | Preview impor: hapus seluruh panel Ringkasan Validasi dan statistik Total/Siap/Duplikat/Bermasalah; peringatan ringkas untuk soal yang perlu diperbaiki tetap tersedia. | `questions/import_preview.php`, `QuestionWebRoutesTest.php` |
 | 115 | [115](ARSIP-FIX.md#fix-115) | Sapu label mapel ganda: kode yang hanya mengulang nama tidak ditampilkan dua kali; breadcrumb, judul, metadata, kartu mapel, alokasi soal, ekspor, dan laporan memakai `SubjectLabel::unique`/`differs`. Database lokal tanpa duplikat. Terdeploy 3 Des 2026. | `SubjectLabel.php`, `questions/index.php`, `folders.php`, `exams/questions.php`, `QuestionController.php`, `ReportController.php`, `SubjectLabelTest.php` |
+| 116 | [116](ARSIP-FIX.md#fix-116) | Ujian wajib fullscreen di browser yang mendukung (pelanggaran dicatat); pengacakan soal dikelompokkan per tipe dengan urutan tetap PG → kompleks → benar/salah → menjodohkan → esai; portal siswa bergaya e-wallet. | `ExamService.php`, `layouts/student.php`, `student/exam.php` |
+| 117 | [117](ARSIP-FIX.md#fix-117) | Dashboard siswa memakai kartu ringkasan gaya e-wallet dan tombol aksi cepat. | `student/dashboard.php` |
+| 118 | [118](ARSIP-FIX.md#fix-118) | Kontras portal siswa diperbaiki; profil pindah ke navigasi bawah; modal token jadi partial; aksi ujian/riwayat dirapikan. | `layouts/student.php`, `student/exams.php`, `student/history.php`, `partials/token_modal.php` |
+| 119 | [119](ARSIP-FIX.md#fix-119) | Dashboard siswa: statistik, grafik, pengumuman, kartu ujian; profil read-only dengan unggah foto; persetujuan tata tertib sebelum ujian. | `StudentExamController.php`, `student/dashboard.php`, `student/exams.php`, `student/profile.php`, `routes/web.php` |
+| 120 | [120](ARSIP-FIX.md#fix-120) | Badge hitung mundur ujian mengambang di dashboard + pintasan cepat. | `student/dashboard.php` |
+| 121 | [121](ARSIP-FIX.md#fix-121) | Blokir copy/paste/klik kanan/pintasan saat ujian dengan peringatan dan pencatatan; zoom teks A-/A+; zoom gambar soal; progres tombol Selesai. | `student/exam.php` |
+| 122 | [122](ARSIP-FIX.md#fix-122) | Banner hitung mundur dipindah ke antara statistik dan grafik dashboard. | `student/dashboard.php` |
+| 123 | [123](ARSIP-FIX.md#fix-123) | Hapus daftar ujian duplikat di dashboard siswa. | `student/dashboard.php` |
+| 124 | [124](ARSIP-FIX.md#fix-124) | iOS/Safari tanpa Fullscreen API tidak terkunci; ujian langsung dimulai, kamera pengawas tetap aktif. | `student/exam.php` |
+| 125 | [125](ARSIP-FIX.md#fix-125) | Pratinjau impor: tombol hapus baris terpilih dan hapus semua beserta endpoint pendukung. | `QuestionController.php`, `QuestionImportBatchHelper.php`, `import_preview.php`, `routes/web.php` |
+| 126 | [126](ARSIP-FIX.md#fix-126) | Duplikat mengabaikan soal non-aktif; opsi timpa soal lama di pratinjau; sanitizer mengizinkan tag tabel agar tabel soal tampil. | `QuestionController.php`, `HtmlSanitizer.php`, `QuestionImport*Service.php`, `import_preview.php` |
+| 127 | [127](ARSIP-FIX.md#fix-127) | Kuota soal acak dibagi proporsional per tipe: minimal 1 per tipe, sisa sesuai kapasitas, total tepat dan tidak melebihi stok; urutan tipe tetap. | `ExamService.php`, `StudentExamEngineTest.php` |

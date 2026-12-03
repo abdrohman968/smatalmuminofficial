@@ -617,3 +617,72 @@ dan sengaja tidak dimasukkan.
 - Lokasi utama: `app/Support/SubjectLabel.php`, `app/Views/admin/questions/index.php`, `app/Views/admin/questions/folders.php`, `app/Views/admin/exams/questions.php`, `app/Controllers/Admin/QuestionController.php`, `app/Controllers/Admin/ReportController.php`, `tests/Unit/SubjectLabelTest.php`
 - Verifikasi: `php -l` PASS (7 file); `git diff --check` PASS; targeted `100 tests, 429 assertions` PASS; full suite `444 tests, 2448 assertions` PASS. QA login/browser produksi = NOT RUN (halaman admin 401 tanpa sesi).
 - Deploy: 3 Des 2026 (commit `9483522`). Enam berkas PHP terpasang (FTP 226) dan SHA-256 lokal/remote cocok; backup remote pra-deploy di `storage/backups/manual/deploy_fix115_20261203_030242/`. Smoke: `/health` 200, `/admin/questions` 401, `/admin/exams/1/questions` 401 (rute terlindungi, bukan 500).
+
+
+<a id="fix-116"></a>
+### Fix 116 - Fullscreen CBT dan pengacakan soal per tipe
+- Ringkasan: Layar ujian mewajibkan fullscreen pada browser yang mendukung, dengan pencatatan pelanggaran saat keluar layar penuh. Bank soal yang diacak kini diacak per kelompok tipe dengan urutan tetap: pilihan ganda, kompleks, benar/salah, menjodohkan, lalu esai. Portal siswa ikut dirapikan ke gaya e-wallet (navigasi bawah + kartu).
+- Lokasi utama: `app/Services/ExamService.php`, `app/Views/layouts/student.php`, `app/Views/student/exam.php`
+
+<a id="fix-117"></a>
+### Fix 117 - Kartu dashboard siswa gaya e-wallet
+- Ringkasan: Dashboard siswa memakai kartu ringkasan bergaya e-wallet dengan tombol aksi cepat.
+- Lokasi utama: `app/Views/student/dashboard.php`
+
+<a id="fix-118"></a>
+### Fix 118 - Kontras portal siswa dan navigasi profil
+- Ringkasan: Kontras teks/kartu portal siswa diperbaiki; menu profil dipindah ke navigasi bawah, modal token dipisah ke partial, dan aksi halaman ujian/riwayat dirapikan.
+- Lokasi utama: `app/Views/layouts/student.php`, `app/Views/student/exams.php`, `app/Views/student/history.php`, `app/Views/student/partials/token_modal.php`
+
+<a id="fix-119"></a>
+### Fix 119 - Dashboard siswa: statistik, grafik, pengumuman, profil
+- Ringkasan: Dashboard menampilkan statistik dan grafik nilai, kartu ujian, serta pengumuman. Profil siswa bersifat read-only dengan unggah foto, dan modal token menampilkan persetujuan tata tertib sebelum memulai ujian.
+- Lokasi utama: `app/Controllers/StudentExamController.php`, `app/Views/layouts/student.php`, `app/Views/student/dashboard.php`, `app/Views/student/exams.php`, `app/Views/student/profile.php`, `routes/web.php`
+
+<a id="fix-120"></a>
+### Fix 120 - Badge hitung mundur ujian mengambang
+- Ringkasan: Badge hitung mundur ujian tampil mengambang di dashboard siswa lengkap dengan pintasan cepat.
+- Lokasi utama: `app/Views/student/dashboard.php`
+
+<a id="fix-121"></a>
+### Fix 121 - Penguatan klien ujian dan kenyamanan membaca soal
+- Ringkasan: Copy, paste, klik kanan, dan pintasan diblokir selama ujian dengan peringatan serta pencatatan pelanggaran. Tombol A-/A+ mengatur ukuran teks, gambar soal dapat diperbesar, dan tombol Selesai menampilkan progres jawaban (esai opsional).
+- Lokasi utama: `app/Views/student/exam.php`
+
+<a id="fix-122"></a>
+### Fix 122 - Posisi banner hitung mundur
+- Ringkasan: Banner hitung mundur ujian dipindah ke antara blok statistik dan grafik pada dashboard siswa.
+- Lokasi utama: `app/Views/student/dashboard.php`
+
+<a id="fix-123"></a>
+### Fix 123 - Hapus daftar ujian duplikat di dashboard
+- Ringkasan: Daftar ujian yang mengulang isi halaman Jadwal Ujian dihapus dari dashboard siswa agar tidak redundan.
+- Lokasi utama: `app/Views/student/dashboard.php`
+
+<a id="fix-124"></a>
+### Fix 124 - iOS tanpa Fullscreen API tidak terkunci
+- Ringkasan: Browser yang tidak mendukung Fullscreen API (Safari iPhone/iOS) tidak lagi terkunci di layar ujian; ujian bisa dimulai langsung dan pengawasan kamera tetap berjalan. Browser yang mendukung tetap wajib fullscreen.
+- Lokasi utama: `app/Views/student/exam.php`
+
+<a id="fix-125"></a>
+### Fix 125 - Hapus soal terpilih/semua di pratinjau impor
+- Ringkasan: Pratinjau impor bank soal mendapat tombol hapus baris terpilih dan hapus semua, dengan endpoint pendukung.
+- Lokasi utama: `app/Controllers/Admin/QuestionController.php`, `app/Services/QuestionImportBatchHelper.php`, `app/Views/admin/questions/import_preview.php`, `routes/web.php`
+
+<a id="fix-126"></a>
+### Fix 126 - Duplikat hanya soal aktif, opsi timpa, dan tabel di sanitizer
+- Ringkasan: Pemeriksaan duplikat mengabaikan soal non-aktif. Soal duplikat dapat ditimpa langsung dari pratinjau impor, dan sanitizer HTML mengizinkan tag tabel (`table`, `thead`, `tbody`, `tr`, `th`, `td`) agar tabel soal tampil utuh.
+- Lokasi utama: `app/Controllers/Admin/QuestionController.php`, `app/Services/HtmlSanitizer.php`, `app/Services/QuestionImportBatchHelper.php`, `app/Services/QuestionImportDuplicateDetector.php`, `app/Services/QuestionImportService.php`, `app/Services/WordQuestionImportService.php`, `app/Views/admin/questions/import_preview.php`, `tests/Unit/QuestionImportDuplicateTest.php`
+
+<a id="fix-127"></a>
+### Fix 127 - Kuota soal acak dibagi proporsional per tipe
+- Ringkasan: Saat ujian mengacak soal dan `question_limit` diisi, kuota dibagi ke tiap tipe: minimal 1 soal per tipe (bila kuota mencukupi), sisa dibagi proporsional terhadap kapasitas, total tepat sebesar kuota, dan tidak ada tipe yang melebihi stok soalnya. Urutan tipe tetap dan kasus kuota lebih kecil dari jumlah tipe kini aman (tidak ada irisan 0/negatif).
+- Lokasi utama: `app/Services/ExamService.php`, `tests/Unit/StudentExamEngineTest.php`
+- Verifikasi: `php -l` PASS; targeted `30 tests, 119 assertions` PASS; full suite `447 tests, 2456 assertions` PASS.
+- Deploy: Belum dideploy per 3 Des 2026.
+
+## Catatan pendukung (3 Des 2026)
+- `6a893ab` Waktu mulai/selesai hasil ujian memakai `LocalTime` (jam + WIB, tanggal di subteks); `LocalTime::formatDate()` ditambah beserta tesnya.
+- `cd389b0` Tes duplikat soal diselaraskan dengan perilaku Fix 126 (soal non-aktif tidak dihitung duplikat).
+- `85d067f` `PracticeExamSeeder` menyiapkan ujian latihan XI (PG 5, BS 3, Esai 2); hanya berjalan di non-produksi atau bila `SEED_PRACTICE_EXAM=true`.
+- `420e4e3` Entropi nama akun fixture tes diperbesar agar tidak bentrok dengan data sisa run sebelumnya.
