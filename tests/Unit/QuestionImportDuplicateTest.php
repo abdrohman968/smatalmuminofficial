@@ -129,7 +129,7 @@ final class QuestionImportDuplicateTest extends TestCase
         $this->assertSame(2, $this->countMarkerQuestions());
     }
 
-    public function testInactiveExistingQuestionStillCountsAsDuplicate(): void
+    public function testInactiveExistingQuestionNotCountedAsDuplicate(): void
     {
         $text = 'Soal non-aktif ' . $this->marker;
         $this->insertQuestion($text, 'single_choice', 0, [
@@ -143,9 +143,9 @@ final class QuestionImportDuplicateTest extends TestCase
         ]);
 
         $preview = $this->preview($path);
-        $this->assertSame(0, $preview['valid_count']);
-        $this->assertSame(1, $preview['duplicate_count']);
-        $this->assertStringContainsString('non-aktif', $preview['duplicate_rows'][0]['duplicate_reason']);
+        // Non-aktif questions are ignored in duplicate check (Fix 126)
+        $this->assertSame(1, $preview['valid_count']);
+        $this->assertSame(0, $preview['duplicate_count']);
     }
 
     public function testDifferentClassSubjectTypeOptionsOrKeyAreNotDuplicates(): void
