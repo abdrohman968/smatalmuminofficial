@@ -44,12 +44,12 @@ final class ExamSessionConcurrencyTest extends TestCase
         $subId = (int)$this->db->query('SELECT id FROM subjects LIMIT 1')->fetchColumn();
         $adminId = (int)$this->db->query("SELECT id FROM users WHERE role='admin' LIMIT 1")->fetchColumn();
 
-        $username = 'p21_' . $suffix . '_' . bin2hex(random_bytes(2));
+        $username = 'p21_' . $suffix . '_' . bin2hex(random_bytes(4));
         $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, ?, ?, 'student', 1)")
             ->execute([$username, password_hash('Pass#123', PASSWORD_DEFAULT), 'Siswa P21 ' . $suffix]);
         $userId = (int)$this->db->lastInsertId();
         $this->db->prepare("INSERT INTO students (user_id, class_id, student_number, gender) VALUES (?, ?, ?, 'M')")
-            ->execute([$userId, $classId, 'NIS' . strtoupper($suffix) . bin2hex(random_bytes(2))]);
+            ->execute([$userId, $classId, 'NIS' . strtoupper($suffix) . bin2hex(random_bytes(4))]);
         $studentId = (int)$this->db->lastInsertId();
 
         $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, duration_minutes, opens_at, closes_at, randomize_questions, randomize_options, show_result, status, max_attempts) VALUES (?, ?, ?, 60, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 0, 0, 1, 'published', ?)")
@@ -283,7 +283,7 @@ final class ExamSessionConcurrencyTest extends TestCase
     {
         $f = $this->createFixture('twostu');
         $classId = (int)$this->db->query('SELECT id FROM classes LIMIT 1')->fetchColumn();
-        $username = 'p21_other_' . bin2hex(random_bytes(2));
+        $username = 'p21_other_' . bin2hex(random_bytes(4));
         $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, ?, ?, 'student', 1)")
             ->execute([$username, password_hash('Pass#123', PASSWORD_DEFAULT), 'Siswa P21 Other']);
         $userId2 = (int)$this->db->lastInsertId();
