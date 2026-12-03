@@ -718,36 +718,57 @@ ob_start();
         return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
     }
 
+    function supportsFullscreen() {
+        const el = document.documentElement;
+        return Boolean(el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen);
+    }
+
+    function allowExamWithoutFullscreen() {
+        appEl.classList.remove('exam-locked-blur');
+        closeModal('modalFullscreen');
+        initProctorCamera();
+    }
+
     function enterFullscreen() {
         const el = document.documentElement;
-        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
         if (!req) {
-            // Browser tidak mendukung: tampilkan error, tidak tawarkan skip
-            window.showToast({ variant: 'danger', message: 'Browser tidak mendukung fullscreen. Gunakan browser modern (Chrome/Firefox/Edge).', timeout: 0 });
+            allowExamWithoutFullscreen();
             return;
         }
-        const p = req.call(el);
-        if (p && typeof p.then === 'function') {
-            p.then(() => closeModal('modalFullscreen')).catch(() => {});
+        try {
+            const p = req.call(el);
+            if (p && typeof p.then === 'function') {
+                p.then(() => allowExamWithoutFullscreen()).catch(() => allowExamWithoutFullscreen());
+            } else {
+                allowExamWithoutFullscreen();
+            }
+        } catch (_) {
+            allowExamWithoutFullscreen();
         }
     }
 
-    document.addEventListener('fullscreenchange', () => {
+    function onFullscreenChange() {
+        if (!supportsFullscreen()) return;
         if (!isFullscreen()) {
             appEl.classList.add('exam-locked-blur');
             debouncedEvent('fullscreen_exit');
             openModal('modalFullscreen');
         } else {
-            appEl.classList.remove('exam-locked-blur');
-            closeModal('modalFullscreen');
-            initProctorCamera();
+            allowExamWithoutFullscreen();
         }
-    });
-    // Tampilan awal: wajib masuk fullscreen sebelum mengerjakan soal
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+    // Tampilan awal: wajib masuk fullscreen pada browser yang mendukung;
+    // pada perangkat iOS/iPhone yang tidak mendukung Fullscreen API, izinkan masuk langsung.
     window.addEventListener('load', () => {
-        if (!isFullscreen()) {
+        if (supportsFullscreen() && !isFullscreen()) {
             appEl.classList.add('exam-locked-blur');
             openModal('modalFullscreen');
+        } else {
+            appEl.classList.remove('exam-locked-blur');
         }
         initProctorCamera();
     });
