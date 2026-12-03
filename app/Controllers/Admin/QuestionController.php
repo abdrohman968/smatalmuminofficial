@@ -1102,6 +1102,48 @@ final class QuestionController
         ]);
     }
 
+    public function importDeleteRows(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $batchId = trim((string)$request->input('batch_id'));
+        $mode = trim((string)$request->input('mode', 'selected'));
+        if ($batchId === '') {
+            throw new HttpException(422, 'Parameter batch tidak valid.');
+        }
+
+        $deleteAll = $mode === 'all';
+        $rawIndices = $request->input('row_indices', []);
+        if (is_string($rawIndices)) {
+            $rawIndices = array_filter(array_map('trim', explode(',', $rawIndices)), static fn ($v) => $v !== '');
+        }
+        $rowIndices = array_values(array_unique(array_filter(array_map('intval', (array)$rawIndices), static fn ($v) => $v > 0)));
+
+        if (!$deleteAll && $rowIndices === []) {
+            throw new HttpException(422, 'Pilih minimal satu soal yang akan dihapus.');
+        }
+
+        $updated = QuestionImportBatchHelper::deleteRows(
+            $this->db,
+            $batchId,
+            (int)$user['id'],
+            $rowIndices,
+            $deleteAll,
+            $this->media->storageDir()
+        );
+
+        Response::json([
+            'success' => true,
+            'deleted_all' => $deleteAll,
+            'deleted_indices' => $rowIndices,
+            'source_count' => $updated['source_count'] ?? 0,
+            'valid_count' => $updated['valid_count'] ?? 0,
+            'needs_fix_count' => $updated['needs_fix_count'] ?? 0,
+            'duplicate_count' => $updated['duplicate_count'] ?? 0,
+        ]);
+    }
+
     public function importUpdateRow(Request $request): void
     {
         $user = Auth::requireRole('admin', 'teacher');

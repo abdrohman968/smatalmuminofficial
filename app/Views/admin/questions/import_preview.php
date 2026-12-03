@@ -148,12 +148,17 @@ $typeCodes = [
                     <?php endforeach; ?>
                 </span>
             <?php endif; ?>
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-danger" id="btnDeleteSelectedImport" onclick="deleteImportRows(false)" disabled>Hapus Terpilih</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnDeleteAllImport" onclick="deleteImportRows(true)">Hapus Semua</button>
+            </div>
         </div>
     </div>
     <div class="table-responsive">
         <table class="import-table" id="importPreviewTable">
             <thead>
                 <tr>
+                    <th style="width:38px;text-align:center;"><input type="checkbox" id="selectAllImportRows" title="Pilih semua"></th>
                     <th class="import-col-row" style="width:70px;">Baris</th>
                     <th class="import-col-status" style="width:130px;">Status</th>
                     <th class="import-col-type" style="width:120px;">Tipe</th>
@@ -164,7 +169,7 @@ $typeCodes = [
             <tbody>
                 <?php if (empty($allRows)): ?>
                     <tr>
-                        <td colspan="5">
+                        <td colspan="6">
                             <div class="empty-state import-empty-state">
                                 <h3>Tidak Ada Butir Soal</h3>
                                 <p>Dokumen tidak memuat baris soal yang dapat dibaca.</p>
@@ -185,6 +190,7 @@ $typeCodes = [
                         $rowErrors = (array)($row['errors'] ?? []);
                         ?>
                         <tr id="row-<?= $rowIndex ?>" class="import-item-row" data-display="<?= $displayIndex ?>" data-status="<?= htmlspecialchars($rowStatus, ENT_QUOTES, 'UTF-8') ?>" data-type="<?= htmlspecialchars($rowType, ENT_QUOTES, 'UTF-8') ?>">
+                            <td style="text-align:center;"><input type="checkbox" class="import-row-checkbox" value="<?= $rowIndex ?>" aria-label="Pilih baris <?= $rowIndex ?>"></td>
                             <td>
                                 <span class="row-index">#<?= $displayIndex ?></span>
                             </td>
@@ -745,6 +751,77 @@ $typeCodes = [
             saveBtn.textContent = 'Simpan & Validasi Ulang';
             alertEl.textContent = err.message || 'Terjadi kesalahan saat memproses permintaan.';
             alertEl.style.display = 'block';
+        }
+    }
+    // === Hapus soal terpilih & hapus semua ===
+    function syncDeleteSelectedBtn() {
+        const checks = Array.from(document.querySelectorAll('.import-row-checkbox'));
+        const checked = checks.filter(c => c.checked);
+        const btn = document.getElementById('btnDeleteSelectedImport');
+        if (btn) btn.disabled = checked.length === 0;
+        const all = document.getElementById('selectAllImportRows');
+        if (all && checks.length > 0) {
+            all.checked = checked.length === checks.length;
+        }
+    }
+
+    document.getElementById('selectAllImportRows')?.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        document.querySelectorAll('.import-row-checkbox').forEach(c => {
+            const tr = c.closest('tr');
+            if (!tr || tr.style.display !== 'none') {
+                c.checked = on;
+            }
+        });
+        syncDeleteSelectedBtn();
+    });
+
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.classList && e.target.classList.contains('import-row-checkbox')) {
+            syncDeleteSelectedBtn();
+        }
+    });
+
+    async function deleteImportRows(deleteAll) {
+        const indices = deleteAll
+            ? []
+            : Array.from(document.querySelectorAll('.import-row-checkbox:checked')).map(c => parseInt(c.value, 10)).filter(n => n > 0);
+        if (!deleteAll && indices.length === 0) return;
+
+        const msg = deleteAll
+            ? 'Hapus semua soal dari daftar pratinjau import ini?'
+            : `Hapus ${indices.length} soal terpilih dari daftar pratinjau import?`;
+        if (!window.confirm(msg)) return;
+
+        const body = new URLSearchParams();
+        body.set('_csrf', <?= json_encode($csrf) ?>);
+        body.set('batch_id', <?= json_encode($batchId) ?>);
+        body.set('mode', deleteAll ? 'all' : 'selected');
+        if (!deleteAll) {
+            body.set('row_indices', indices.join(','));
+        }
+
+        try {
+            const res = await fetch('/admin/questions/import/delete-rows', {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: body.toString(),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menghapus soal.');
+
+            if (deleteAll) {
+                document.querySelectorAll('.import-item-row').forEach(tr => tr.remove());
+            } else {
+                indices.forEach(idx => document.getElementById('row-' + idx)?.remove());
+            }
+            updateMetrics(data);
+            syncDeleteSelectedBtn();
+            if (window.showToast) {
+                window.showToast({ variant: 'success', message: deleteAll ? 'Semua soal dihapus dari pratinjau.' : `${indices.length} soal terpilih dihapus.`, timeout: 4000 });
+            }
+        } catch (err) {
+            alert(err.message || 'Terjadi kesalahan saat menghapus soal.');
         }
     }
 </script>

@@ -359,4 +359,46 @@ final class QuestionImportBatchHelper
 
         return $options;
     }
+
+    /**
+     * Hapus baris terpilih atau seluruh baris dari batch import di $_SESSION.
+     *
+     * @param int[] $rowIndices
+     * @return array<string, mixed>
+     */
+    public static function deleteRows(
+        PDO $db,
+        string $batchId,
+        int $userId,
+        array $rowIndices,
+        bool $deleteAll,
+        string $imageStorageDir
+    ): array {
+        $batch = self::loadBatch($batchId, $userId);
+        $rows = (array)($batch['rows'] ?? []);
+
+        if ($deleteAll) {
+            $remaining = [];
+        } else {
+            $drop = array_flip(array_map('intval', $rowIndices));
+            $remaining = array_values(array_filter(
+                $rows,
+                static fn (array $r): bool => !isset($drop[(int)($r['row_index'] ?? 0)])
+            ));
+        }
+
+        $_SESSION['question_import_batches'][$batchId]['rows'] = $remaining;
+
+        $meta = [
+            'batch_id' => $batchId,
+            'subject_id' => $batch['subject_id'] ?? null,
+            'subject_name' => $batch['subject_name'] ?? '',
+            'fallback_class_id' => $batch['fallback_class_id'] ?? null,
+            'fallback_class_name' => $batch['fallback_class_name'] ?? 'Semua Kelas (Umum)',
+            'source_type' => $batch['source_type'] ?? 'excel',
+            'warnings' => (array)($batch['warnings'] ?? []),
+        ];
+
+        return self::buildPreviewResult($db, $imageStorageDir, $remaining, $meta);
+    }
 }

@@ -289,6 +289,7 @@ $router->post('/admin/questions', [QuestionController::class, 'store'], ['auth',
 $router->get('/admin/questions/import', [QuestionController::class, 'showImport'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/questions/import/preview', [QuestionController::class, 'importPreview'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/questions/import/row', [QuestionController::class, 'importUpdateRow'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/questions/import/delete-rows', [QuestionController::class, 'importDeleteRows'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/questions/import/commit', [QuestionController::class, 'importCommit'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/questions/import/template', [QuestionController::class, 'downloadTemplate'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/questions/import/template/word', [QuestionController::class, 'downloadWordTemplate'], ['auth', 'role:admin,teacher']);
