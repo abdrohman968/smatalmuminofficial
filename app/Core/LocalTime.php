@@ -28,4 +28,9 @@ final class LocalTime
     {
         return (new DateTimeImmutable('now', new DateTimeZone(self::ZONE)))->format($format);
     }
+
+    public static function formatDate(?string $storedAt, string $format = 'd M Y'): string
+    {
+        return self::format($storedAt, $format);
+    }
 }

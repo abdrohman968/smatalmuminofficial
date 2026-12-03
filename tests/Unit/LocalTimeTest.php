@@ -23,6 +23,13 @@ final class LocalTimeTest extends TestCase
         $this->assertSame('-', LocalTime::format(''));
     }
 
+    public function testFormatDateUsesShortDateAndPlaceholder(): void
+    {
+        $this->assertSame('29 Nov 2026', LocalTime::formatDate('2026-11-29 07:30:00'));
+        $this->assertSame('29 November 2026', LocalTime::formatDate('2026-11-29 07:30:00', 'd F Y'));
+        $this->assertSame('-', LocalTime::formatDate(null));
+    }
+
     public function testNowUsesJakartaWallClock(): void
     {
         $expected = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');

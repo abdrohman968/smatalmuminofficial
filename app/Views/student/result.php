@@ -88,8 +88,8 @@ ob_start();
         </span>
         <span class="stat-body">
             <span class="stat-label">Waktu Mulai</span>
-            <span class="stat-value" style="font-size:20px;"><?= date('H:i', strtotime((string)$summary['started_at'])) ?> WIB</span>
-            <span class="stat-desc"><?= date('d M Y', strtotime((string)$summary['started_at'])) ?></span>
+            <span class="stat-value" style="font-size:20px;"><?= $summary['started_at'] ? \App\Core\LocalTime::format((string)$summary['started_at'], 'H:i') . ' WIB' : '-' ?></span>
+            <span class="stat-desc"><?= $summary['started_at'] ? \App\Core\LocalTime::formatDate((string)$summary['started_at']) : '-' ?></span>
         </span>
     </div>
     <div class="stat-card">
@@ -99,9 +99,9 @@ ob_start();
         <span class="stat-body">
             <span class="stat-label">Waktu Selesai</span>
             <span class="stat-value" style="font-size:20px;">
-                <?= $summary['submitted_at'] ? date('H:i', strtotime((string)$summary['submitted_at'])) . ' WIB' : '-' ?>
+                <?= $summary['submitted_at'] ? \App\Core\LocalTime::format((string)$summary['submitted_at'], 'H:i') . ' WIB' : '-' ?>
             </span>
-            <span class="stat-desc"><?= $summary['submitted_at'] ? date('d M Y', strtotime((string)$summary['submitted_at'])) : 'Belum dikirim' ?></span>
+            <span class="stat-desc"><?= $summary['submitted_at'] ? \App\Core\LocalTime::formatDate((string)$summary['submitted_at']) : 'Belum dikirim' ?></span>
         </span>
     </div>
 </div>
