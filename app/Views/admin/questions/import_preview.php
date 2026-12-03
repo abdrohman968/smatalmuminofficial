@@ -278,7 +278,14 @@ $typeCodes = [
                                         <?= $isNeedsFix ? 'Perbaiki' : 'Edit' ?>
                                     </button>
                                 <?php else: ?>
-                                    <span class="cell-muted" style="font-size:11.5px;">Dilewati</span>
+                                    <?php $dupQid = (int)($row['duplicate_question_id'] ?? 0); ?>
+                                    <?php if ($dupQid > 0): ?>
+                                        <button type="button" class="btn btn-sm btn-secondary" onclick="toggleOverwriteDuplicate(<?= $rowIndex ?>, this)" data-overwrite="0">
+                                            Timpa Soal Lama
+                                        </button>
+                                    <?php else: ?>
+                                        <span class="cell-muted" style="font-size:11.5px;">Dilewati</span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -306,6 +313,7 @@ $typeCodes = [
         <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="batch_id" value="<?= htmlspecialchars($batchId, ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="source" value="<?= htmlspecialchars($source, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="overwrite_rows" id="overwriteRowsInput" value="">
         <a href="<?= htmlspecialchars($cancelUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary">Batal</a>
         <button type="submit" id="commitSubmitBtn" class="btn btn-emerald" <?= $validCount === 0 ? 'disabled' : '' ?>>
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>
@@ -822,6 +830,30 @@ $typeCodes = [
             }
         } catch (err) {
             alert(err.message || 'Terjadi kesalahan saat menghapus soal.');
+        }
+    }
+    // === Timpa soal duplikat ===
+    const overwriteSet = new Set();
+    function toggleOverwriteDuplicate(rowIndex, btn) {
+        if (overwriteSet.has(rowIndex)) {
+            overwriteSet.delete(rowIndex);
+            btn.dataset.overwrite = '0';
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-secondary');
+            btn.textContent = 'Timpa Soal Lama';
+        } else {
+            overwriteSet.add(rowIndex);
+            btn.dataset.overwrite = '1';
+            btn.classList.remove('btn-secondary');
+            btn.classList.add('btn-primary');
+            btn.textContent = 'Akan Menimpa ✓';
+        }
+        const input = document.getElementById('overwriteRowsInput');
+        if (input) input.value = Array.from(overwriteSet).join(',');
+        const commitBtn = document.getElementById('commitSubmitBtn');
+        if (commitBtn) {
+            const validCount = parseInt(document.getElementById('tabCountValid')?.textContent || '0', 10) || 0;
+            commitBtn.disabled = (validCount + overwriteSet.size) === 0;
         }
     }
 </script>

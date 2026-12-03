@@ -34,6 +34,12 @@ final class HtmlSanitizer
         'h1' => true,
         'h2' => true,
         'h3' => true,
+        'table' => true,
+        'thead' => true,
+        'tbody' => true,
+        'tr' => true,
+        'th' => true,
+        'td' => true,
         'h4' => true,
         // Tabel dipakai soal hasil impor Word (daftar pasangan, data pengamatan).
         'table' => true,

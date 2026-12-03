@@ -643,7 +643,7 @@ final class QuestionImportService
     /**
      * Stage 2: Commit verified preview batch into database atomically.
      */
-    public function commit(string $batchId, int $createdBy): array
+    public function commit(string $batchId, int $createdBy, array $overwriteRows = []): array
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             session_start();
@@ -660,6 +660,17 @@ final class QuestionImportService
             throw new HttpException(403, 'Anda tidak memiliki akses ke batch import ini.');
         }
 
+        $overwriteMap = array_flip(array_map('intval', $overwriteRows));
+        $duplicateOverwriteRows = [];
+        if ($overwriteMap !== []) {
+            foreach ((array)($batch['rows'] ?? []) as $r) {
+                $rIdx = (int)($r['row_index'] ?? 0);
+                if (($r['status'] ?? '') === 'duplicate' && isset($overwriteMap[$rIdx]) && (int)($r['duplicate_question_id'] ?? 0) > 0) {
+                    $duplicateOverwriteRows[] = $r;
+                }
+            }
+        }
+
         $validRows = array_values(array_filter(
             (array)($batch['valid_rows'] ?? []),
             static fn(array $r): bool => ($r['status'] ?? 'valid') === 'valid'
@@ -672,19 +683,26 @@ final class QuestionImportService
             throw new HttpException(410, 'Preview import sudah kadaluarsa. Unggah ulang file.');
         }
 
-        if (empty($validRows)) {
+        if ($validRows === [] && $duplicateOverwriteRows === []) {
             throw new HttpException(422, 'Tidak ada baris valid untuk diimpor.');
         }
 
         $imported = 0;
         $skippedDuplicate = 0;
 
-        QuestionImportDuplicateDetector::withImportLocks($this->db, $validRows, function () use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
-            Database::transaction(function (PDO $db) use ($validRows, $createdBy, &$imported, &$skippedDuplicate): void {
+        $lockRows = array_merge($validRows, $duplicateOverwriteRows);
+        QuestionImportDuplicateDetector::withImportLocks($this->db, $lockRows, function () use ($validRows, $duplicateOverwriteRows, $createdBy, &$imported, &$skippedDuplicate): void {
+            Database::transaction(function (PDO $db) use ($validRows, $duplicateOverwriteRows, $createdBy, &$imported, &$skippedDuplicate): void {
             $detector = new QuestionImportDuplicateDetector($db);
             $classified = $detector->classify($validRows);
             $skippedDuplicate = count($classified['duplicate_rows']);
             $rowsToInsert = $classified['valid_rows'];
+
+            foreach ($duplicateOverwriteRows as $dupRow) {
+                if (QuestionImportBatchHelper::overwriteQuestion($db, (int)($dupRow['duplicate_question_id'] ?? 0), $dupRow)) {
+                    $imported++;
+                }
+            }
 
             $insertQ = $db->prepare(
                 "INSERT INTO questions (subject_id, class_id, created_by, question_type, question_text, explanation, topic, is_active)

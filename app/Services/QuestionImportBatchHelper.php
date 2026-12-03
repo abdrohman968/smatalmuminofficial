@@ -401,4 +401,51 @@ final class QuestionImportBatchHelper
 
         return self::buildPreviewResult($db, $imageStorageDir, $remaining, $meta);
     }
+
+    /**
+     * Timpa soal aktif yang sudah ada di bank soal saat user memilih overwrite duplikat.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function overwriteQuestion(PDO $db, int $questionId, array $row): bool
+    {
+        if ($questionId <= 0) {
+            return false;
+        }
+        $upd = $db->prepare(
+            'UPDATE questions
+             SET question_type = ?, topic = ?, question_text = ?, explanation = ?, default_points = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND is_active = 1'
+        );
+        $upd->execute([
+            (string)($row['question_type'] ?? 'single_choice'),
+            trim((string)($row['topic'] ?? '')) !== '' ? trim((string)$row['topic']) : null,
+            (string)($row['question_text'] ?? ''),
+            trim((string)($row['explanation'] ?? '')) !== '' ? trim((string)$row['explanation']) : null,
+            (float)($row['default_points'] ?? 1),
+            $questionId,
+        ]);
+        if ($upd->rowCount() === 0) {
+            return false;
+        }
+
+        $options = (array)($row['options'] ?? []);
+        if ($options !== []) {
+            $db->prepare('DELETE FROM question_options WHERE question_id = ?')->execute([$questionId]);
+            $insOpt = $db->prepare(
+                'INSERT INTO question_options (question_id, option_key, option_text, match_text, is_correct) VALUES (?, ?, ?, ?, ?)'
+            );
+            foreach ($options as $idx => $opt) {
+                $insOpt->execute([
+                    $questionId,
+                    (string)($opt['option_key'] ?? chr(65 + $idx)),
+                    (string)($opt['option_text'] ?? ''),
+                    isset($opt['match_text']) ? (string)$opt['match_text'] : null,
+                    !empty($opt['is_correct']) ? 1 : 0,
+                ]);
+            }
+        }
+
+        return true;
+    }
 }

@@ -1214,9 +1214,13 @@ final class QuestionController
 
         $batchId = (string)$request->input('batch_id');
         $source = (string)$request->input('source');
+        $rawOverwrite = trim((string)$request->input('overwrite_rows', ''));
+        $overwriteRows = $rawOverwrite !== ''
+            ? array_values(array_unique(array_filter(array_map('intval', explode(',', $rawOverwrite)), static fn ($v) => $v > 0)))
+            : [];
         $result = $source === 'word'
-            ? $this->wordImports->commit($batchId, (int)$user['id'])
-            : $this->imports->commit($batchId, (int)$user['id']);
+            ? $this->wordImports->commit($batchId, (int)$user['id'], $overwriteRows)
+            : $this->imports->commit($batchId, (int)$user['id'], $overwriteRows);
 
         $_SESSION['flash_success'] = $result['message'];
         Response::redirect($this->importDestination($result));

@@ -84,6 +84,7 @@ final class QuestionImportDuplicateDetector
             if ($reason !== null) {
                 $row['status'] = 'duplicate';
                 $row['duplicate_reason'] = $reason;
+                $row['duplicate_question_id'] = isset($match['id']) ? (int)$match['id'] : 0;
                 $duplicates[] = $row;
                 continue;
             }
@@ -317,7 +318,7 @@ final class QuestionImportDuplicateDetector
                 'SELECT q.id, q.subject_id, q.class_id, q.question_type, q.question_text, q.image_path, q.is_active,
                         NULL AS grade_level, NULL AS academic_year
                  FROM questions q
-                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id IS NULL'
+                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id IS NULL AND q.is_active = 1'
             );
             foreach ($umumGroups as [$subjectId, $type]) {
                 $stmt->execute([$subjectId, $type]);
@@ -333,7 +334,7 @@ final class QuestionImportDuplicateDetector
                         c.grade_level, c.academic_year
                  FROM questions q
                  JOIN classes c ON c.id = q.class_id
-                 WHERE q.subject_id = ? AND q.question_type = ? AND c.grade_level = ? AND c.academic_year = ?'
+                 WHERE q.subject_id = ? AND q.question_type = ? AND c.grade_level = ? AND c.academic_year = ? AND q.is_active = 1'
             );
             foreach ($gradeGroups as [$subjectId, $type, $grade, $year]) {
                 $stmt->execute([$subjectId, $type, $grade, $year]);
@@ -348,7 +349,7 @@ final class QuestionImportDuplicateDetector
                 'SELECT q.id, q.subject_id, q.class_id, q.question_type, q.question_text, q.image_path, q.is_active,
                         NULL AS grade_level, NULL AS academic_year
                  FROM questions q
-                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id = ?'
+                 WHERE q.subject_id = ? AND q.question_type = ? AND q.class_id = ? AND q.is_active = 1'
             );
             foreach ($fallbackClassGroups as [$subjectId, $type, $classId]) {
                 $stmt->execute([$subjectId, $type, $classId]);
