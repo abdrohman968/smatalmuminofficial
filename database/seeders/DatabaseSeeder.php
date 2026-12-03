@@ -129,6 +129,9 @@ final class DatabaseSeeder
             ON DUPLICATE KEY UPDATE code = code");
         $stmtSubject->execute(['PAI', 'Pendidikan Agama Islam']);
         $stmtSubject->execute(['MAT-W', 'Matematika Wajib']);
+
+        // 7. Ujian latihan minimal (PG 5, BS 3, Esai 2) untuk kelas XI.
+        PracticeExamSeeder::run($db);
     }
 
     private static function userExists(PDO $db, string $username): bool
