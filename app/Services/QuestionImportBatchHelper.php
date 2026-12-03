@@ -47,10 +47,18 @@ final class QuestionImportBatchHelper
             $duplicateByIndex[(int)($dupRow['row_index'] ?? 0)] = $dupRow;
         }
 
+        // Ambil nama guru mapel untuk setiap subject_id
+        $subjectIds = array_unique(array_filter(array_column($allRows, 'subject_id')));
+        $teacherNames = self::fetchTeacherNames($db, $subjectIds);
+
         $orderedRows = [];
         foreach ($allRows as $row) {
             $idx = (int)($row['row_index'] ?? 0);
             if (isset($duplicateByIndex[$idx])) {
+                $dupRow = $duplicateByIndex[$idx];
+                // Tambahkan nama guru mapel ke baris duplikat
+                $subjectId = (int)($dupRow['subject_id'] ?? 0);
+                $dupRow['guru_mapel'] = $teacherNames[$subjectId] ?? '-';
                 $orderedRows[] = $duplicateByIndex[$idx];
                 continue;
             }
@@ -61,6 +69,9 @@ final class QuestionImportBatchHelper
                 $row['needs_fix'] = true;
                 $row['status_label'] = 'Perlu perbaikan';
             }
+            // Tambahkan nama guru mapel
+            $subjectId = (int)($row['subject_id'] ?? 0);
+            $row['guru_mapel'] = $teacherNames[$subjectId] ?? '-';
             $orderedRows[] = $row;
         }
 
@@ -85,6 +96,35 @@ final class QuestionImportBatchHelper
                 $classified['warnings']
             ))),
         ]);
+    }
+
+    /**
+     * Ambil nama guru mapel untuk daftar subject_id.
+     *
+     * @param array<int> $subjectIds
+     * @return array<int, string>
+     */
+    private static function fetchTeacherNames(PDO $db, array $subjectIds): array
+    {
+        if ($subjectIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($subjectIds), '?'));
+        $stmt = $db->prepare("
+            SELECT ts.subject_id, u.full_name AS guru_nama
+            FROM teacher_subjects ts
+            JOIN teachers t ON t.id = ts.teacher_id
+            JOIN users u ON u.id = t.user_id
+            WHERE ts.subject_id IN (" . implode(',', array_fill(0, count($subjectIds), '?')) . ")
+              AND u.is_active = 1
+        ");
+        $stmt->execute($subjectIds);
+        $result = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $result[(int)$row['subject_id']] = $row['guru_nama'];
+        }
+        return $result;
     }
 
     /**

@@ -162,6 +162,7 @@ $typeCodes = [
                     <th class="import-col-row" style="width:70px;">Baris</th>
                     <th class="import-col-status" style="width:130px;">Status</th>
                     <th class="import-col-type" style="width:120px;">Tipe</th>
+                    <th class="import-col-teacher" style="width:140px;">Guru Mapel</th>
                     <th>Naskah Soal &amp; Pilihan Jawaban</th>
                     <th class="import-col-actions" style="width:110px; text-align:center;">Aksi</th>
                 </tr>
@@ -169,7 +170,7 @@ $typeCodes = [
             <tbody>
                 <?php if (empty($allRows)): ?>
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <div class="empty-state import-empty-state">
                                 <h3>Tidak Ada Butir Soal</h3>
                                 <p>Dokumen tidak memuat baris soal yang dapat dibaca.</p>
@@ -193,6 +194,9 @@ $typeCodes = [
                             <td style="text-align:center;"><input type="checkbox" class="import-row-checkbox" value="<?= $rowIndex ?>" aria-label="Pilih baris <?= $rowIndex ?>"></td>
                             <td>
                                 <span class="row-index">#<?= $displayIndex ?></span>
+                                <?php if ($isValid): ?>
+                                    <span class="checkmark" style="color:#22c55e; margin-left:4px; font-weight:bold;" title="Siap diimpor">✓</span>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($isValid): ?>
@@ -221,6 +225,15 @@ $typeCodes = [
                                     <div class="cell-sub" style="font-size:11px; margin-top:4px;">
                                         Topik: <?= htmlspecialchars((string)$row['topic'], ENT_QUOTES, 'UTF-8') ?>
                                     </div>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if (!empty($row['guru_mapel'])): ?>
+                                    <div class="cell-sub" style="font-weight:600; color:var(--ink-900);">
+                                        <?= htmlspecialchars((string)$row['guru_mapel'], ENT_QUOTES, 'UTF-8') ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="cell-muted" style="font-size:11.5px;">-</span>
                                 <?php endif; ?>
                             </td>
                             <td>
