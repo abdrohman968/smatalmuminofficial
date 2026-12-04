@@ -12,6 +12,7 @@ $isSubmitted = ($summary['status'] === 'submitted');
 $isCancelled = ($summary['status'] === 'cancelled');
 $showResult = !$isCancelled && ((int)$summary['show_result'] === 1);
 $hasScore = $showResult && $summary['score'] !== null;
+$pendingEssay = (int)($summary['pending_essay_count'] ?? 0);
 $cancelReason = null;
 if ($isCancelled && !empty($summary['proctor_notes'])) {
     if (preg_match_all('/\[Dibatalkan\]:\s*(.+)/u', (string)$summary['proctor_notes'], $matches) && $matches[1] !== []) {
@@ -50,7 +51,12 @@ ob_start();
             <?= number_format((float)$summary['score'], 2) ?>
             <small>/ <?= number_format((float)$summary['max_score'], 2) ?></small>
         </div>
-        <p>Nilai perolehan Anda pada ujian ini.</p>
+        <p><?= $pendingEssay > 0 ? 'Nilai masih sementara karena sebagian esai belum dikoreksi.' : 'Nilai perolehan Anda pada ujian ini.' ?></p>
+        <?php if ($pendingEssay > 0): ?>
+            <div style="margin-top:12px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgb(255 255 255 / 14%);font-size:13px;font-weight:600;">
+                Menunggu koreksi: <?= $pendingEssay ?> jawaban esai
+            </div>
+        <?php endif; ?>
     <?php else: ?>
         <h2 style="font-size:26px;font-weight:800;margin:16px 0 8px;letter-spacing:-0.02em;">Jawaban Terkirim</h2>
         <p>Nilai dan pembahasan ujian ini belum dirilis atau sedang dalam proses rekapitulasi oleh dewan guru.</p>

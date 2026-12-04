@@ -24,7 +24,7 @@ final class ExamService
         return $this->grader ??= new GradingService($this->db, new AuditService($this->db));
     }
 
-    public function startOrResume(int $studentId, int $examId, string $plainToken, ?string $ip, ?string $userAgent): array
+    public function startOrResume(int $studentId, int $examId, string $plainToken, ?string $ip, ?string $userAgent, ?string $deviceId = null): array
     {
         $this->db->beginTransaction();
         try {
@@ -51,7 +51,13 @@ final class ExamService
                     $full = $this->db->prepare('SELECT * FROM exam_sessions WHERE id = ?');
                     $full->execute([(int)$session['id']]);
                     $row = $full->fetch();
-                    if (!empty($row['device_hash']) && !hash_equals((string)$row['device_hash'], $deviceHash)) {
+                    $storedDeviceToken = (string)($row['device_token'] ?? '');
+                    if ($storedDeviceToken !== '') {
+                        if ($deviceId === null || $deviceId === '' || !hash_equals($storedDeviceToken, hash('sha256', $deviceId))) {
+                            throw new HttpException(409, 'Sesi terikat perangkat lain. Minta pengawas mereset sesi untuk berpindah perangkat.');
+                        }
+                    } elseif (!empty($row['device_hash']) && !hash_equals((string)$row['device_hash'], $deviceHash)) {
+                        // Sesi lama (sebelum device_token) tetap memakai User-Agent.
                         throw new HttpException(409, 'Sesi terikat perangkat lain. Minta pengawas mereset sesi untuk berpindah perangkat.');
                     }
                     $this->db->commit();
@@ -119,12 +125,13 @@ final class ExamService
 
             $tokenId = $this->tokens->consumeLocked($examId, $plainToken);
             $deviceHash = hash('sha256', (string)$userAgent);
+            $deviceTokenHash = ($deviceId !== null && $deviceId !== '') ? hash('sha256', $deviceId) : null;
             // Waktu Tutup adalah batas terakhir untuk memulai, bukan pemotong durasi.
             // Siswa yang masuk telat tetap mendapat durasi penuh sejak ia mulai;
             // kalau dipotong closes_at, peserta gelombang akhir kehilangan waktu.
             $end = $now->modify('+' . (int)$exam['duration_minutes'] . ' minutes');
-            $insert = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, token_id, status, started_at, ends_at, ip_address, device_hash, user_agent) VALUES (?, ?, ?, 'in_progress', ?, ?, ?, ?, ?)");
-            $insert->execute([$examId, $studentId, $tokenId, $now->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'), $ip, $deviceHash, mb_substr((string)$userAgent, 0, 500)]);
+            $insert = $this->db->prepare("INSERT INTO exam_sessions (exam_id, student_id, token_id, status, started_at, ends_at, ip_address, device_hash, device_token, user_agent) VALUES (?, ?, ?, 'in_progress', ?, ?, ?, ?, ?, ?)");
+            $insert->execute([$examId, $studentId, $tokenId, $now->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'), $ip, $deviceHash, $deviceTokenHash, mb_substr((string)$userAgent, 0, 500)]);
             $sessionId = (int)$this->db->lastInsertId();
 
             $poolStmt = $this->db->prepare('SELECT p.question_id, COALESCE(p.points, q.default_points) AS points, q.default_points, q.class_id, q.question_type, q.question_text, q.image_path, q.explanation FROM exam_question_pool p JOIN questions q ON q.id=p.question_id WHERE p.exam_id=? AND q.is_active=1');
@@ -459,8 +466,8 @@ final class ExamService
                     WHERE sq.session_id = ?
                       AND (
                           a.selected_option_id IS NOT NULL
-                          OR (a.answer_text IS NOT NULL AND a.answer_text != "")
-                          OR (a.answer_json IS NOT NULL AND a.answer_json NOT IN ("", "{}", "[]"))
+                          OR (a.answer_text IS NOT NULL AND a.answer_text != \'\')
+                          OR (a.answer_json IS NOT NULL AND a.answer_json NOT IN (\'{}\', \'[]\'))
                       )
                 ) WHERE id = ?'
             );
@@ -557,6 +564,7 @@ final class ExamService
                     'score' => (float)$session['score'],
                     'max_score' => (float)$session['max_score'],
                     'correct_count' => (int)$session['correct_count'],
+                    'pending_essay_count' => (int)($session['pending_essay_count'] ?? 0),
                     'already_finished' => true,
                 ];
             }
@@ -581,6 +589,7 @@ final class ExamService
                 'score' => (float)$graded['score'],
                 'max_score' => (float)$graded['max_score'],
                 'correct_count' => (int)$graded['correct_count'],
+                'pending_essay_count' => (int)($graded['pending_essay_count'] ?? 0),
                 'already_finished' => false,
             ];
         } catch (\Throwable $e) {
@@ -626,8 +635,8 @@ final class ExamService
 
     public function getResultSummary(int $sessionId, int $studentId): array    {
         $stmt = $this->db->prepare(
-            "SELECT s.id, s.exam_id, s.status, s.started_at, s.submitted_at, s.score, s.max_score,
-                    s.correct_count, s.answered_count, s.proctor_notes,
+                    "SELECT s.id, s.exam_id, s.status, s.started_at, s.submitted_at, s.score, s.max_score,
+                    s.correct_count, s.answered_count, s.pending_essay_count, s.proctor_notes,
                     e.title AS exam_title, e.instructions, e.duration_minutes, e.show_result, e.show_explanation,
                     sub.name AS subject_name, sub.code AS subject_code,
                     (SELECT COUNT(*) FROM exam_session_questions sq WHERE sq.session_id = s.id) AS total_questions

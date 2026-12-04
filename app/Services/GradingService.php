@@ -191,8 +191,8 @@ final class GradingService
             $maxScore = round($maxScore, 2);
             $totalScore = round($totalScore, 2);
 
-            $upd = $db->prepare("UPDATE exam_sessions SET score = ?, max_score = ?, correct_count = ?, answered_count = ? WHERE id = ?");
-            $upd->execute([$totalScore, $maxScore, $correctCount, $answeredCount, $sessionId]);
+            $upd = $db->prepare("UPDATE exam_sessions SET score = ?, max_score = ?, correct_count = ?, answered_count = ?, pending_essay_count = ? WHERE id = ?");
+            $upd->execute([$totalScore, $maxScore, $correctCount, $answeredCount, $pendingEssayCount, $sessionId]);
 
             return [
                 'session_id' => $sessionId,

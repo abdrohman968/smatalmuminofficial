@@ -351,6 +351,24 @@ ob_start();
     const appEl = document.getElementById('examContainer');
     const sessionId = appEl.dataset.sessionId;
     const csrfToken = appEl.dataset.csrf;
+    const deviceId = (function () {
+        try {
+            let id = localStorage.getItem('cbt_device_id');
+            if (!id) {
+                id = (window.crypto && typeof crypto.randomUUID === 'function')
+                    ? crypto.randomUUID()
+                    : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+                localStorage.setItem('cbt_device_id', id);
+            }
+            document.cookie = 'cbt_device_id=' + encodeURIComponent(id) + '; path=/; max-age=31536000; SameSite=Lax';
+            return id;
+        } catch (_) {
+            return '';
+        }
+    })();
+    function examHeaders(extra) {
+        return Object.assign({ 'X-Device-Id': deviceId }, extra || {});
+    }
     let isSubmitting = false;
     let isLocked = false;
     function redirectAfterForcedLogout(res) {
@@ -429,7 +447,7 @@ ob_start();
         if (isLocked) return;
         try {
             const res = await fetch(`/api/sessions/${sessionId}/state`, {
-                headers: { 'Cache-Control': 'no-store' }
+                headers: examHeaders({ 'Cache-Control': 'no-store' })
             });
             const data = await res.json();
             if (redirectAfterForcedLogout(res)) return;
@@ -492,7 +510,7 @@ ob_start();
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId
                 },
                 body: JSON.stringify(payload)
             });
@@ -509,7 +527,14 @@ ob_start();
                 }
                 throw new Error(data.message || 'Gagal menyimpan.');
             }
-            if (sqId) { delete buffer[sqId]; persistBuffer(); }
+            if (sqId) {
+                // Jangan hapus payload yang lebih baru yang masuk saat request
+                // sebelumnya masih berjalan.
+                if (buffer[sqId] === payload) {
+                    delete buffer[sqId];
+                    persistBuffer();
+                }
+            }
             setSaveStatus('saved');
             return data;
         } catch (err) {
@@ -548,15 +573,17 @@ ob_start();
     }
 
     // Kirim semua jawaban tertahan sekarang (dipakai sebelum mengakhiri ujian)
-    async function flushAllNow() {
+    async function flushAllNow(maxMs = 20000) {
+        const deadline = Date.now() + maxMs;
         let guard = 0;
-        while (pendingCount() > 0 && guard < 300) {
+        while (pendingCount() > 0 && guard < 300 && Date.now() < deadline) {
             guard++;
             const id = Object.keys(buffer)[0];
             try {
                 await sendAnswerPayload(buffer[id]);
             } catch (_) {
-                await new Promise(r => setTimeout(r, 2000));
+                if (Date.now() >= deadline) break;
+                await new Promise(r => setTimeout(r, 1500));
             }
         }
         return pendingCount() === 0;
@@ -629,11 +656,25 @@ ob_start();
         const nav = document.getElementById(`nav-cell-${idx}`);
         nav.classList.toggle('answered', text.trim() !== '');
 
+        const payload = {
+            session_question_id: sessionQuestionId,
+            answer_text: text
+        };
+        // Simpan versi terbaru ke buffer segera agar reload/tutup tab/finish
+        // tidak kehilangan ketikan yang belum sempat dikirim.
+        buffer[sessionQuestionId] = payload;
+        persistBuffer();
+
+        const secondsLeft = remainingSeconds - Math.floor((Date.now() - serverSyncEpoch) / 1000);
+        if (secondsLeft <= 5) {
+            sendAnswerPayload(payload).catch(function () {});
+            return;
+        }
+
         essayDebounceTimer = setTimeout(async () => {
-            await sendAnswerPayload({
-                session_question_id: sessionQuestionId,
-                answer_text: text
-            });
+            try {
+                await sendAnswerPayload(payload);
+            } catch (_) {}
         }, 800);
     }
 
@@ -644,7 +685,7 @@ ob_start();
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId
                 },
                 body: JSON.stringify({ session_question_id: sessionQuestionId })
             });
@@ -684,7 +725,7 @@ ob_start();
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId
                 },
                 body: JSON.stringify({
                     event_type: type,
@@ -820,7 +861,7 @@ ob_start();
                     try {
                         await fetch(`/api/sessions/${sessionId}/proctor-shot`, {
                             method: 'POST',
-                            headers: { 'X-CSRF-TOKEN': csrfToken },
+                            headers: { 'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId },
                             body: fd
                         });
                     } catch (_) {}
@@ -830,7 +871,9 @@ ob_start();
             setInterval(shot, 60000);
             document.getElementById('proctorStatus').style.display = 'block';
         } catch (err) {
-            // Izin kamera ditolak: tidak menghukum siswa, cukup tidak ada snapshot
+            // Izin kamera ditolak: tidak menghukum siswa, tetapi catat agar
+            // pengawas tahu snapshot tidak tersedia.
+            sendEvent('camera_denied');
         }
     }
     function stopProctorCamera() {
@@ -1035,6 +1078,28 @@ ob_start();
         }
     });
 
+    // Kirim jawaban terakhir saat halaman ditutup/dipindah. keepalive membuat
+    // request tetap berjalan walau halaman sudah dilepas browser.
+    window.addEventListener('pagehide', function () {
+        if (isLocked) return;
+        clearTimeout(essayDebounceTimer);
+        Object.keys(buffer).forEach(function (id) {
+            const payload = buffer[id];
+            if (!payload) return;
+            try {
+                fetch(`/api/sessions/${sessionId}/answer`, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: examHeaders({
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    }),
+                    body: JSON.stringify(payload)
+                }).catch(function () {});
+            } catch (_) {}
+        });
+    });
+
     // Finish Modal & Submission
     function openFinishModal() {
         let answered = 0;
@@ -1082,10 +1147,25 @@ ob_start();
         const btn = document.getElementById('btnConfirmFinish');
         btn.disabled = true;
         btn.textContent = 'Mengirim Jawaban...';
+        clearTimeout(essayDebounceTimer);
 
-        // Pastikan semua jawaban tertahan terkirim sebelum menutup sesi
+        // Pastikan semua jawaban tertahan terkirim sebelum menutup sesi.
+        // Jangan menutup sesi bila masih ada jawaban yang belum masuk server.
         if (navigator.onLine) {
-            await flushAllNow();
+            const flushed = await flushAllNow();
+            if (!flushed) {
+                window.showToast({ variant: 'danger', message: 'Masih ada jawaban yang belum tersimpan. Periksa koneksi lalu coba lagi.' });
+                isSubmitting = false;
+                btn.disabled = false;
+                btn.textContent = 'Ya, Selesaikan Ujian';
+                return;
+            }
+        } else if (pendingCount() > 0) {
+            window.showToast({ variant: 'warning', message: 'Koneksi terputus dan masih ada jawaban tertahan. Sambungkan internet lalu coba lagi.' });
+            isSubmitting = false;
+            btn.disabled = false;
+            btn.textContent = 'Ya, Selesaikan Ujian';
+            return;
         }
 
         try {
@@ -1093,7 +1173,7 @@ ob_start();
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId
                 }
             });
             const data = await res.json();
@@ -1121,12 +1201,18 @@ ob_start();
     async function autoSubmitExpired() {
         if (isSubmitting || isLocked) return;
         isSubmitting = true;
+        clearTimeout(essayDebounceTimer);
+        // Waktu habis: kirim dulu jawaban yang masih tertahan (best effort),
+        // lalu tutup sesi. Server tetap menolak jawaban setelah ends_at.
+        if (navigator.onLine && pendingCount() > 0) {
+            try { await flushAllNow(8000); } catch (_) {}
+        }
         try {
             const res = await fetch(`/api/sessions/${sessionId}/finish`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
+                    'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId
                 }
             });
             const data = await res.json();

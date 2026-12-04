@@ -44,6 +44,22 @@
 <script>
 const csrfToken = <?= json_encode($csrf) ?>;
 
+function cbtDeviceId() {
+    try {
+        let id = localStorage.getItem('cbt_device_id');
+        if (!id) {
+            id = (window.crypto && typeof crypto.randomUUID === 'function')
+                ? crypto.randomUUID()
+                : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+            localStorage.setItem('cbt_device_id', id);
+        }
+        document.cookie = 'cbt_device_id=' + encodeURIComponent(id) + '; path=/; max-age=31536000; SameSite=Lax';
+        return id;
+    } catch (_) {
+        return '';
+    }
+}
+
 function openTokenModal(examId, title) {
     document.getElementById('modalExamId').value = examId;
     document.getElementById('modalExamTitle').textContent = title;
@@ -77,11 +93,12 @@ async function submitToken(e) {
         }
     } catch (_) {}
     btn.disabled = true; btn.textContent = 'Memverifikasi...'; errDiv.style.display = 'none';
+    const deviceId = cbtDeviceId();
     try {
         const res = await fetch(`/api/exams/${examId}/start`, {
             method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken},
-            body: JSON.stringify({token: token})
+            headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'X-Device-Id': deviceId},
+            body: JSON.stringify({token: token, device_id: deviceId})
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Gagal memulai ujian.');

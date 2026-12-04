@@ -9,6 +9,7 @@
 /storage/backups/*
 !/storage/backups/.gitkeep
 /storage/tmp/*
+/storage/cache/*
 /storage/proctor/*
 !/storage/proctor/.gitkeep
 /.phpunit.cache/

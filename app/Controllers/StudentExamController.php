@@ -38,6 +38,8 @@ final class StudentExamController
         $studentId = $this->studentId((int)$user['id']);
         $sid = (int)$sessionId;
 
+        $this->assertDeviceBinding($request, $sid, $studentId);
+
         // Maksimal 1 snapshot per 20 detik per sesi (anti spam).
         // Guard enabled() menyamakan perilaku dengan pembatas laju lain agar
         // rangkaian tes tidak saling memblokir via file counter.
@@ -329,6 +331,11 @@ final class StudentExamController
         $studentId = $this->studentId((int)$user['id']);
         $summary = $this->exams->getResultSummary((int)$sessionId, $studentId);
 
+        // Jangan tampilkan ringkasan "ujian selesai" saat sesi masih berjalan.
+        if (($summary['status'] ?? '') === 'in_progress') {
+            Response::redirect('/student/exam/' . (int)$sessionId);
+        }
+
         Response::view('student/result', [
             'user' => $user,
             'summary' => $summary,
@@ -351,7 +358,8 @@ final class StudentExamController
                 (int)$examId,
                 $token,
                 $request->ip(),
-                $request->userAgent()
+                $request->userAgent(),
+                $this->deviceId($request)
             );
         } catch (HttpException $e) {
             if ($e->statusCode === 422 && stripos($e->getMessage(), 'token') !== false) {
@@ -373,6 +381,7 @@ final class StudentExamController
         $user = Auth::requireRole('student');
         $studentId = $this->studentId((int)$user['id']);
 
+        $this->assertDeviceBinding($request, (int)$sessionId, $studentId);
         // Setiap sinkronisasi status juga berfungsi sebagai heartbeat pengawasan
         $this->events->recordHeartbeat((int)$sessionId, $studentId);
 
@@ -388,6 +397,7 @@ final class StudentExamController
         Csrf::verify($request->header('X-CSRF-TOKEN'));
         $studentId = $this->studentId((int)$user['id']);
 
+        $this->assertDeviceBinding($request, (int)$sessionId, $studentId);
         $sessionQuestionId = (int)$request->input('session_question_id');
         $optionId = $request->input('selected_option_id') !== null && $request->input('selected_option_id') !== '' ? (int)$request->input('selected_option_id') : null;
         $answerText = $request->input('answer_text') !== null ? (string)$request->input('answer_text') : null;
@@ -411,6 +421,7 @@ final class StudentExamController
         Csrf::verify($request->header('X-CSRF-TOKEN'));
         $studentId = $this->studentId((int)$user['id']);
 
+        $this->assertDeviceBinding($request, (int)$sessionId, $studentId);
         $sessionQuestionId = (int)$request->input('session_question_id');
         $isDoubtful = $this->exams->toggleDoubtful((int)$sessionId, $studentId, $sessionQuestionId);
 
@@ -423,6 +434,7 @@ final class StudentExamController
         Csrf::verify($request->header('X-CSRF-TOKEN'));
         $studentId = $this->studentId((int)$user['id']);
 
+        $this->assertDeviceBinding($request, (int)$sessionId, $studentId);
         $details = $request->input('details', []);
         $warnings = $this->events->record((int)$sessionId, $studentId, (string)$request->input('event_type', ''), is_array($details) ? $details : []);
         Response::json(['ok' => true, 'warning_count' => $warnings]);
@@ -447,5 +459,37 @@ final class StudentExamController
             throw new HttpException(403, 'Profil siswa tidak ditemukan.');
         }
         return (int)$id;
+    }
+
+    /**
+     * Token perangkat dikirim lewat header X-Device-Id (API) atau cookie
+     * cbt_device_id (pemuatan halaman). Sesi lama tanpa device_token tidak
+     * dikunci agar ujian yang sedang berjalan tidak terputus saat deploy.
+     */
+    private function deviceId(Request $request): string
+    {
+        $id = trim((string)$request->header('X-Device-Id'));
+        if ($id === '') {
+            $id = trim((string)$request->input('device_id', ''));
+        }
+        if ($id === '') {
+            $id = trim((string)($_COOKIE['cbt_device_id'] ?? ''));
+        }
+        return mb_substr($id, 0, 128);
+    }
+
+    private function assertDeviceBinding(Request $request, int $sessionId, int $studentId): void
+    {
+        $stmt = $this->db->prepare('SELECT device_token FROM exam_sessions WHERE id = ? AND student_id = ?');
+        $stmt->execute([$sessionId, $studentId]);
+        $stored = (string)$stmt->fetchColumn();
+        if ($stored === '') {
+            return;
+        }
+
+        $deviceId = $this->deviceId($request);
+        if ($deviceId === '' || !hash_equals($stored, hash('sha256', $deviceId))) {
+            throw new HttpException(409, 'Sesi ini terikat pada perangkat lain. Minta pengawas mereset sesi untuk berpindah perangkat.');
+        }
     }
 }

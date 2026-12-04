@@ -10,7 +10,7 @@ use App\Core\RateLimiter;
 
 final class CheatEventService
 {
-    private const ALLOWED = ['visibility_hidden', 'fullscreen_exit', 'window_blur', 'copy_attempt', 'paste_attempt', 'context_menu', 'connection_lost', 'connection_restored'];
+    private const ALLOWED = ['visibility_hidden', 'fullscreen_exit', 'window_blur', 'copy_attempt', 'paste_attempt', 'context_menu', 'shortcut_attempt', 'camera_denied', 'connection_lost', 'connection_restored'];
     private const RATE_LIMIT_MAX = 30;
     private const RATE_LIMIT_WINDOW = 60;
 

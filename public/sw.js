@@ -1,6 +1,5 @@
-const CACHE_NAME = 'sma-almumin-v2';
+const CACHE_NAME = 'sma-almumin-v3';
 const STATIC_ASSETS = [
-  '/',
   '/assets/css/app.css',
   '/assets/css/site.css',
   '/assets/js/app.js',
@@ -8,15 +7,20 @@ const STATIC_ASSETS = [
   '/offline.html'
 ];
 
-// Install: cache static assets
+// Install: cache aset publik. Satu aset yang hilang tidak boleh menggagalkan
+// seluruh instalasi service worker.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.all(
+        STATIC_ASSETS.map((asset) => cache.add(asset).catch(() => undefined))
+      );
+    })
   );
   self.skipWaiting();
 });
 
-// Activate: clean old caches
+// Activate: hapus cache versi lama.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) =>
@@ -28,66 +32,58 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: network first for API, cache first for static
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  
-  // Skip non-GET
-  if (event.request.method !== 'GET') return;
-  
-  // Skip cross-origin
-  if (url.origin !== location.origin) return;
-  
-  // API routes: network first, fallback to cache
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-  
-  // Navigation: network first, fallback to offline page
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match('/offline.html'))
-    );
-    return;
-  }
-  
-  // Static assets: cache first
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
-    })
+function isStaticAsset(url) {
+  return url.origin === location.origin && (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname === '/manifest.json' ||
+    url.pathname === '/offline.html'
   );
-});
+}
 
-// Handle messages from clients
-self.addEventListener('message', (event) => {
-  if (event.data === 'skipWaiting') {
-    self.skipWaiting();
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+
+  // Hanya GET same-origin yang ditangani.
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== location.origin) return;
+
+  // Area terautentikasi dan API tidak pernah boleh masuk Cache Storage:
+  // perangkat sekolah dipakai bergantian, sedangkan cache bersifat per-origin
+  // (bukan per-sesi/per-user).
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/student/') ||
+    url.pathname.startsWith('/admin/') ||
+    url.pathname.startsWith('/login') ||
+    url.pathname.startsWith('/logout') ||
+    url.pathname.startsWith('/media/avatar/')
+  ) {
+    return;
+  }
+
+  // Navigasi: network-first, fallback halaman offline. Respons HTML tidak
+  // disimpan agar konten dinamis tidak tersaji dari cache.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('/offline.html'))
+    );
+    return;
+  }
+
+  // Aset publik: cache-first, lalu isi cache dari jaringan.
+  if (isStaticAsset(url)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      })
+    );
   }
 });

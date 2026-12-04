@@ -100,6 +100,7 @@ $examMode = !empty($examMode);
         .student-bottom-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .student-bottom-item.active { background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); color: #fff; box-shadow: 0 6px 16px rgba(15,23,42,0.16); }
         .student-bottom-item.is-profile { color: #0f172a; }
+        .student-bottom-item.is-profile.active { color: #ffffff; }
         .student-bottom-profile-wrap { position: relative; display: flex; }
         .student-bottom-profile-wrap .student-bottom-item { width: 100%; }
         .student-profile-popover {
