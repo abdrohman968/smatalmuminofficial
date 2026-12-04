@@ -5070,28 +5070,55 @@ label.upload-zone { cursor: pointer; }
 }
 .import-pick { pointer-events: none; }
 .import-formats { max-width: 440px; }
-.import-template-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    margin-top: 14px;
+.import-template-block {
+    margin-top: 16px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
-    font-size: 12.5px;
 }
-.import-template-label { font-weight: 700; color: var(--ink-600); }
-.import-template-link {
+.import-template-label {
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-600);
+}
+.import-template-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.import-template-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: #fff;
+    color: var(--ink-800);
+    text-decoration: none;
+    transition: border-color .15s, background .15s;
+}
+.import-template-card:hover { border-color: var(--brand-500); background: var(--brand-50); }
+.import-template-card:active { border-color: var(--brand-600); }
+.import-template-icon {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    justify-content: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--brand-50);
     color: var(--brand-800);
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 2px;
 }
-.import-template-link:hover { color: var(--brand-700); }
-.import-template-link:active { color: var(--brand-800); }
+.import-template-card:hover .import-template-icon { background: #e6f3ec; }
+.import-template-icon svg { width: 20px; height: 20px; }
+.import-template-body { display: grid; gap: 2px; min-width: 0; }
+.import-template-body strong { font-size: 13.5px; color: var(--ink-800); }
+.import-template-body span { font-size: 11.5px; line-height: 1.4; color: var(--ink-600); }
+.import-template-dl { flex: 0 0 16px; width: 16px; height: 16px; margin-left: auto; color: var(--ink-400); }
+.import-template-card:hover .import-template-dl { color: var(--brand-700); }
 .import-form-error { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--danger); }
 .import-form-error:empty { display: none; }
 .import-paste-area { min-height: 280px; }
@@ -5127,6 +5154,7 @@ label.upload-zone { cursor: pointer; }
 @media (max-width: 720px) {
     .qf-grid--3,
     .import-fields,
+    .import-template-grid,
     .import-side { grid-template-columns: 1fr; }
     .import-page-head { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
     .import-page-head .page-title { flex: 1 1 100%; }

@@ -160,7 +160,7 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertStringContainsString('Belum ada soal tersimpan sebelum pratinjau disetujui.', $output);
         $this->assertStringContainsString('Excel .xlsx', $output);
         $this->assertStringContainsString('Word .docx', $output);
-        $this->assertStringContainsString('class="import-template-row"', $output);
+        $this->assertStringContainsString('class="import-template-card"', $output);
         $this->assertStringContainsString('Paste Soal di sini', $output);
         $this->assertStringContainsString('id="pasted_text"', $output);
         $this->assertStringNotContainsString('Format cepat', $output);
@@ -934,6 +934,31 @@ final class QuestionWebRoutesTest extends TestCase
 
         $this->assertStringContainsString('Hasil dari 6 x 7 adalah', $output);
         $this->assertStringContainsString('class="import-option is-correct"', $output);
+    }
+
+    public function testPasteImportSupportsEveryQuestionType(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+
+        $text = "1. Hasil dari 8 x 9 adalah ...\nA. 70\nB. 72\nC. 74\nD. 76\nKunci: B\n\n"
+            . "2. Pilih dua pernyataan yang benar tentang bilangan prima.\nA. 2 prima\nB. 4 prima\nC. 7 prima\nD. 9 prima\nKunci: A, C\n\n"
+            . "3. Shalat Subuh terdiri dari empat rakaat.\nA. Benar\nB. Salah\nKunci: SALAH\n\n"
+            . "4. Pasangkan istilah dengan artinya.\nA. Ibadah = Penyembahan\nB. Syukur = Terima kasih\nC. Sabar = Menahan diri\nJawaban: A-1, B-2, C-3\n\n"
+            . "5. Satuan internasional untuk suhu adalah ...\nJawaban: Kelvin | K\n\n"
+            . "6. Jelaskan manfaat shalat bagi kehidupan sehari-hari.\n";
+
+        ob_start();
+        $this->dispatch($this->post('/admin/questions/import/preview', [
+            'mode' => 'paste',
+            'subject_id' => (string)$subjectId,
+            'pasted_text' => $text,
+        ]));
+        $output = ob_get_clean();
+
+        foreach (['single_choice', 'multiple_choice', 'true_false', 'matching', 'short_answer', 'essay'] as $type) {
+            $this->assertStringContainsString('data-type="' . $type . '"', $output, 'Tipe ' . $type . ' tidak terbaca dari tempelan.');
+        }
     }
 
     public function testWordImportCommitRedirectsToTargetClass(): void

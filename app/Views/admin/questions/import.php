@@ -144,10 +144,30 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
         </label>
         <p class="import-form-error" id="questionImportError" role="alert"></p>
 
-        <div class="import-template-row">
-            <span class="import-template-label">Template import</span>
-            <a href="/admin/questions/import/template" class="import-template-link">Excel .xlsx</a>
-            <a href="/admin/questions/import/template/word" class="import-template-link">Word .docx</a>
+        <div class="import-template-block">
+            <p class="import-template-label">Template import</p>
+            <div class="import-template-grid">
+                <a href="/admin/questions/import/template" class="import-template-card">
+                    <span class="import-template-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
+                    </span>
+                    <span class="import-template-body">
+                        <strong>Excel .xlsx</strong>
+                        <span>Kolom, contoh soal, dan kunci</span>
+                    </span>
+                    <svg class="import-template-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+                <a href="/admin/questions/import/template/word" class="import-template-card">
+                    <span class="import-template-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+                    </span>
+                    <span class="import-template-body">
+                        <strong>Word .docx</strong>
+                        <span>Naskah dan contoh semua tipe</span>
+                    </span>
+                    <svg class="import-template-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                </a>
+            </div>
         </div>
 
         <div class="import-submit">
@@ -159,7 +179,7 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
     <aside class="import-side">
         <section class="settings-card import-paste">
             <h2>Paste Soal di sini</h2>
-            <p class="import-lead">Tempel naskah berurutan: nomor soal, opsi A sampai E, lalu kunci jawaban. Parser yang sama dipakai untuk file Word.</p>
+            <p class="import-lead">Tempel naskah berurutan: nomor soal, opsi A sampai H, lalu kunci. Mendukung PG, PG kompleks, Benar/Salah, Menjodohkan, Isian Singkat, dan Esai.</p>
 
             <div class="field mb-0">
                 <label for="pasted_text" class="field-label">Naskah soal</label>

@@ -57,7 +57,7 @@ final class AdminTransitionAnimationTest extends TestCase
         $base = dirname(__DIR__, 2);
         foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
             $source = (string)file_get_contents($base . '/' . $file);
-            $this->assertStringContainsString('app.css?v=20261205a', $source, $file);
+            $this->assertStringContainsString('app.css?v=20261205b', $source, $file);
             $this->assertStringContainsString('app.js?v=20261204a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261202a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261202b', $source, $file);
