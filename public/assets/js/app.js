@@ -4,6 +4,62 @@
 (function () {
     'use strict';
 
+    function resetSubmitLoading() {
+        document.querySelectorAll('form[data-submit-loading="1"]').forEach(function (form) {
+            delete form.dataset.submitLoading;
+            form.removeAttribute('aria-busy');
+            var btn = form.querySelector('[data-submit-original]');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = btn.dataset.submitOriginal;
+                btn.removeAttribute('aria-busy');
+                delete btn.dataset.submitOriginal;
+            }
+        });
+    }
+
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || form.tagName !== 'FORM') return;
+        if (form.hasAttribute('data-ajax-form') || form.hasAttribute('data-confirm') || form.hasAttribute('data-no-submit-loading')) return;
+        if (form.hasAttribute('onsubmit')) return;
+        if (String(form.getAttribute('method') || 'get').toLowerCase() === 'get') return;
+        if (form.dataset.submitLoading === '1') return;
+
+        var btn = form.querySelector('button[type="submit"], button:not([type])');
+        if (!btn || btn.disabled) return;
+
+        form.dataset.submitLoading = '1';
+        form.setAttribute('aria-busy', 'true');
+        btn.dataset.submitOriginal = btn.innerHTML;
+        btn.setAttribute('aria-busy', 'true');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Memproses...';
+    });
+
+    function showFilterLoading() {
+        document.body.classList.add('is-filtering');
+        if (!document.querySelector('.app-filter-loading')) {
+            var el = document.createElement('div');
+            el.className = 'app-filter-loading';
+            el.setAttribute('role', 'status');
+            el.setAttribute('aria-live', 'polite');
+            el.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Memuat...';
+            document.body.appendChild(el);
+        }
+    }
+
+    function hideFilterLoading() {
+        document.body.classList.remove('is-filtering');
+        var el = document.querySelector('.app-filter-loading');
+        if (el) el.remove();
+    }
+
+    window.addEventListener('pageshow', function () {
+        resetSubmitLoading();
+        hideFilterLoading();
+    });
+
     /* ------------------------------ Modals ------------------------------ */
     var scrollLockCount = 0;
     var previousBodyPaddingRight = '';
@@ -88,12 +144,15 @@
         var timer = null;
 
         function applyFilter() {
+            showFilterLoading();
             if (typeof form.requestSubmit === 'function') {
                 form.requestSubmit();
             } else {
                 form.submit();
             }
         }
+
+        form.addEventListener('invalid', hideFilterLoading, true);
 
         form.querySelectorAll('select').forEach(function (select) {
             select.addEventListener('change', applyFilter);
@@ -772,5 +831,283 @@
                 w.classList.remove('open');
             });
         }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.menu-wrap')) {
+            document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
+                w.classList.remove('open');
+            });
+        }
+    });
+
+    /* ---------------------- Global Event Delegation ---------------------- */
+    // Modal open: <button data-modal-open="modalId">
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-modal-open]');
+        if (!btn) return;
+        e.preventDefault();
+        var modalId = btn.getAttribute('data-modal-open');
+        if (modalId) window.openModal(modalId);
+    });
+
+    // Modal close: <button data-modal-close="modalId"> or <button class="modal-close" data-modal-close>
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-modal-close], .modal-close[data-modal-close]');
+        if (!btn) return;
+        e.preventDefault();
+        var modalId = btn.getAttribute('data-modal-close');
+        if (modalId) window.closeModal(modalId);
+    });
+
+    // Generic action buttons: <button data-action="actionName" data-...>
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        e.preventDefault();
+        var action = btn.getAttribute('data-action');
+        var data = {};
+        // Collect all data-* attributes except 'action'
+        Array.from(btn.attributes).forEach(function (attr) {
+            if (attr.name.startsWith('data-') && attr.name !== 'data-action') {
+                var key = attr.name.slice(5); // remove 'data-'
+                data[key] = attr.value;
+            }
+        });
+        // Dispatch to window handlers if they exist
+        var handler = window['onAction_' + action];
+        if (typeof handler === 'function') {
+            handler(btn, data);
+        }
+    });
+
+    // Form submit delegation: <form data-form-action="actionName">
+    document.addEventListener('submit', function (e) {
+        var form = e.target.closest('form[data-form-action]');
+        if (!form) return;
+        e.preventDefault();
+        var action = form.getAttribute('data-form-action');
+        var handler = window['onFormSubmit_' + form.getAttribute('data-form-action')];
+        if (typeof handler === 'function') {
+            handler(form);
+        }
+    });
+
+    // Change/input delegation: <select data-onchange="handlerName">, <input data-oninput="handlerName">
+    document.addEventListener('change', function (e) {
+        var el = e.target.closest('[data-onchange]');
+        if (!el) return;
+        var handlerName = el.getAttribute('data-onchange');
+        var handler = window['onChange_' + handlerName];
+        if (typeof handler === 'function') {
+            handler(el);
+        }
+    });
+
+    document.addEventListener('input', function (e) {
+        var el = e.target.closest('[data-oninput]');
+        if (!el) return;
+        var handlerName = el.getAttribute('data-oninput');
+        var handler = window['onInput_' + handlerName];
+        if (typeof handler === 'function') {
+            handler(el);
+        }
+    });
+
+    // Change/input delegation: <select data-onchange="handlerName">, <input data-oninput="handlerName">
+    document.addEventListener('change', function (e) {
+        var el = e.target.closest('[data-onchange]');
+        if (!el) return;
+        var handlerName = el.getAttribute('data-onchange');
+        var handler = window['onChange_' + handlerName];
+        if (typeof handler === 'function') {
+            handler(el);
+        }
+    });
+
+    document.addEventListener('input', function (e) {
+        var el = e.target.closest('[data-oninput]');
+        if (!el) return;
+        var handlerName = el.getAttribute('data-oninput');
+        var handler = window['onInput_' + handlerName];
+        if (typeof handler === 'function') {
+            handler(el);
+        }
+    });
+
+    /* ---------------------- Action Handlers ---------------------- */
+    // Modal actions
+    window.onAction_openModal = function (btn, data) {
+        var modalId = data.modal || btn.getAttribute('data-modal');
+        if (data.modalId) modalId = data.modalId; // backward compat
+        if (modalId) window.openModal(modalId);
+    };
+
+    window.onAction_closeModal = function (btn, data) {
+        var modalId = data.modal || btn.getAttribute('data-modal');
+        if (modalId) window.closeModal(modalId);
+    };
+
+    window.onAction_copy = function (btn, data) {
+        var text = data.text || btn.getAttribute('data-copy-text');
+        if (text) {
+            navigator.clipboard.writeText(text).then(function () {
+                var original = btn.textContent;
+                btn.textContent = 'Tersalin!';
+                setTimeout(function () { btn.textContent = original; }, 1500);
+            });
+        }
+    };
+
+    window.onAction_print = function () {
+        window.print();
+    };
+
+    // Form submit handlers
+    window.onFormSubmit_submitToken = function (form) {
+        window.submitToken(new Event('submit'));
+    };
+
+    window.onFormSubmit_saveGrade = function (form) {
+        var answerId = form.getAttribute('data-answer-id');
+        if (answerId) window.saveGrade(new Event('submit'), answerId);
+    };
+
+    window.onFormSubmit_submitReset = function (form) {
+        window.submitReset(new Event('submit'));
+    };
+
+    window.onFormSubmit_submitResetLogin = function (form) {
+        window.submitResetLogin(new Event('submit'));
+    };
+
+    window.onFormSubmit_submitHardReset = function (form) {
+        window.submitHardReset(new Event('submit'));
+    };
+
+    window.onFormSubmit_submitAddTime = function (form) {
+        window.submitAddTime(new Event('submit'));
+    };
+
+    window.onFormSubmit_submitTerminate = function (form) {
+        window.submitTerminate(new Event('submit'));
+    };
+
+    window.onFormSubmit_saveGrade = function (form) {
+        var answerId = form.getAttribute('data-answer-id');
+        if (answerId) window.saveGrade(new Event('submit'), answerId);
+    };
+
+    // Change handlers
+    window.onChange_onSelectOption = function (el) {
+        var parts = el.getAttribute('data-params').split(',');
+        window.onSelectOption(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+    };
+
+    window.onChange_onToggleMultiple = function (el) {
+        var parts = el.getAttribute('data-params').split(',');
+        window.onToggleMultiple(parseInt(parts[0]), parseInt(parts[1]));
+    };
+
+    window.onChange_onSelectMatch = function (el) {
+        var parts = el.getAttribute('data-params').split(',');
+        window.onSelectMatch(parseInt(parts[0]), parseInt(parts[1]));
+    };
+
+    window.onChange_masterImportFile = function (el) {
+        var nameEl = document.getElementById('masterImportName');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_teacherExcelFile = function (el) {
+        var nameEl = document.getElementById('teacherExcelName');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_teacherExcelFilePage = function (el) {
+        var nameEl = document.getElementById('teacherExcelNamePage');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_studentCsvFile = function (el) {
+        var nameEl = document.getElementById('studentCsvName');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_studentCsvFilePage = function (el) {
+        var nameEl = document.getElementById('studentCsvNamePage');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_masterImportFilePage = function (el) {
+        var nameEl = document.getElementById('masterImportNamePage');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    window.onChange_studentCsvFilePage = function (el) {
+        var nameEl = document.getElementById('studentCsvNamePage');
+        if (nameEl) nameEl.textContent = el.files.length ? el.files[0].name : 'Tidak ada file yang dipilih';
+    };
+
+    // Input handlers
+    window.onInput_onInputTextAnswer = function (el) {
+        var parts = el.getAttribute('data-params').split(',');
+        window.onInputTextAnswer(parseInt(parts[0]), el.value, parseInt(parts[2]));
+    };
+
+    window.onInput_onInputTextAnswerPage = function (el) {
+        var parts = el.getAttribute('data-params').split(',');
+        window.onInputTextAnswer(parseInt(parts[0]), el.value, parseInt(parts[2]));
+    };
+
+    /* ---------------------- Credential Reveal Handler ---------------------- */
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.credential-reveal');
+        if (!btn) return;
+        e.preventDefault();
+
+        var url = btn.dataset.revealUrl;
+        var targetId = btn.dataset.target;
+        var targetEl = document.getElementById(targetId);
+        if (!url || !targetEl) return;
+
+        if (btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        var csrf = meta ? meta.getAttribute('content') : '';
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (!data.ok) {
+                window.showToast({ variant: 'danger', title: 'Gagal', message: data.message || 'Tidak dapat mengambil password.' });
+                return;
+            }
+            var el = document.getElementById(targetId);
+            if (el) {
+                el.textContent = data.password;
+                el.hidden = false;
+                setTimeout(function () {
+                    el.textContent = '';
+                    el.hidden = true;
+                }, 30000);
+            }
+        })
+        .catch(function () {
+            window.showToast({ variant: 'danger', title: 'Gagal', message: 'Koneksi gagal.' });
+        })
+        .finally(function () {
+            btn.disabled = false;
+            delete btn.dataset.busy;
+        });
     });
 })();

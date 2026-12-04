@@ -15,7 +15,7 @@
     <div class="modal">
         <div class="modal-header" style="background:var(--brand-500);">
             <h3><?= htmlspecialchars($importTitle, ENT_QUOTES, 'UTF-8') ?></h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalImportMaster')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalImportMaster" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="<?= htmlspecialchars($importAction, ENT_QUOTES, 'UTF-8') ?>" enctype="multipart/form-data">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">

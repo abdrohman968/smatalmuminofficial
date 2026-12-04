@@ -369,7 +369,7 @@ foreach (MenuHero::MENUS as $key => $label) {
     </div>
 </form>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 document.addEventListener('DOMContentLoaded', function () {
     const tabButtons = document.querySelectorAll('.profile-tab-btn');
     const tabPanes = document.querySelectorAll('.profile-tab-pane');

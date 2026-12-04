@@ -22,7 +22,7 @@ ob_start();
         <p>Pantau aktivitas siswa dan status ujian secara real-time.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-soft-danger" onclick="openModal('modalResetAllSessions')">
+        <button type="button" class="btn btn-soft-danger" data-modal-open="modalResetAllSessions">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
             Reset Semua Sesi
         </button>
@@ -198,7 +198,7 @@ ob_start();
                             <td style="text-align:center;">
                                 <?php if ($hasSession): ?>
                                     <div class="menu-wrap">
-                                        <button type="button" class="icon-link" aria-label="Menu aksi" onclick="toggleRowMenu(event, this)">
+                                        <button type="button" class="icon-link" aria-label="Menu aksi" data-action="toggleRowMenu">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                         </button>
                                         <div class="menu-pop">
@@ -275,7 +275,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
             <div class="dialog-actions">
                 <button type="submit" class="btn btn-danger">Ya, Reset Semua</button>
-                <button type="button" class="btn btn-gray" onclick="closeModal('modalResetAllSessions')">Batal</button>
+                <button type="button" class="btn btn-gray" data-modal-close="modalResetAllSessions">Batal</button>
             </div>
         </form>
     </div>
@@ -295,7 +295,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-primary">Reset</button>
-                    <button type="button" class="btn btn-gray" onclick="closeModal('modalResetSession')">Batal</button>
+                    <button type="button" class="btn btn-gray" data-modal-close="modalResetSession">Batal</button>
                 </div>
             </form>
         </div>
@@ -316,7 +316,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-primary">Keluarkan Siswa</button>
-                    <button type="button" class="btn btn-gray" onclick="closeModal('modalResetLoginSession')">Batal</button>
+                    <button type="button" class="btn btn-gray" data-modal-close="modalResetLoginSession">Batal</button>
                 </div>
             </form>
         </div>
@@ -337,7 +337,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-danger">Reset ke Nol</button>
-                    <button type="button" class="btn btn-gray" onclick="closeModal('modalHardResetSession')">Batal</button>
+                    <button type="button" class="btn btn-gray" data-modal-close="modalHardResetSession">Batal</button>
                 </div>
             </form>
         </div>
@@ -362,7 +362,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-primary">Tambah</button>
-                    <button type="button" class="btn btn-gray" onclick="closeModal('modalAddTime')">Batal</button>
+                    <button type="button" class="btn btn-gray" data-modal-close="modalAddTime">Batal</button>
                 </div>
             </form>
         </div>
@@ -383,7 +383,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
                 </div>
                 <div class="dialog-actions" style="margin-top:14px;">
                     <button type="submit" class="btn btn-danger">Batalkan Sesi</button>
-                    <button type="button" class="btn btn-gray" onclick="closeModal('modalTerminate')">Batal</button>
+                    <button type="button" class="btn btn-gray" data-modal-close="modalTerminate">Batal</button>
                 </div>
             </form>
         </div>
@@ -441,7 +441,7 @@ $subjectQs = array_filter(['search' => $search, 'subject_id' => $subjectId, 'cla
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     const csrfToken = <?= json_encode($csrf) ?>;
 
     /* Menu titik tiga per baris */

@@ -545,7 +545,7 @@ final class CbtFeaturesWebRoutesTest extends TestCase
         $this->assertStringContainsString('Lengkap', $html);
         $this->assertStringContainsString('Belum Lengkap', $html);
         $this->assertStringContainsString('leger-missing', $html);
-        $this->assertStringContainsString('onclick="window.print()"', $html);
+        $this->assertStringContainsString('data-action="print"', $html);
         $this->assertStringContainsString('/admin/reports/leger/pdf?class_id=' . $fixture['class_id'], $html);
 
         $searchHtml = $this->get('/admin/reports/leger', ['class_id' => $fixture['class_id'], 'search' => 'Kedua Ringkas']);

@@ -21,7 +21,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
         <p>Kategori digunakan untuk mengelompokkan berita dan konten lain.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateCategory')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateCategory">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Kategori Baru
         </button>
@@ -71,7 +71,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
                                                 'description' => (string)($category['description'] ?? ''),
                                                 'sort_order' => (int)$category['sort_order'],
                                             ], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
-                                            onclick="editCategory(this)">
+                                            data-action="editCategory">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                     </button>
                                     <form method="post" action="/admin/konten/kategori/<?= (int)$category['id'] ?>/delete"
@@ -97,7 +97,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
     <div class="modal">
         <div class="modal-header">
             <h3>Kategori Baru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateCategory')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateCategory" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/konten/kategori">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -128,7 +128,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
     <div class="modal">
         <div class="modal-header">
             <h3>Edit Kategori</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditCategory')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditCategory" aria-label="Tutup">&times;</button>
         </div>
         <form id="formEditCategory" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -151,14 +151,14 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('modalEditCategory')">Batal</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modalEditCategory">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan</button>
             </div>
         </form>
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     function editCategory(button) {
         const item = JSON.parse(button.dataset.item);
         const form = document.getElementById('formEditCategory');

@@ -131,7 +131,7 @@ $maintenance = (string)($settings['maintenance_mode'] ?? '0') === '1';
     <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
 </form>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     var color = document.getElementById('themeColor');
     var hex = document.getElementById('themeHex');

@@ -80,7 +80,7 @@ $ppdbActive = $ppdbActive ?? '';
     </div>
 </footer>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
 

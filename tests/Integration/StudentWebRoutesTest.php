@@ -90,7 +90,7 @@ final class StudentWebRoutesTest extends TestCase
         $index = $this->get('/admin/students');
         $this->assertStringContainsString('Data Siswa', $index);
         $this->assertStringContainsString('Password opsional', $index);
-        $this->assertStringContainsString('openModal(\'modalCreateStudent\')', $index);
+        $this->assertStringContainsString('data-modal-open="modalCreateStudent"', $index);
 
         $import = $this->get('/admin/students/import');
         $this->assertStringContainsString('Import Siswa', $import);
@@ -170,12 +170,13 @@ final class StudentWebRoutesTest extends TestCase
             $path = '/admin/students?search=' . urlencode($nis);
             $html = $this->get($path);
             $this->assertStringContainsString('Tampilkan password', $html);
-            $this->assertStringContainsString('mono credential-value" style="display:none', $html);
-            $this->assertStringContainsString(htmlspecialchars($password, ENT_QUOTES, 'UTF-8'), $html);
+            $this->assertStringContainsString('credential-reveal', $html);
+            $this->assertStringContainsString('data-reveal-url="/admin/students/' . $id . '/reveal-password"', $html);
+            $this->assertStringContainsString('id="credential-' . $id . '"', $html);
 
             $_SESSION['user']['role'] = 'teacher';
             $html = $this->get($path);
-            $this->assertStringNotContainsString('credential-toggle', $html);
+            $this->assertStringNotContainsString('credential-reveal', $html);
             $this->assertStringNotContainsString($password, $html);
         } finally {
             $_SESSION['user']['role'] = 'admin';

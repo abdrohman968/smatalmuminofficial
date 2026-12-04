@@ -32,7 +32,7 @@ if ($hasUsable) {
     <div class="modal" style="max-width:430px;">
         <div class="modal-header">
             <h3>Token Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeModal('<?= $modalId ?>')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="<?= $modalId ?>" aria-label="Tutup">&times;</button>
         </div>
         <div class="modal-body" style="padding-top:6px;">
             <p class="muted" style="margin:0 0 10px;font-size:12px;"><?= htmlspecialchars((string)($exam['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
@@ -73,7 +73,7 @@ if ($hasUsable) {
             <?php endif; ?>
         </div>
         <div class="modal-footer" style="justify-content:flex-end;">
-            <button type="button" class="btn btn-secondary" onclick="closeModal('<?= $modalId ?>')">Tutup</button>
+            <button type="button" class="btn btn-secondary" data-modal-close="<?= $modalId ?>">Tutup</button>
         </div>
     </div>
 </div>

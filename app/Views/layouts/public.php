@@ -122,7 +122,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261119a">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261204a">
     <?php
     // Warna tema dari Pengaturan diterapkan ke situs publik: override skala
     // --forest-* yang menjadi warna brand situs. Default situs (#07543C)
@@ -143,7 +143,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     </style>
     <?php endif; ?>
     <?php if (!empty($jsonLd)): ?>
-        <script type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+        <script nonce="<?= \App\Core\Csp::nonce() ?>" type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <?php endif; ?>
 </head>
 <body class="<?= $e($bodyClass) ?>">
@@ -370,7 +370,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     </div>
 </footer>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js')
@@ -380,8 +380,9 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script src="/assets/js/history-manager.js"></script>
-<script src="/assets/js/site.js?v=20261115c" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261204a" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261115c" defer></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

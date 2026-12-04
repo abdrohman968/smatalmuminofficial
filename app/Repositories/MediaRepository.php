@@ -25,9 +25,11 @@ final class MediaRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = '(filename LIKE ? OR alt LIKE ? OR caption LIKE ?)';
-            $term = '%' . trim($search) . '%';
-            array_push($params, $term, $term, $term);
+            $term = trim((string)preg_replace('/[+\-><()~*"@]+/', ' ', $search));
+            if ($term !== '') {
+                $where[] = 'MATCH(filename, alt, caption) AGAINST (? IN BOOLEAN MODE)';
+                $params[] = $term . '*';
+            }
         }
 
         $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -152,12 +154,41 @@ final class MediaRepository
      */
     public function usageMap(array $paths): array
     {
-        $map = [];
-        foreach ($paths as $path) {
-            $path = (string)$path;
-            if ($path !== '') {
-                $map[$path] = $this->usageCount($path);
-            }
+        $paths = array_values(array_unique(array_filter(
+            array_map(static fn($path): string => trim((string)$path), $paths),
+            static fn(string $path): bool => $path !== ''
+        )));
+        if ($paths === []) {
+            return [];
+        }
+
+        $map = array_fill_keys($paths, 0);
+        $pathList = implode(' UNION ALL ', array_fill(0, count($paths), 'SELECT ? AS path'));
+
+        $pageSql = "SELECT paths.path, COUNT(p.id) AS c
+                    FROM ({$pathList}) paths
+                    LEFT JOIN pages p
+                      ON p.hero_path = paths.path
+                      OR p.og_path = paths.path
+                      OR p.body LIKE CONCAT('%', paths.path, '%')
+                    GROUP BY paths.path";
+        $pageStmt = $this->db->prepare($pageSql);
+        $pageStmt->execute($paths);
+        foreach ($pageStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $map[(string)$row['path']] = (int)$row['c'];
+        }
+
+        $postSql = "SELECT paths.path, COUNT(p.id) AS c
+                    FROM ({$pathList}) paths
+                    LEFT JOIN posts p
+                      ON p.cover_path = paths.path
+                      OR p.og_path = paths.path
+                      OR p.body LIKE CONCAT('%', paths.path, '%')
+                    GROUP BY paths.path";
+        $postStmt = $this->db->prepare($postSql);
+        $postStmt->execute($paths);
+        foreach ($postStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $map[(string)$row['path']] += (int)$row['c'];
         }
 
         return $map;

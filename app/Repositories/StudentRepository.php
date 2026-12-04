@@ -291,5 +291,16 @@ final class StudentRepository
             throw new \App\Core\HttpException(422, 'Siswa tidak dapat dihapus karena masih direferensikan oleh data lain. Nonaktifkan akun siswa sebagai gantinya agar riwayat tetap aman.');
         }
     }
+
+    public function getPasswordRecovery(int $userId): ?string
+    {
+        $stmt = $this->db->prepare('SELECT password_recovery FROM users WHERE id = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row || $row['password_recovery'] === null) {
+            return null;
+        }
+        return Crypto::decrypt($row['password_recovery']);
+    }
 }
 

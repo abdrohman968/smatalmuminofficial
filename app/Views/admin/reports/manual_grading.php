@@ -22,7 +22,7 @@ $renderRich = static function (string $html): string {
         <p><?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?> &bull; NIS <?= htmlspecialchars((string)($session['student_number'] ?? '-'), ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars((string)($session['exam_title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-secondary" onclick="recalculateSession(<?= (int)$session['id'] ?>)">
+        <button type="button" class="btn btn-secondary" onclick="recalculateSession(<?= (int)$session['id'] ?>, this)">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
             Hitung Ulang Skor
         </button>
@@ -121,7 +121,7 @@ $renderRich = static function (string $html): string {
     </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 const csrfToken = <?= json_encode($csrf) ?>;
 
 function showNotice(ok, message) {
@@ -173,7 +173,13 @@ async function saveGrade(event, answerId) {
     }
 }
 
-async function recalculateSession(sessionId) {
+async function recalculateSession(sessionId, btn) {
+    const original = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Menghitung...';
+    }
     try {
         const response = await fetch('/api/sessions/' + sessionId + '/recalculate', {
             method: 'POST',
@@ -192,6 +198,12 @@ async function recalculateSession(sessionId) {
         }
     } catch (err) {
         showNotice(false, 'Terjadi kesalahan koneksi.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.innerHTML = original;
+        }
     }
 }
 </script>
@@ -208,8 +220,8 @@ async function recalculateSession(sessionId) {
     </div>
 </div>
 
-<script src="/assets/js/essay-grading.js?v=20261202c"></script>
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/essay-grading.js?v=20261202c"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 document.addEventListener('click', function (event) {
     var trigger = event.target.closest('[data-open-essay-grading]');
     if (!trigger) return;

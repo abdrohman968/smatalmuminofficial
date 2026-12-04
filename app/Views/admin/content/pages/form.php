@@ -180,7 +180,7 @@ $selectedParent = (int)($page['parent_id'] ?? 0);
     </div>
 </form>
 
-<script src="/assets/js/rich-editor.js?v=20261130a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/rich-editor.js?v=20261130a"></script>
 
 <?php
 $content = ob_get_clean();

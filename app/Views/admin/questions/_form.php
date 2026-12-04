@@ -363,8 +363,8 @@ if ((int)($question['subject_id'] ?? 0) > 0) {
     </div>
 </template>
 
-<script src="/assets/js/rich-editor.js?v=20261130a"></script>
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/rich-editor.js?v=20261130a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
 

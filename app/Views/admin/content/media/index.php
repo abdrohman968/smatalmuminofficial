@@ -29,7 +29,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
         <p>Pustaka gambar untuk halaman dan konten. Format JPG, PNG, WEBP, atau GIF maksimal 5 MB.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-primary" onclick="openModal('modalUploadMedia')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalUploadMedia">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5-5 5 5"/><path d="M12 5v11"/></svg>
             Unggah Gambar
         </button>
@@ -57,7 +57,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
         <div class="empty-state" style="padding:44px 20px;">
             <h3>Belum ada media</h3>
             <p>Unggah gambar pertama untuk digunakan pada halaman, berita, atau galeri.</p>
-            <button type="button" class="btn btn-primary" onclick="openModal('modalUploadMedia')">Unggah gambar</button>
+            <button type="button" class="btn btn-primary" data-modal-open="modalUploadMedia">Unggah gambar</button>
         </div>
     </div>
 <?php else: ?>
@@ -97,7 +97,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
                     <div style="display:flex;align-items:center;gap:6px;margin-top:10px;">
                         <button type="button" class="icon-link" data-tip="Edit keterangan"
                                 data-item="<?= $e(json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
-                                aria-label="Edit keterangan" onclick="editMedia(this)">
+                                aria-label="Edit keterangan" data-action="editMedia">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         </button>
                         <button type="button" class="icon-link neutral"
@@ -153,7 +153,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
     <div class="modal">
         <div class="modal-header">
             <h3>Unggah Gambar</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalUploadMedia')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalUploadMedia" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/konten/media" enctype="multipart/form-data">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -185,7 +185,7 @@ $queryBase = ['folder' => $folder, 'search' => $search];
     <div class="modal">
         <div class="modal-header">
             <h3>Keterangan Media</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditMedia')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditMedia" aria-label="Tutup">&times;</button>
         </div>
         <form id="formEditMedia" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -205,14 +205,14 @@ $queryBase = ['folder' => $folder, 'search' => $search];
                 <p class="field-help" id="editMediaPath" style="margin-top:12px;"></p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('modalEditMedia')">Batal</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modalEditMedia">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan</button>
             </div>
         </form>
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     function editMedia(button) {
         const item = JSON.parse(button.dataset.item);
         document.getElementById('formEditMedia').action = (window.__APP_BASE || '') + '/admin/konten/media/' + item.id;

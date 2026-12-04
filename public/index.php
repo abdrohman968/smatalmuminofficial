@@ -69,7 +69,7 @@ session_set_cookie_params([
     'domain' => '',
     'secure' => $isSecure,
     'httponly' => true,
-    'samesite' => 'Lax',
+    'samesite' => 'Strict',
 ]);
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -79,8 +79,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 // Security Headers
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
-header('X-XSS-Protection: 1; mode=block');
 header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Cross-Origin-Opener-Policy: same-origin');
+header('Cross-Origin-Resource-Policy: same-origin');
 // camera=(self): proctoring CBT mengambil snapshot via getUserMedia di halaman
 // ujian (same-origin), bukan diblokir total seperti sebelumnya.
 header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');
@@ -101,14 +102,16 @@ if ($forceHttps && !$isSecure && PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOS
 }
 
 /**
- * CSP dasar. 'unsafe-inline' untuk script/style tetap diperlukan karena
- * layout & halaman ujian memakai inline JS/style yang besar; eksternal yang
- * diizinkan: Google Fonts dan Cloudflare Turnstile (captcha opsional).
- * Gambar dibolehkan dari https: agar konten lama dengan gambar eksternal
- * tetap tampil; object-src diblokir total.
+ * CSP dasar. Script inline memakai nonce; inline event handler masih diizinkan
+ * lewat script-src-attr sampai refactor handler selesai. Eksternal yang
+ * diizinkan: Google Fonts dan Cloudflare Turnstile (captcha opsional). Gambar
+ * dibolehkan dari https: agar konten lama dengan gambar eksternal tetap tampil;
+ * object-src diblokir total.
  */
+$cspNonce = \App\Core\Csp::nonce();
 header("Content-Security-Policy: default-src 'self'; "
-    . "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; "
+    . "script-src 'self' 'nonce-{$cspNonce}' https://challenges.cloudflare.com; "
+    . "script-src-attr 'unsafe-inline'; "
     . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     . "font-src 'self' data: https://fonts.gstatic.com; "
     . "img-src 'self' data: blob: https:; "

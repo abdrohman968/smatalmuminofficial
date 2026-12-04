@@ -271,6 +271,8 @@ $router->post('/admin/students/{id}', [StudentController::class, 'update'], ['au
 $router->post('/admin/students/{id}/reset-password', [StudentController::class, 'resetPassword'], ['auth', 'role:admin']);
 $router->post('/admin/students/{id}/toggle', [StudentController::class, 'toggleStatus'], ['auth', 'role:admin']);
 $router->post('/admin/students/{id}/delete', [StudentController::class, 'delete'], ['auth', 'role:admin']);
+$router->post('/admin/students/{id}/reveal-password', [StudentController::class, 'revealPassword'], ['auth', 'role:admin']);
+$router->post('/admin/teachers/{id}/reveal-password', [TeacherController::class, 'revealPassword'], ['auth', 'role:admin']);
 
 // Import Siswa Excel Dua Tahap (Preview & Commit)
 $router->get('/admin/students/import', [StudentController::class, 'showImport'], ['auth', 'role:admin']);

@@ -10,9 +10,9 @@ Dokumen ini mencatat akun demo bawaan dan daftar akun yang terdaftar di aplikasi
 
 | Peran | Login | Password | Keterangan |
 |---|---|---|---|
-| Administrator | `admin` | `Admin#2026!` | Akses penuh panel admin |
-| Guru | `guru` | `Guru#2026!` | Panel guru dan pengawasan ujian |
-| Siswa | `siswa` atau NISN `0081234567` | `Siswa#2026!` | Portal ujian siswa |
+| Administrator | `admin` | Password demo lokal (tidak dicatat) | Akses penuh panel admin |
+| Guru | `guru` | Password demo lokal (tidak dicatat) | Panel guru dan pengawasan ujian |
+| Siswa | `siswa` atau NISN `0081234567` | Password demo lokal (tidak dicatat) | Portal ujian siswa |
 
 Akun demo hanya dibuat oleh `php bin/console seed` saat `APP_ENV` bukan
 `production`, atau bila `SEED_DEMO_ACCOUNTS=true`. Di produksi seeder tidak

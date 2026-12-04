@@ -11,6 +11,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Router;
 use App\Core\Settings;
+use App\Core\Crypto;
 use PDO;
 
 /**
@@ -161,16 +162,29 @@ final class AuthWebRoutesTest extends TestCase
         $this->assertSame(['username' => ''], $_SESSION['admin_login_old']);
     }
 
-    public function testLoginErrorIsShownOnceOnTheForm(): void
+    public function testLoginClearsPasswordRecovery(): void
     {
-        $_SESSION['login_error'] = 'Pesan uji coba.';
-        $_SESSION['login_old'] = ['nisn' => '1234567890'];
+        $username = 'tmp_login_' . bin2hex(random_bytes(3));
+        $insert = $this->db->prepare(
+            "INSERT INTO users (username, password_hash, password_recovery, full_name, role, is_active)
+             VALUES (?, ?, ?, ?, 'student', 1)"
+        );
+        $insert->execute([
+            $username,
+            password_hash('OldPass123!', PASSWORD_DEFAULT),
+            Crypto::encrypt('OldPass123!'),
+            'Tmp Login',
+        ]);
+        $id = (int)$this->db->lastInsertId();
 
-        $html = $this->dispatch($this->get('/login'));
+        $this->dispatchRedirect($this->post('/login', [
+            'nisn' => $username,
+            'password' => 'OldPass123!',
+        ]));
 
-        $this->assertStringContainsString('Pesan uji coba.', $html);
-        $this->assertStringContainsString('value="1234567890"', $html);
-        $this->assertArrayNotHasKey('login_error', $_SESSION);
-        $this->assertArrayNotHasKey('login_old', $_SESSION);
+        $row = $this->db->query("SELECT password_recovery FROM users WHERE id = {$id}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNull($row['password_recovery']);
+
+        $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
     }
 }

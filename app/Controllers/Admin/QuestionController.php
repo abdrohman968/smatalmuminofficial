@@ -29,6 +29,7 @@ use App\Support\SubjectLabel;
 final class QuestionController
 {
     private ?AiQuestionService $aiService = null;
+    private ?array $classMetaCache = null;
 
     public function __construct(
         private PDO $db,
@@ -240,6 +241,10 @@ final class QuestionController
      */
     private function classMeta(): array
     {
+        if ($this->classMetaCache !== null) {
+            return $this->classMetaCache;
+        }
+
         $stmt = $this->db->query(
             'SELECT id, name, grade_level, academic_year, is_active FROM classes ORDER BY grade_level ASC, name ASC'
         );
@@ -252,6 +257,8 @@ final class QuestionController
                 'is_active' => (int)$row['is_active'],
             ];
         }
+
+        $this->classMetaCache = $meta;
 
         return $meta;
     }

@@ -40,7 +40,7 @@ $scopeBadge = [
     </div>
     <div class="page-actions">
         <a href="/faq" class="btn btn-outline" target="_blank" rel="noopener">Lihat halaman FAQ</a>
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateFaq')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateFaq">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Pertanyaan
         </button>
@@ -122,7 +122,7 @@ $scopeBadge = [
                                                 'sort_order' => (int)$row['sort_order'],
                                                 'is_active' => $isActive ? 1 : 0,
                                             ], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
-                                            onclick="editFaq(this)">
+                                            data-action="editFaq">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                     </button>
                                     <form method="post" action="/admin/konten/faq/<?= (int)$row['id'] ?>/toggle">
@@ -175,7 +175,7 @@ $scopeBadge = [
     <div class="modal">
         <div class="modal-header">
             <h3>Tambah Pertanyaan</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateFaq')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateFaq" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/konten/faq">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -218,7 +218,7 @@ $scopeBadge = [
     <div class="modal">
         <div class="modal-header">
             <h3>Edit Pertanyaan</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditFaq')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditFaq" aria-label="Tutup">&times;</button>
         </div>
         <form id="formEditFaq" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
@@ -253,14 +253,14 @@ $scopeBadge = [
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('modalEditFaq')">Batal</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modalEditFaq">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan</button>
             </div>
         </form>
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     function editFaq(button) {
         const item = JSON.parse(button.dataset.item);
         document.getElementById('formEditFaq').action = (window.__APP_BASE || '') + '/admin/konten/faq/' + item.id;

@@ -139,7 +139,7 @@ $limit = (int)($exam['question_limit'] ?? 0);
     </div>
 </form>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 function toggleAllQuestions(checked) {
     document.querySelectorAll('.question-checkbox').forEach(function (cb) { cb.checked = checked; });
 }

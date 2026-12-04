@@ -127,7 +127,7 @@ $asidePoints = $isAdmin
     </main>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
 

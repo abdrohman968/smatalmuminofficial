@@ -108,7 +108,7 @@ final class MasterDataWebRoutesTest extends TestCase
             $output = $this->dispatch('GET', $uri);
 
             $this->assertStringContainsString($heading, $output, "Heading halaman {$uri} tidak ditemukan.");
-            $this->assertStringContainsString('openModal(\'modalImportMaster\')', $output);
+            $this->assertStringContainsString('data-modal-open="modalImportMaster"', $output);
             $this->assertStringContainsString($modalTitle, $output);
             $this->assertStringContainsString('FORMAT EXCEL (.XLSX)', $output);
             $this->assertStringContainsString('Download Template Excel', $output);

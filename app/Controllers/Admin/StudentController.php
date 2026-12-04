@@ -348,15 +348,29 @@ final class StudentController
         Response::redirect('/admin/students?success=' . urlencode('Daftar password awal ditutup.'));
     }
 
-    public function downloadTemplate(): never
+    public function revealPassword(Request $request, string $id): never
     {
         Auth::requireRole('admin');
+        Csrf::verify($request->csrfToken());
 
-        $content = $this->importer->generateTemplate();
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="template-import-siswa.xlsx"');
-        header('Content-Length: ' . strlen($content));
-        echo $content;
-        exit;
+        $studentId = (int)$id;
+        $student = $this->students->find($studentId);
+        if (!$student) {
+            Response::json(['ok' => false, 'message' => 'Siswa tidak ditemukan.'], 404);
+        }
+
+        $userId = (int)$student['user_id'];
+        $plain = $this->students->getPasswordRecovery($userId);
+        if ($plain === null) {
+            Response::json(['ok' => false, 'message' => 'Password awal tidak tersedia.'], 404);
+        }
+
+        $this->audit->log('reveal_password', 'users', (int)$student['user_id'], [
+            'entity' => 'student',
+            'student_id' => $studentId,
+            'username' => $student['username'],
+        ]);
+
+        Response::json(['ok' => true, 'password' => $plain]);
     }
 }

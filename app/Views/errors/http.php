@@ -92,7 +92,7 @@ $quickLinks = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/site.css?v=20261116k">
-    <link rel="stylesheet" href="/assets/css/error.css?v=20261116c">
+    <link rel="stylesheet" href="/assets/css/error.css?v=20261204a">
 </head>
 <body class="error-body">
 <a class="skip-link" href="#main">Lewati ke konten utama</a>

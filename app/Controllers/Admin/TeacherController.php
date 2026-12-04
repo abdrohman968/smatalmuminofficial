@@ -303,5 +303,31 @@ final class TeacherController
         echo $content;
         exit;
     }
+
+    public function revealPassword(Request $request, string $id): never
+    {
+        Auth::requireRole('admin');
+        Csrf::verify($request->csrfToken());
+
+        $teacherId = (int)$id;
+        $teacher = $this->teachers->find($teacherId);
+        if (!$teacher) {
+            Response::json(['ok' => false, 'message' => 'Guru tidak ditemukan.'], 404);
+        }
+
+        $userId = (int)$teacher['user_id'];
+        $plain = $this->teachers->getPasswordRecovery($userId);
+        if ($plain === null) {
+            Response::json(['ok' => false, 'message' => 'Password awal tidak tersedia.'], 404);
+        }
+
+        $this->audit->log('reveal_password', 'users', (int)$teacher['user_id'], [
+            'entity' => 'teacher',
+            'teacher_id' => $teacherId,
+            'username' => $teacher['username'],
+        ]);
+
+        Response::json(['ok' => true, 'password' => $plain]);
+    }
 }
 

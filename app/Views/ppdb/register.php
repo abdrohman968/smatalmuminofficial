@@ -214,9 +214,9 @@ ob_start();
     </div>
 </section>
 <?php if ($turnstileSiteKey !== ''): ?>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <?php endif; ?>
-<script src="/assets/js/spmb-wizard.js?v=20261116" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/spmb-wizard.js?v=20261116" defer></script>
 <?php
 $ppdbContent = ob_get_clean();
 $ppdbTitle = 'Formulir Pendaftaran SPMB - ' . SchoolProfile::name();

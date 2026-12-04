@@ -238,7 +238,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                             </td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">
-                                    <button type="button" class="icon-link" aria-label="Menu aksi soal" onclick="toggleRowMenu(event, this)">
+                                    <button type="button" class="icon-link" aria-label="Menu aksi soal" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                     </button>
                                     <div class="menu-pop">
@@ -295,7 +295,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
 
 <?php require __DIR__ . '/_preview_modal.php'; ?>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
 

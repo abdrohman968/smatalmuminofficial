@@ -197,7 +197,7 @@ final class AuthController
     private function completeLogin(array $user): void
     {
         $loginAt = date('Y-m-d H:i:s');
-        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([$loginAt, $user['id']]);
+        $this->db->prepare('UPDATE users SET last_login_at = ?, password_recovery = NULL WHERE id = ?')->execute([$loginAt, $user['id']]);
         $user['last_login_at'] = $loginAt;
 
         Auth::login($user);

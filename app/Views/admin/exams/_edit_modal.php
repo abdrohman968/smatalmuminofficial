@@ -23,7 +23,7 @@ $fieldPrefix = 'exam' . $examId; // ID unik per modal agar tidak duplikat di sat
     <div class="modal is-lg">
         <div class="modal-header">
             <h3>Edit Jadwal Ujian</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditExam<?= $examId ?>')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditExam<?= $examId ?>" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/exams/<?= $examId ?>" data-ajax-form>
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -49,7 +49,7 @@ $fieldPrefix = 'exam' . $examId; // ID unik per modal agar tidak duplikat di sat
                 <?php require __DIR__ . '/_form_fields.php'; ?>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditExam<?= $examId ?>')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalEditExam<?= $examId ?>">Batal</button>
                 <?php if (!$hardLocked): ?>
                     <button type="submit" class="btn btn-primary"><?= $publishedLocked ? 'Simpan Perpanjangan' : 'Simpan Perubahan' ?></button>
                 <?php endif; ?>

@@ -64,7 +64,7 @@ $examMode = !empty($examMode);
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | <?= $appName ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261202b">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261204a">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -186,7 +186,7 @@ $examMode = !empty($examMode);
             </div>
         </div>
     </nav>
-    <script>
+    <script nonce="<?= \App\Core\Csp::nonce() ?>">
     function toggleStudentProfileMenu(e) {
         e.stopPropagation();
         const pop = document.getElementById('studentProfilePopover');
@@ -209,10 +209,10 @@ $examMode = !empty($examMode);
 </div>
 
 <?php if ($toasts): ?>
-    <script>window.__toasts = <?= json_encode($toasts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+    <script nonce="<?= \App\Core\Csp::nonce() ?>">window.__toasts = <?= json_encode($toasts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js')
@@ -222,8 +222,8 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script src="/assets/js/history-manager.js"></script>
-<script src="/assets/js/app.js?v=20261129a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261204a"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

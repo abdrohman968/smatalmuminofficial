@@ -214,7 +214,7 @@ $locked = $hardLocked;
                     <button type="submit" class="btn btn-primary">Buka Susulan</button>
                 </div>
             </form>
-            <script>
+            <script nonce="<?= \App\Core\Csp::nonce() ?>">
                 (function () {
                     var all = document.getElementById('susulanCheckAll');
                     if (!all) return;

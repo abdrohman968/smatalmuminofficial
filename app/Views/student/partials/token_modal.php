@@ -41,7 +41,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 const csrfToken = <?= json_encode($csrf) ?>;
 
 function cbtDeviceId() {

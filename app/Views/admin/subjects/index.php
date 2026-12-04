@@ -25,12 +25,12 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
     </div>
     <div class="page-actions">
         <?php if ($isAdmin): ?>
-            <button type="button" class="btn btn-emerald" onclick="openModal('modalImportMaster')">
+            <button type="button" class="btn btn-emerald" data-modal-open="modalImportMaster">
                 <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
                 Import
             </button>
         <?php endif; ?>
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateSubject')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateSubject">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Mata Pelajaran
         </button>
@@ -130,11 +130,11 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                             </td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">
-                                    <button type="button" class="icon-link" aria-label="Menu aksi mata pelajaran" onclick="toggleRowMenu(event, this)">
+                                    <button type="button" class="icon-link" aria-label="Menu aksi mata pelajaran" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                     </button>
                                     <div class="menu-pop">
-                                        <button type="button" class="menu-item" data-item="<?= $subjectJson ?>" onclick="editSubject(this)">
+                                        <button type="button" class="menu-item" data-item="<?= $subjectJson ?>" data-action="editSubject">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                             Edit Mapel
                                         </button>
@@ -181,7 +181,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
     <div class="modal">
         <div class="modal-header">
             <h3>Tambah Mata Pelajaran</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateSubject')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateSubject" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/subjects">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -229,7 +229,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
     <div class="modal">
         <div class="modal-header">
             <h3>Edit Mata Pelajaran</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditSubject')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditSubject" aria-label="Tutup">&times;</button>
         </div>
         <form id="formEditSubject" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -268,7 +268,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditSubject')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalEditSubject">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
             </div>
         </form>
@@ -286,7 +286,7 @@ require dirname(__DIR__, 1) . '/import/modal.php';
 ?>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     function editSubject(btn) {
         const item = JSON.parse(btn.dataset.item);
         document.getElementById('formEditSubject').action = (window.__APP_BASE || '') + '/admin/subjects/' + item.id;

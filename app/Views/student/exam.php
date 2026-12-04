@@ -58,7 +58,7 @@ ob_start();
                 <button type="button" class="btn btn-sm btn-gray" onclick="adjustExamFont(-1)" title="Perkecil Teks">A-</button>
                 <button type="button" class="btn btn-sm btn-gray" onclick="adjustExamFont(1)" title="Perbesar Teks">A+</button>
             </div>
-            <button type="button" class="btn btn-secondary" onclick="openModal('modalQuestionNav')" title="Daftar Nomor Soal">
+            <button type="button" class="btn btn-secondary" data-modal-open="modalQuestionNav" title="Daftar Nomor Soal">
                 <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                 Daftar Soal (<?= $totalQuestions ?>)
             </button>
@@ -225,7 +225,7 @@ ob_start();
             <div class="modal" style="max-width:520px;">
                 <div class="modal-header">
                     <h3>Daftar Nomor Soal</h3>
-                    <button type="button" class="btn btn-sm btn-gray" onclick="closeModal('modalQuestionNav')">Tutup</button>
+                    <button type="button" class="btn btn-sm btn-gray" data-modal-close="modalQuestionNav">Tutup</button>
                 </div>
                 <div class="modal-body">
                     <p class="muted" style="margin:0 0 14px;font-size:12.5px;">Klik nomor untuk berpindah soal.</p>
@@ -305,7 +305,7 @@ ob_start();
             <p style="font-size:13.5px;color:var(--ink-700);">Peringatan Anda: <strong id="tabWarningCount">0</strong> dari <strong id="tabWarningMax">3</strong>. Melewati batas menandai sesi untuk ditinjau pengawas.</p>
         </div>
         <div class="modal-footer">
-            <button type="button" class="btn btn-primary" onclick="closeModal('modalTabWarning')">Lanjutkan Ujian</button>
+            <button type="button" class="btn btn-primary" data-modal-close="modalTabWarning">Lanjutkan Ujian</button>
         </div>
     </div>
 </div>
@@ -347,7 +347,7 @@ ob_start();
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     const appEl = document.getElementById('examContainer');
     const sessionId = appEl.dataset.sessionId;
     const csrfToken = appEl.dataset.csrf;

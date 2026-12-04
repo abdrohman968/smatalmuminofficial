@@ -151,14 +151,31 @@ final class ExamService
                 $pool = array_slice($pool, 0, (int)$exam['question_limit']);
             }
 
+            $questionIds = array_values(array_unique(array_map(
+                static fn(array $item): int => (int)$item['question_id'],
+                $pool
+            )));
+            $optionsByQuestion = [];
+            if ($questionIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($questionIds), '?'));
+                $optStmt = $this->db->prepare(
+                    "SELECT question_id, id, option_text, match_text, is_correct
+                     FROM question_options
+                     WHERE question_id IN ({$placeholders})
+                     ORDER BY question_id ASC, id ASC"
+                );
+                $optStmt->execute($questionIds);
+                foreach ($optStmt->fetchAll(PDO::FETCH_ASSOC) as $option) {
+                    $optionsByQuestion[(int)$option['question_id']][] = $option;
+                }
+            }
+
             $insertQuestion = $this->db->prepare('INSERT INTO exam_session_questions (session_id, question_id, display_order, points, question_type_snapshot, question_text_snapshot, image_path_snapshot, explanation_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
             $insertOption = $this->db->prepare('INSERT INTO exam_session_options (session_question_id, option_id, display_order, option_text_snapshot, match_text_snapshot, is_correct_snapshot) VALUES (?, ?, ?, ?, ?, ?)');
             foreach ($pool as $index => $item) {
                 $insertQuestion->execute([$sessionId, $item['question_id'], $index + 1, $item['points'], $item['question_type'], $item['question_text'], $item['image_path'], $item['explanation']]);
                 $sessionQuestionId = (int)$this->db->lastInsertId();
-                $optStmt = $this->db->prepare('SELECT id, option_text, match_text, is_correct FROM question_options WHERE question_id=? ORDER BY id ASC');
-                $optStmt->execute([$item['question_id']]);
-                $options = $optStmt->fetchAll();
+                $options = $optionsByQuestion[(int)$item['question_id']] ?? [];
                 if ((int)$exam['randomize_options'] === 1) {
                     shuffle($options);
                 }

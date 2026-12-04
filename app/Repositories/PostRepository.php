@@ -30,9 +30,11 @@ final class PostRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = '(p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)';
-            $term = '%' . trim($search) . '%';
-            array_push($params, $term, $term, $term);
+            $term = trim((string)preg_replace('/[+\-><()~*"@]+/', ' ', $search));
+            if ($term !== '') {
+                $where[] = 'MATCH(p.title, p.excerpt, p.body) AGAINST (? IN BOOLEAN MODE)';
+                $params[] = $term . '*';
+            }
         }
 
         $whereSql = 'WHERE ' . implode(' AND ', $where);
@@ -109,12 +111,15 @@ final class PostRepository
              LEFT JOIN post_categories c ON c.id = p.category_id
              WHERE p.status = 'published'
                AND " . $this->scheduled('p') . "
-               AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.body LIKE ?)
+               AND MATCH(p.title, p.excerpt, p.body) AGAINST (? IN BOOLEAN MODE)
              ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
              LIMIT {$limit}"
         );
-        $like = '%' . trim($term) . '%';
-        $stmt->execute([$like, $like, $like]);
+        $term = trim((string)preg_replace('/[+\-><()~*"@]+/', ' ', $term));
+        if ($term === '') {
+            return [];
+        }
+        $stmt->execute([$term . '*']);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

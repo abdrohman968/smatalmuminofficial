@@ -46,15 +46,16 @@ final class ExamController
         $scopedSubjectIds = TeacherScope::subjectIds($this->db, (int)$user['id'], (string)$user['role']);
 
         $pagination = $this->exams->paginate($page, 12, $search, $subjectId, $status, null, $scopedSubjectIds);
+        $examIds = array_values(array_map('intval', array_column($pagination['data'], 'id')));
+        $tokenInfo = $this->activeTokenInfoBatch($examIds);
         foreach ($pagination['data'] as &$examRow) {
-            $tokenInfo = $this->activeTokenInfo((int)$examRow['id']);
-            $examRow['active_token'] = $tokenInfo['plain'] ?? null;
-            $examRow['token_meta'] = $tokenInfo;
+            $meta = $tokenInfo[(int)$examRow['id']] ?? null;
+            $examRow['active_token'] = $meta['plain'] ?? null;
+            $examRow['token_meta'] = $meta;
         }
         unset($examRow);
 
         // Rincian jumlah soal per tipe untuk kartu jadwal (mis. Pilgan 30 · Esai 5).
-        $examIds = array_values(array_map('intval', array_column($pagination['data'], 'id')));
         $typeCounts = [];
         if ($examIds !== []) {
             $placeholders = implode(',', array_fill(0, count($examIds), '?'));
@@ -290,33 +291,42 @@ final class ExamController
         return $pool;
     }
 
-    /**
-     * Token aktif beserta metanya (masa berlaku & pemakaian) untuk kartu
-     * jadwal dan modal token.
-     *
-     * @return array{plain:?string, expires_at:?string, usage_limit:?int, usage_count:int}|null
-     */
-    private function activeTokenInfo(int $examId): ?array
+    private function activeTokenInfoBatch(array $examIds): array
     {
-        $stmt = $this->db->prepare(
-            "SELECT token_encrypted, expires_at, usage_limit, usage_count FROM exam_tokens
-             WHERE exam_id = ? AND status = 'active'
-             AND (expires_at IS NULL OR expires_at > NOW())
-             AND (usage_limit IS NULL OR usage_count < usage_limit)
-             ORDER BY id DESC LIMIT 1"
-        );
-        $stmt->execute([$examId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            return null;
+        $examIds = array_values(array_unique(array_filter(
+            array_map('intval', $examIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($examIds === []) {
+            return [];
         }
 
-        return [
-            'plain' => Crypto::decrypt($row['token_encrypted'] ?: null),
-            'expires_at' => $row['expires_at'] !== null ? (string)$row['expires_at'] : null,
-            'usage_limit' => $row['usage_limit'] !== null ? (int)$row['usage_limit'] : null,
-            'usage_count' => (int)$row['usage_count'],
-        ];
+        $placeholders = implode(',', array_fill(0, count($examIds), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT id, exam_id, token_encrypted, expires_at, usage_limit, usage_count
+             FROM exam_tokens
+             WHERE exam_id IN ({$placeholders}) AND status = 'active'
+               AND (expires_at IS NULL OR expires_at > NOW())
+               AND (usage_limit IS NULL OR usage_count < usage_limit)
+             ORDER BY exam_id ASC, id DESC"
+        );
+        $stmt->execute($examIds);
+
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $examId = (int)$row['exam_id'];
+            if (isset($out[$examId])) {
+                continue;
+            }
+            $out[$examId] = [
+                'plain' => Crypto::decrypt($row['token_encrypted'] ?: null),
+                'expires_at' => $row['expires_at'] !== null ? (string)$row['expires_at'] : null,
+                'usage_limit' => $row['usage_limit'] !== null ? (int)$row['usage_limit'] : null,
+                'usage_count' => (int)$row['usage_count'],
+            ];
+        }
+
+        return $out;
     }
 
     public function showEdit(Request $request, string $id): void

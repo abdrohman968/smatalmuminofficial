@@ -21,9 +21,11 @@ final class PpdbRepository
         $params = [];
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = '(r.full_name LIKE ? OR r.registration_number LIKE ? OR r.nisn LIKE ? OR r.parent_name LIKE ?)';
-            $term = '%' . trim($search) . '%';
-            array_push($params, $term, $term, $term, $term);
+            $term = trim((string)preg_replace('/[+\-><()~*"@]+/', ' ', $search));
+            if ($term !== '') {
+                $where[] = 'MATCH(r.full_name, r.registration_number, r.nisn, r.parent_name) AGAINST (? IN BOOLEAN MODE)';
+                $params[] = $term . '*';
+            }
         }
 
         if ($status !== null && $status !== '' && in_array($status, ['pending', 'verified', 'accepted', 'rejected'], true)) {

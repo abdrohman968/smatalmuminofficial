@@ -23,7 +23,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
         <p>Kelola akun login dan status aktif administrator. Akun guru/pengawas dan siswa dibuat dari menu masing-masing.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateUser')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateUser">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Pengguna
         </button>
@@ -111,15 +111,15 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                             <td class="cell-muted"><?= $u['last_login_at'] ? htmlspecialchars(date('d M Y H:i', strtotime((string)$u['last_login_at'])), ENT_QUOTES, 'UTF-8') : '-' ?></td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">
-                                    <button type="button" class="icon-link" aria-label="Menu aksi pengguna" onclick="toggleRowMenu(event, this)">
+                                    <button type="button" class="icon-link" aria-label="Menu aksi pengguna" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                     </button>
                                     <div class="menu-pop">
-                                        <button type="button" class="menu-item" data-item="<?= htmlspecialchars(json_encode($item, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" onclick="editUser(this)">
+                                        <button type="button" class="menu-item" data-item="<?= htmlspecialchars(json_encode($item, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" data-action="editUser">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                             Edit Pengguna
                                         </button>
-                                        <button type="button" class="menu-item" data-item="<?= htmlspecialchars(json_encode($item, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" onclick="resetUserPassword(this)">
+                                        <button type="button" class="menu-item" data-item="<?= htmlspecialchars(json_encode($item, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" data-action="resetUserPassword">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.3-8.3"/><path d="m16 7 2 2"/><path d="m18.5 4.5 2 2"/></svg>
                                             Reset Password
                                         </button>
@@ -173,7 +173,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
     <div class="modal">
         <div class="modal-header">
             <h3>Tambah Pengguna</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateUser')">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateUser">&times;</button>
         </div>
         <form method="post" action="/admin/users">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -205,7 +205,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalCreateUser')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalCreateUser">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Pengguna</button>
             </div>
         </form>
@@ -217,7 +217,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
     <div class="modal">
         <div class="modal-header">
             <h3>Edit Pengguna</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditUser')">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditUser">&times;</button>
         </div>
         <form id="formEditUser" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -244,7 +244,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditUser')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalEditUser">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
             </div>
         </form>
@@ -256,7 +256,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
     <div class="modal">
         <div class="modal-header">
             <h3>Reset Password</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalResetPassword')">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalResetPassword">&times;</button>
         </div>
         <form id="formResetPassword" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -268,14 +268,14 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalResetPassword')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalResetPassword">Batal</button>
                 <button type="submit" class="btn btn-primary">Reset Password</button>
             </div>
         </form>
     </div>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     const ROLE_LABELS = { admin: 'Admin', teacher: 'Guru / Pengawas', student: 'Siswa' };
 
     function editUser(btn) {

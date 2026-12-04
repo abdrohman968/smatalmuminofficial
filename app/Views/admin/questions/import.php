@@ -169,7 +169,7 @@ $importError = is_array($import_error ?? null) ? $import_error : null;
     </aside>
 </div>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
     const input = document.getElementById('questionImportFile');

@@ -356,35 +356,78 @@ final class GradingService
         $qStmt->execute([$examId]);
         $questions = $qStmt->fetchAll(PDO::FETCH_ASSOC);
 
+        $questionIds = array_values(array_map('intval', array_column($questions, 'question_id')));
+        $totalFacing = [];
+        $answerStats = [];
+        $optionDistMap = [];
+        if ($questionIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($questionIds), '?'));
+
+            $totalStmt = $this->db->prepare(
+                "SELECT sq.question_id, COUNT(DISTINCT sq.session_id) AS c
+                 FROM exam_session_questions sq
+                 JOIN exam_sessions s ON s.id = sq.session_id
+                 WHERE s.exam_id = ? AND s.status IN ('submitted', 'expired')
+                   AND sq.question_id IN ({$placeholders})
+                 GROUP BY sq.question_id"
+            );
+            $totalStmt->execute([$examId, ...$questionIds]);
+            foreach ($totalStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $totalFacing[(int)$row['question_id']] = (int)$row['c'];
+            }
+
+            $answerStmt = $this->db->prepare(
+                "SELECT sq.question_id,
+                        SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) AS correct_count,
+                        SUM(CASE WHEN a.is_correct = 0 AND (a.selected_option_id IS NOT NULL OR a.answer_text IS NOT NULL) THEN 1 ELSE 0 END) AS incorrect_count,
+                        SUM(CASE WHEN a.id IS NULL OR (a.selected_option_id IS NULL AND (a.answer_text IS NULL OR a.answer_text = '')) THEN 1 ELSE 0 END) AS blank_count,
+                        AVG(a.awarded_points) AS avg_awarded_points
+                 FROM exam_session_questions sq
+                 JOIN exam_sessions s ON s.id = sq.session_id
+                 LEFT JOIN answers a ON a.session_question_id = sq.id
+                 WHERE s.exam_id = ? AND s.status IN ('submitted', 'expired')
+                   AND sq.question_id IN ({$placeholders})
+                 GROUP BY sq.question_id"
+            );
+            $answerStmt->execute([$examId, ...$questionIds]);
+            foreach ($answerStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $answerStats[(int)$row['question_id']] = $row;
+            }
+
+            $singleChoiceIds = [];
+            foreach ($questions as $q) {
+                if ($q['question_type'] === 'single_choice') {
+                    $singleChoiceIds[] = (int)$q['question_id'];
+                }
+            }
+            if ($singleChoiceIds !== []) {
+                $singlePlaceholders = implode(',', array_fill(0, count($singleChoiceIds), '?'));
+                $optionStmt = $this->db->prepare(
+                    "SELECT qo.question_id, qo.id, qo.option_key, qo.option_text, qo.is_correct,
+                            COUNT(a.id) AS picked_count
+                     FROM question_options qo
+                     LEFT JOIN exam_session_options so ON so.option_id = qo.id
+                     LEFT JOIN answers a ON a.selected_option_id = so.option_id
+                     LEFT JOIN exam_session_questions sq ON sq.id = a.session_question_id
+                       AND sq.session_id IN (SELECT id FROM exam_sessions WHERE exam_id = ? AND status IN ('submitted', 'expired'))
+                     WHERE qo.question_id IN ({$singlePlaceholders})
+                     GROUP BY qo.question_id, qo.id, qo.option_key, qo.option_text, qo.is_correct
+                     ORDER BY qo.question_id ASC, qo.option_key ASC"
+                );
+                $optionStmt->execute([$examId, ...$singleChoiceIds]);
+                foreach ($optionStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $optionDistMap[(int)$row['question_id']][] = $row;
+                }
+            }
+        }
+
         $results = [];
 
         foreach ($questions as $q) {
             $qid = (int)$q['question_id'];
 
-            // Total participants who faced this question
-            $totalFacingStmt = $this->db->prepare(
-                "SELECT COUNT(DISTINCT sq.session_id)
-                 FROM exam_session_questions sq
-                 JOIN exam_sessions s ON s.id = sq.session_id
-                 WHERE s.exam_id = ? AND sq.question_id = ? AND s.status IN ('submitted', 'expired')"
-            );
-            $totalFacingStmt->execute([$examId, $qid]);
-            $totalParticipants = (int)$totalFacingStmt->fetchColumn();
-
-            // Correct, incorrect, and unattempted count
-            $ansStatStmt = $this->db->prepare(
-                "SELECT
-                   SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) AS correct_count,
-                   SUM(CASE WHEN a.is_correct = 0 AND (a.selected_option_id IS NOT NULL OR a.answer_text IS NOT NULL) THEN 1 ELSE 0 END) AS incorrect_count,
-                   SUM(CASE WHEN a.id IS NULL OR (a.selected_option_id IS NULL AND (a.answer_text IS NULL OR a.answer_text = '')) THEN 1 ELSE 0 END) AS blank_count,
-                   AVG(a.awarded_points) AS avg_awarded_points
-                 FROM exam_session_questions sq
-                 JOIN exam_sessions s ON s.id = sq.session_id
-                 LEFT JOIN answers a ON a.session_question_id = sq.id
-                 WHERE s.exam_id = ? AND sq.question_id = ? AND s.status IN ('submitted', 'expired')"
-            );
-            $ansStatStmt->execute([$examId, $qid]);
-            $stats = $ansStatStmt->fetch(PDO::FETCH_ASSOC);
+            $totalParticipants = $totalFacing[$qid] ?? 0;
+            $stats = $answerStats[$qid] ?? [];
 
             $correct = (int)($stats['correct_count'] ?? 0);
             $incorrect = (int)($stats['incorrect_count'] ?? 0);
@@ -394,23 +437,7 @@ final class GradingService
             // Item Difficulty (p-value): proportion of correct answers
             $difficultyIndex = ($totalParticipants > 0) ? round($correct / $totalParticipants, 3) : 0.0;
 
-            // Option distribution for single choice questions
-            $optionDist = [];
-            if ($q['question_type'] === 'single_choice') {
-                $optStmt = $this->db->prepare(
-                    "SELECT qo.id, qo.option_key, qo.option_text, qo.is_correct,
-                            COUNT(a.id) AS picked_count
-                     FROM question_options qo
-                     LEFT JOIN exam_session_options so ON so.option_id = qo.id
-                     LEFT JOIN answers a ON a.selected_option_id = so.option_id
-                     LEFT JOIN exam_session_questions sq ON sq.id = a.session_question_id AND sq.session_id IN (SELECT id FROM exam_sessions WHERE exam_id = ? AND status IN ('submitted', 'expired'))
-                     WHERE qo.question_id = ?
-                     GROUP BY qo.id, qo.option_key, qo.option_text, qo.is_correct
-                     ORDER BY qo.option_key ASC"
-                );
-                $optStmt->execute([$examId, $qid]);
-                $optionDist = $optStmt->fetchAll(PDO::FETCH_ASSOC);
-            }
+            $optionDist = $optionDistMap[$qid] ?? [];
 
             $results[] = [
                 'question_id' => $qid,

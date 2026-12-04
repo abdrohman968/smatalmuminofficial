@@ -11,6 +11,7 @@ use App\Core\Response;
 use App\Core\Database;
 use App\Core\Settings;
 use App\Core\HttpException;
+use App\Core\Crypto;
 use PDO;
 
 final class SettingsWebRoutesTest extends TestCase
@@ -180,6 +181,41 @@ final class SettingsWebRoutesTest extends TestCase
         $stmt = $this->db->prepare('SELECT full_name FROM users WHERE id = ?');
         $stmt->execute([(int)$admin['id']]);
         $this->assertSame((string)$admin['full_name'], (string)$stmt->fetchColumn());
+    }
+
+    public function testUpdateAccountClearsPasswordRecovery(): void
+    {
+        $username = 'tmp_recovery_' . bin2hex(random_bytes(3));
+        $insert = $this->db->prepare(
+            "INSERT INTO users (username, password_hash, password_recovery, full_name, role, is_active)
+             VALUES (?, ?, ?, ?, 'student', 1)"
+        );
+        $insert->execute([
+            $username,
+            password_hash('OldPass123!', PASSWORD_DEFAULT),
+            Crypto::encrypt('OldPass123!'),
+            'Tmp Recovery',
+        ]);
+        $id = (int)$this->db->lastInsertId();
+
+        $_SESSION['user'] = [
+            'id' => $id,
+            'username' => $username,
+            'name' => 'Tmp Recovery',
+            'role' => 'student',
+        ];
+
+        $this->dispatchRedirect($this->post('/account', [
+            'username' => $username,
+            'full_name' => 'Tmp Recovery',
+            'current_password' => 'OldPass123!',
+            'password' => 'NewPass123!',
+        ]));
+
+        $row = $this->db->query("SELECT password_recovery FROM users WHERE id = {$id}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNull($row['password_recovery']);
+
+        $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
     }
 
     public function testUpdateStoresLogoAndFavicon(): void

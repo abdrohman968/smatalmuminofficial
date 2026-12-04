@@ -44,7 +44,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
         <p>Jadwal &amp; Manajemen Ujian: atur durasi, token, dan publikasi CBT.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateExam')" aria-label="Buat Jadwal Ujian Baru">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateExam" aria-label="Buat Jadwal Ujian Baru">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             Buat Jadwal Baru
         </button>
@@ -206,7 +206,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                 <?php endif; ?>
 
                 <div class="exam-card-footer">
-                    <button type="button" class="exam-card-btn is-edit" onclick="openModal('modalEditExam<?= $examId ?>')" aria-label="Edit jadwal <?= htmlspecialchars($examTitle, ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="button" class="exam-card-btn is-edit" data-modal-open="modalEditExam<?= $examId ?>" aria-label="Edit jadwal <?= htmlspecialchars($examTitle, ENT_QUOTES, 'UTF-8') ?>">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         Edit
                     </button>
@@ -281,7 +281,7 @@ $fieldPrefix = 'exam';
     <div class="modal is-lg">
         <div class="modal-header">
             <h3>Buat Jadwal Ujian Baru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateExam')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateExam" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/exams" data-ajax-form>
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -289,7 +289,7 @@ $fieldPrefix = 'exam';
                 <?php require __DIR__ . '/_form_fields.php'; ?>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalCreateExam')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalCreateExam">Batal</button>
                 <button type="submit" class="btn btn-primary">
                     Simpan Jadwal &amp; Token
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
@@ -305,7 +305,7 @@ $activeMenu = 'exams';
 
 ob_start();
 ?>
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function() {
     'use strict';
 

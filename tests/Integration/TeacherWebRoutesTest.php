@@ -95,8 +95,9 @@ final class TeacherWebRoutesTest extends TestCase
             $html = $this->get('/admin/teachers?search=' . urlencode($nip));
             $this->assertStringContainsString('PASSWORD', $html);
             $this->assertStringContainsString('Tampilkan password', $html);
-            $this->assertStringContainsString('mono credential-value" style="display:none', $html);
-            $this->assertStringContainsString(htmlspecialchars($password, ENT_QUOTES, 'UTF-8'), $html);
+            $this->assertStringContainsString('credential-reveal', $html);
+            $this->assertStringContainsString('data-reveal-url="/admin/teachers/' . $id . '/reveal-password"', $html);
+            $this->assertStringContainsString('id="credential-teacher-' . $id . '"', $html);
         } finally {
             $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
         }

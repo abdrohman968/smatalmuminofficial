@@ -213,7 +213,7 @@ $renderRich = static function (string $html): string {
 </div>
 
 <?php if (!$partial): ?>
-<script src="/assets/js/essay-grading.js?v=20261202c"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/essay-grading.js?v=20261202c"></script>
 <?php endif; ?>
 
 <?php

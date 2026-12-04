@@ -154,7 +154,7 @@ $structuralDisabled = ($hardLocked || $publishedLocked) ? 'disabled' : '';
     </div>
 </div>
 </div>
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     'use strict';
     /* Waktu Tutup dihitung otomatis = Waktu Buka + Durasi. Saat form create

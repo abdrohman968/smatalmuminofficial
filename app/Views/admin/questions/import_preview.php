@@ -297,7 +297,7 @@ $typeCodes = [
     </div>
 </form>
 
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     const IS_WORD = <?= $isWord ? 'true' : 'false' ?>;
     let currentFilter = 'all';
 

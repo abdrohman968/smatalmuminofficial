@@ -21,11 +21,11 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
         <p>Kelola data pendidik, hak akses pembuatan soal, dan akun pengawas ujian.</p>
     </div>
     <div class="page-actions">
-        <button type="button" class="btn btn-emerald" onclick="openModal('modalImportTeacher')">
+        <button type="button" class="btn btn-emerald" data-modal-open="modalImportTeacher">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
             Import
         </button>
-        <button type="button" class="btn btn-primary" onclick="openModal('modalCreateTeacher')">
+        <button type="button" class="btn btn-primary" data-modal-open="modalCreateTeacher">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Tambah Guru
         </button>
@@ -105,14 +105,17 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                             </td>
                             <td style="text-align:center;">
                                 <?php if (empty($canRevealPassword)): ?>
-                                    <span class="cell-muted">—</span>
+                                    <span class="cell-muted">â€”</span>
                                 <?php elseif (!empty($t['password_plain'])): ?>
-                                    <button type="button" class="icon-link credential-toggle" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password" onclick="toggleCredential(this)">
-                                        <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        <span class="mono credential-value" style="display:none;font-size:12px;white-space:nowrap;"><?= htmlspecialchars((string)$t['password_plain'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <button type="button" class="icon-link credential-reveal"
+                                            data-reveal-url="/admin/teachers/<?= (int)$t['id'] ?>/reveal-password"
+                                            data-target="credential-teacher-<?= (int)$t['id'] ?>"
+                                            aria-label="Tampilkan password awal" title="Tampilkan password awal">
+                                        <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        <span class="mono credential-value" id="credential-teacher-<?= (int)$t['id'] ?>" style="display:none;font-size:12px;white-space:nowrap;"></span>
                                     </button>
                                 <?php else: ?>
-                                    <span class="cell-muted" title="Password tidak tersedia; gunakan Reset Password">—</span>
+                                    <span class="cell-muted" title="Password tidak tersedia; gunakan Reset Password">â€”</span>
                                 <?php endif; ?>
                             </td>
                             <td style="text-align:center;">
@@ -129,15 +132,15 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                             </td>
                             <td style="text-align:center;">
                                 <div class="menu-wrap">
-                                    <button type="button" class="icon-link" aria-label="Menu aksi guru" onclick="toggleRowMenu(event, this)">
+                                    <button type="button" class="icon-link" aria-label="Menu aksi guru" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
                                     </button>
                                     <div class="menu-pop">
-                                        <button type="button" class="menu-item" data-item="<?= $rowJson ?>" onclick="editTeacher(this)">
+                                        <button type="button" class="menu-item" data-item="<?= $rowJson ?>" data-action="editTeacher">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                             Edit Data Guru
                                         </button>
-                                        <button type="button" class="menu-item" data-item="<?= $rowJson ?>" onclick="resetTeacherPassword(this)">
+                                        <button type="button" class="menu-item" data-item="<?= $rowJson ?>" data-action="resetTeacherPassword">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.3-8.3"/><path d="m16 7 2 2"/><path d="m18.5 4.5 2 2"/></svg>
                                             Reset Password
                                         </button>
@@ -198,7 +201,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <div class="modal">
         <div class="modal-header">
             <h3>Tambah Guru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalCreateTeacher')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalCreateTeacher" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/teachers">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -232,7 +235,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalCreateTeacher')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalCreateTeacher">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Guru</button>
             </div>
         </form>
@@ -244,7 +247,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <div class="modal">
         <div class="modal-header">
             <h3>Edit Data Guru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalEditTeacher')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalEditTeacher" aria-label="Tutup">&times;</button>
         </div>
         <form id="formEditTeacher" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -274,7 +277,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditTeacher')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalEditTeacher">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
             </div>
         </form>
@@ -286,7 +289,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <div class="modal is-sm">
         <div class="modal-header">
             <h3>Reset Password Guru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalResetTeacherPass')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalResetTeacherPass" aria-label="Tutup">&times;</button>
         </div>
         <form id="formResetTeacherPass" method="post" action="">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -299,7 +302,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalResetTeacherPass')">Batal</button>
+                <button type="button" class="btn btn-secondary" data-modal-close="modalResetTeacherPass">Batal</button>
                 <button type="submit" class="btn btn-primary">Reset Password</button>
             </div>
         </form>
@@ -311,7 +314,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <div class="modal">
         <div class="modal-header" style="background:var(--brand-500);">
             <h3>Import Data Guru</h3>
-            <button type="button" class="modal-close" onclick="closeModal('modalImportTeacher')" aria-label="Tutup">&times;</button>
+            <button type="button" class="modal-close" data-modal-close="modalImportTeacher" aria-label="Tutup">&times;</button>
         </div>
         <form method="post" action="/admin/teachers/import/preview" enctype="multipart/form-data">
             <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -349,16 +352,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     </div>
 </div>
 
-<script>
-    function toggleCredential(btn) {
-        var shown = btn.getAttribute('aria-pressed') === 'true';
-        btn.querySelector('.eye-open').style.display = shown ? '' : 'none';
-        btn.querySelector('.credential-value').style.display = shown ? 'none' : 'inline';
-        btn.setAttribute('aria-pressed', shown ? 'false' : 'true');
-        btn.setAttribute('aria-label', shown ? 'Tampilkan password' : 'Sembunyikan password');
-        btn.title = shown ? 'Tampilkan password' : 'Sembunyikan password';
-    }
-
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
     function editTeacher(btn) {
         var t = JSON.parse(btn.dataset.item);
         document.getElementById('formEditTeacher').action = (window.__APP_BASE || '') + '/admin/teachers/' + t.id;

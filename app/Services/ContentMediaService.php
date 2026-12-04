@@ -59,14 +59,13 @@ final class ContentMediaService
             throw new HttpException(422, 'Berkas unggahan tidak valid.');
         }
 
-        $mime = '';
-        if (class_exists(\finfo::class)) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $detected = $finfo->file($tmp);
-            $mime = is_string($detected) ? $detected : '';
+        if (!class_exists(\finfo::class)) {
+            throw new HttpException(422, 'Deteksi jenis berkas tidak tersedia pada server.');
         }
-        if ($mime === '') {
-            $mime = (string)($file['type'] ?? '');
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        if (!is_string($mime) || $mime === '') {
+            throw new HttpException(422, 'Jenis berkas tidak dapat ditentukan.');
         }
 
         if (!isset(self::ALLOWED_MIME[$mime])) {

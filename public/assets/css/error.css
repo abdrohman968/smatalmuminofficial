@@ -107,7 +107,7 @@
 
 .err-code {
     display: inline-block;
-    color: var(--paper-3);
+    color: #6b6252;
     font-family: var(--display);
     font-size: clamp(3.6rem, 8vw, 5.6rem);
     font-weight: 700;

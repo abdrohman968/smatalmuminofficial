@@ -36,6 +36,10 @@ final class SettingsController
         Auth::requireRole('admin');
         Csrf::verify($request->csrfToken());
 
+        (new AuditService($this->db))->log('backup_database', 'database', null, [
+            'database' => $this->dbName(),
+        ]);
+
         header('Content-Type: application/sql; charset=utf-8');
         header('Content-Disposition: attachment; filename="backup-' . $this->dbName() . '-' . date('Ymd-His') . '.sql"');
         header('Cache-Control: private, no-store');
@@ -197,6 +201,8 @@ final class SettingsController
         if ($password !== '') {
             $fields[] = 'password_hash = ?';
             $params[] = password_hash($password, PASSWORD_DEFAULT);
+            $fields[] = 'password_recovery = ?';
+            $params[] = null;
         }
 
         $file = $request->file('photo');

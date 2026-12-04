@@ -252,8 +252,40 @@ final class TeacherImportService
         $credentials = [];
 
         Database::transaction(function (PDO $pdo) use ($rows, $strategy, &$imported, &$updated, &$skipped, &$credentials) {
-            $stmtFindTeacher = $pdo->prepare('SELECT t.id, t.user_id FROM teachers t WHERE t.employee_number = ? LIMIT 1');
-            $stmtFindUser = $pdo->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+            $employeeNumbers = array_values(array_unique(array_map(
+                static fn(array $row): string => trim((string)$row['nip']),
+                $rows
+            )));
+            $usernames = array_values(array_unique(array_map(
+                static fn(array $row): string => trim((string)$row['username']),
+                $rows
+            )));
+
+            $teacherByNip = [];
+            if ($employeeNumbers !== []) {
+                $placeholders = implode(',', array_fill(0, count($employeeNumbers), '?'));
+                $teacherStmt = $pdo->prepare(
+                    "SELECT t.id, t.user_id, t.employee_number
+                     FROM teachers t
+                     WHERE t.employee_number IN ({$placeholders})"
+                );
+                $teacherStmt->execute($employeeNumbers);
+                foreach ($teacherStmt->fetchAll(PDO::FETCH_ASSOC) as $teacher) {
+                    $teacherByNip[(string)$teacher['employee_number']] = $teacher;
+                }
+            }
+
+            $userByUsername = [];
+            if ($usernames !== []) {
+                $placeholders = implode(',', array_fill(0, count($usernames), '?'));
+                $userStmt = $pdo->prepare(
+                    "SELECT id, username FROM users WHERE username IN ({$placeholders})"
+                );
+                $userStmt->execute($usernames);
+                foreach ($userStmt->fetchAll(PDO::FETCH_ASSOC) as $user) {
+                    $userByUsername[(string)$user['username']] = $user;
+                }
+            }
 
             $stmtInsertUser = $pdo->prepare("INSERT INTO users (username, email, password_hash, password_recovery, full_name, role, is_active)
                 VALUES (?, ?, ?, ?, ?, 'teacher', ?)");
@@ -263,8 +295,7 @@ final class TeacherImportService
             $stmtUpdatePassword = $pdo->prepare('UPDATE users SET password_hash = ?, password_recovery = ? WHERE id = ?');
 
             foreach ($rows as $r) {
-                $stmtFindTeacher->execute([$r['nip']]);
-                $existingTeacher = $stmtFindTeacher->fetch(PDO::FETCH_ASSOC);
+                $existingTeacher = $teacherByNip[(string)$r['nip']] ?? null;
 
                 if ($existingTeacher) {
                     if ($strategy === 'skip') {
@@ -286,8 +317,7 @@ final class TeacherImportService
                     }
                 }
 
-                $stmtFindUser->execute([$r['username']]);
-                if ($stmtFindUser->fetchColumn()) {
+                if (isset($userByUsername[(string)$r['username']])) {
                     // Username sudah dipakai akun lain: hanya aman dilewati.
                     $skipped++;
                     continue;
@@ -302,8 +332,10 @@ final class TeacherImportService
                     $r['is_active'],
                 ]);
                 $userId = (int)$pdo->lastInsertId();
+                $userByUsername[(string)$r['username']] = ['id' => $userId, 'username' => (string)$r['username']];
 
                 $stmtInsertTeacher->execute([$userId, $r['nip']]);
+                $teacherByNip[(string)$r['nip']] = ['id' => (int)$pdo->lastInsertId(), 'user_id' => $userId, 'employee_number' => (string)$r['nip']];
                 $imported++;
 
                 $credentials[] = [

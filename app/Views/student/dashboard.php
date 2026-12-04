@@ -212,7 +212,7 @@ if ($floatingExam === null && !empty($upcoming)) {
         <a href="/student/exams" class="btn btn-secondary" style="flex-shrink:0;">Buka Menu Ujian</a>
     <?php endif; ?>
 </div>
-<script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     const pill = document.getElementById('floatingExamPill');
     const out = document.getElementById('floatingCountdown');
