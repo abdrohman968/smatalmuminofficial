@@ -809,35 +809,44 @@
     });
 
     /* ---------------------- Dropdown Menu Titik Tiga (Global) ---------------------- */
+    function closeRowMenus(except) {
+        document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
+            if (w === except) return;
+            w.classList.remove('open');
+            var trigger = w.querySelector('[data-action="toggleRowMenu"]');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    window.onAction_toggleRowMenu = function (btn) {
+        var wrap = btn.closest('.menu-wrap');
+        if (!wrap) return;
+        var wasOpen = wrap.classList.contains('open');
+        closeRowMenus(wrap);
+        if (wasOpen) {
+            wrap.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        wrap.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+    };
+
     window.toggleRowMenu = function (e, btn) {
         if (e) {
             e.preventDefault();
             e.stopPropagation();
         }
-        var wrap = btn.closest('.menu-wrap');
-        if (!wrap) return;
-        var wasOpen = wrap.classList.contains('open');
-        document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
-            w.classList.remove('open');
-        });
-        if (!wasOpen) {
-            wrap.classList.add('open');
-        }
+        window.onAction_toggleRowMenu(btn);
     };
 
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('.menu-wrap')) {
-            document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
-                w.classList.remove('open');
-            });
-        }
+    document.querySelectorAll('[data-action="toggleRowMenu"]').forEach(function (btn) {
+        btn.setAttribute('aria-expanded', 'false');
     });
 
     document.addEventListener('click', function (e) {
         if (!e.target.closest('.menu-wrap')) {
-            document.querySelectorAll('.menu-wrap.open').forEach(function (w) {
-                w.classList.remove('open');
-            });
+            closeRowMenus();
         }
     });
 

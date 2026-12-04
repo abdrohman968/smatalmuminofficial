@@ -223,7 +223,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261204a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205a"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>
