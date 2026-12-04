@@ -1059,6 +1059,11 @@ final class QuestionController
         $defaultClassId = (int)$request->input('class_id', 0);
         $defaultClassId = $defaultClassId > 0 ? $defaultClassId : null;
         $retryToken = trim((string)$request->input('retry_token'));
+        $pastedText = trim((string)$request->input('pasted_text'));
+        $mode = trim((string)$request->input('mode'));
+        if ($mode === '') {
+            $mode = $pastedText !== '' ? 'paste' : 'file';
+        }
 
         $retryFile = null;
         try {
@@ -1078,6 +1083,13 @@ final class QuestionController
                     (int)$user['id']
                 );
                 $this->clearImportRetry();
+            } elseif ($mode === 'paste') {
+                $result = $this->wordImports->previewText(
+                    $pastedText,
+                    $defaultSubjectId,
+                    $defaultClassId,
+                    (int)$user['id']
+                );
             } else {
                 $file = $_FILES['excel'] ?? [];
                 $extension = strtolower((string)pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));

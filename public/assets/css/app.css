@@ -5070,7 +5070,33 @@ label.upload-zone { cursor: pointer; }
 }
 .import-pick { pointer-events: none; }
 .import-formats { max-width: 440px; }
-.import-template-actions { display: grid; gap: 8px; }
+.import-template-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+}
+.import-template-label { font-weight: 700; color: var(--ink-600); }
+.import-template-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--brand-800);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.import-template-link:hover { color: var(--brand-700); }
+.import-template-link:active { color: var(--brand-800); }
+.import-form-error { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--danger); }
+.import-form-error:empty { display: none; }
+.import-paste-area { min-height: 280px; }
+.import-submit--paste { margin-top: 14px; }
+.import-submit--paste .btn { width: 100%; min-height: 44px; }
 
 /* Form butir soal */
 .qf-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -5090,7 +5116,7 @@ label.upload-zone { cursor: pointer; }
 
 @media (max-width: 1100px) {
     .import-layout { grid-template-columns: 1fr; }
-    .import-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .import-side { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
     .qf-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -5106,8 +5132,7 @@ label.upload-zone { cursor: pointer; }
     .import-page-head .page-title { flex: 1 1 100%; }
     .import-page-head .page-actions { margin-top: 4px; margin-left: auto; justify-content: flex-end; }
     .import-pick,
-    .import-submit .btn,
-    .import-template-actions .btn { min-height: 44px; }
+    .import-submit .btn { min-height: 44px; }
     .table-heading { padding: 12px 14px; }
     .class-folder-card .table-responsive { overflow: visible; }
     .class-folder-table thead { display: none; }

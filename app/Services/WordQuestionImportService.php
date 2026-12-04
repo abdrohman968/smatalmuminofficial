@@ -70,6 +70,90 @@ final class WordQuestionImportService
     }
 
     /**
+     * Pratinjau naskah yang ditempel pada halaman import. Teks dibungkus
+     * sebagai .docx sementara agar parser Word yang sama tetap dipakai.
+     *
+     * @return array<string, mixed>
+     */
+    public function previewText(string $text, ?int $defaultSubjectId = null, ?int $defaultClassId = null, ?int $userId = null): array
+    {
+        $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+        if ($text === '') {
+            throw new HttpException(422, 'Naskah soal masih kosong. Tempel soal lalu coba lagi.');
+        }
+        if (mb_strlen($text) > 200000) {
+            throw new HttpException(422, 'Naskah tempelan terlalu panjang. Maksimal 200.000 karakter per pratinjau.');
+        }
+
+        $dir = $this->tempBase();
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new HttpException(500, 'Folder sementara import tidak dapat disiapkan.');
+        }
+
+        $path = $dir . DIRECTORY_SEPARATOR . 'paste-' . bin2hex(random_bytes(8)) . '.docx';
+        $this->writePlainDocx($path, $text);
+
+        try {
+            return $this->previewStored($path, 'naskah-tempelan.docx', $defaultSubjectId, $defaultClassId, $userId);
+        } catch (HttpException $e) {
+            if ($e->statusCode === 422) {
+                throw new HttpException(422, str_replace(
+                    ['dokumen Word', 'file Word', 'berkas Word'],
+                    'naskah tempelan',
+                    $e->getMessage()
+                ));
+            }
+            throw $e;
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * Bungkus teks polos menjadi .docx minimal: satu paragraf per baris.
+     * Tanpa styles.xml dan numbering.xml karena DocxReader hanya membaca
+     * word/document.xml dan kedua bagian itu opsional.
+     */
+    private function writePlainDocx(string $path, string $text): void
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new HttpException(500, 'Naskah tempelan tidak dapat disiapkan untuk dibaca.');
+        }
+
+        $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $paragraphs = '';
+        foreach (explode("\n", $text) as $line) {
+            $paragraphs .= '<w:p><w:r><w:t xml:space="preserve">' . $escape($line) . '</w:t></w:r></w:p>';
+        }
+
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            . '</Types>'
+        );
+        $zip->addFromString(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            . '</Relationships>'
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:body>' . $paragraphs . '</w:body>'
+            . '</w:document>'
+        );
+        $zip->close();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function previewValidated(array $file, ?int $defaultSubjectId, ?int $defaultClassId, ?int $userId = null): array

@@ -160,7 +160,9 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertStringContainsString('Belum ada soal tersimpan sebelum pratinjau disetujui.', $output);
         $this->assertStringContainsString('Excel .xlsx', $output);
         $this->assertStringContainsString('Word .docx', $output);
-        $this->assertStringContainsString('Contoh soal, kunci jawaban, dan daftar kode mapel aktif.', $output);
+        $this->assertStringContainsString('class="import-template-row"', $output);
+        $this->assertStringContainsString('Paste Soal di sini', $output);
+        $this->assertStringContainsString('id="pasted_text"', $output);
         $this->assertStringNotContainsString('Format cepat', $output);
         $this->assertStringNotContainsString('PG kompleks: kunci "A, C"', $output);
         $this->assertStringNotContainsString('Contoh "Subuh empat rakaat" kuncinya "SALAH"', $output);
@@ -915,6 +917,23 @@ final class QuestionWebRoutesTest extends TestCase
         $this->assertArrayNotHasKey('question_import_retry', $_SESSION);
 
         @unlink($path);
+    }
+
+    public function testPasteImportPreviewReadsPastedText(): void
+    {
+        $subjectId = (int)$this->db->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+        $this->assertGreaterThan(0, $subjectId);
+
+        ob_start();
+        $this->dispatch($this->post('/admin/questions/import/preview', [
+            'mode' => 'paste',
+            'subject_id' => (string)$subjectId,
+            'pasted_text' => "1. Hasil dari 6 x 7 adalah ...\nA. 40\nB. 42\nC. 44\nD. 46\nKunci: B\n",
+        ]));
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('Hasil dari 6 x 7 adalah', $output);
+        $this->assertStringContainsString('class="import-option is-correct"', $output);
     }
 
     public function testWordImportCommitRedirectsToTargetClass(): void
