@@ -100,14 +100,14 @@ $typeAbbr = [
             $folderId = (int)($folder['id'] ?? 0);
             $questionCount = (int)($folder['question_count'] ?? 0);
             $classLabel = trim((string)($folder['class_name'] ?? '')) ?: 'Semua Kelas';
-            $creatorNames = trim((string)($folder['creator_names'] ?? ''));
-            if ($creatorNames === '') {
-                $creatorNames = $isAdmin ? 'Belum ada' : (string)($user['name'] ?? '-');
-            }
-            $creatorList = array_values(array_filter(array_map('trim', explode(',', $creatorNames))));
-            $creatorShort = $creatorNames;
-            if (count($creatorList) > 1) {
-                $creatorShort = $creatorList[0] . ' +' . (count($creatorList) - 1) . ' guru';
+            $teacherNames = array_values(array_filter(array_map(
+                'trim',
+                explode('|', (string)($folder['teacher_names'] ?? ''))
+            )));
+            $teacherDisplay = $teacherNames === [] ? 'Belum ditugaskan' : implode(', ', $teacherNames);
+            $teacherShort = $teacherDisplay;
+            if (count($teacherNames) > 1) {
+                $teacherShort = $teacherNames[0] . ' +' . (count($teacherNames) - 1) . ' guru';
             }
 
             $createdRaw = (string)($folder['first_question_at'] ?? '');
@@ -168,8 +168,8 @@ $typeAbbr = [
 
                 <div class="subject-card-body">
                     <div class="subject-card-row">
-                        <span class="subject-card-label">Guru</span>
-                        <span class="subject-card-value" title="<?= htmlspecialchars($creatorNames, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($creatorShort, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="subject-card-label">Guru Mapel</span>
+                        <span class="subject-card-value"<?= $teacherNames === [] ? ' style="color:var(--ink-400);font-weight:500;"' : '' ?> title="<?= htmlspecialchars($teacherDisplay, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($teacherShort, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
                     <div class="subject-card-row">
                         <span class="subject-card-label"><?= $folderCodeAddsInfo ? 'Mapel' : 'Kelompok' ?></span>

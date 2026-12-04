@@ -568,6 +568,11 @@ final class QuestionRepository
         $sql = "SELECT s.id, s.code, s.name, s.curriculum_group, s.class_id, s.is_active,
                        m.name AS major_name, c.name AS class_name,
                        GROUP_CONCAT(DISTINCT u.full_name ORDER BY u.full_name SEPARATOR ', ') AS creator_names,
+                       (SELECT GROUP_CONCAT(u2.full_name ORDER BY u2.full_name SEPARATOR ' | ')
+                          FROM teacher_subjects ts2
+                          JOIN teachers t2 ON t2.id = ts2.teacher_id
+                          JOIN users u2 ON u2.id = t2.user_id
+                         WHERE ts2.subject_id = s.id AND u2.is_active = 1) AS teacher_names,
                        COUNT(q.id) AS question_count,
                        COALESCE(SUM(q.is_active = 1), 0) AS active_count,
                        MIN(q.created_at) AS first_question_at,

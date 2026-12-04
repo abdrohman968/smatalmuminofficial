@@ -314,6 +314,68 @@ final class QuestionRepositoryTest extends TestCase
         }
     }
 
+    public function testSubjectSummariesListsAssignedTeachersNotQuestionCreators(): void
+    {
+        $suffix = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+        $code = 'QTEST-GURU-' . $suffix;
+
+        $this->db->prepare('INSERT INTO subjects (code, name, is_active) VALUES (?, ?, 1)')
+            ->execute([$code, 'Mapel Guru ' . $code]);
+        $subjectId = (int)$this->db->lastInsertId();
+
+        $userIds = [];
+        $teacherIds = [];
+        $assign = $this->db->prepare('INSERT INTO teacher_subjects (teacher_id, subject_id) VALUES (?, ?)');
+
+        try {
+            foreach ([1, 2] as $index) {
+                $stmt = $this->db->prepare("INSERT INTO users (username, full_name, password_hash, role, is_active) VALUES (?, ?, ?, 'teacher', 1)");
+                $stmt->execute([
+                    'guru_' . strtolower($suffix) . '_' . $index,
+                    'Guru Mapel ' . $suffix . ' ' . $index,
+                    password_hash('Pass123!', PASSWORD_DEFAULT),
+                ]);
+                $userId = (int)$this->db->lastInsertId();
+                $userIds[] = $userId;
+
+                $stmt = $this->db->prepare('INSERT INTO teachers (user_id, employee_number) VALUES (?, ?)');
+                $stmt->execute([$userId, 'NIP-' . $suffix . '-' . $index]);
+                $teacherId = (int)$this->db->lastInsertId();
+                $teacherIds[] = $teacherId;
+                $assign->execute([$teacherId, $subjectId]);
+            }
+
+            $this->repo->create([
+                'subject_id' => $subjectId,
+                'created_by' => $this->userId,
+                'question_type' => 'essay',
+                'question_text' => 'Soal untuk uji atribusi guru mapel',
+                'default_points' => 1.0,
+                'is_active' => 1,
+            ]);
+
+            $row = $this->summaryForSubject($this->repo->subjectSummaries(null, $code), $subjectId);
+            $this->assertNotNull($row);
+
+            $names = array_values(array_filter(array_map('trim', explode('|', (string)$row['teacher_names']))));
+            $this->assertCount(2, $names);
+            $this->assertContains('Guru Mapel ' . $suffix . ' 1', $names);
+            $this->assertContains('Guru Mapel ' . $suffix . ' 2', $names);
+
+            $creatorName = (string)$this->db->query('SELECT full_name FROM users WHERE id = ' . $this->userId)->fetchColumn();
+            $this->assertStringNotContainsString($creatorName, (string)$row['teacher_names']);
+        } finally {
+            $this->db->prepare('DELETE FROM questions WHERE subject_id = ?')->execute([$subjectId]);
+            foreach ($teacherIds as $teacherId) {
+                $this->db->prepare('DELETE FROM teachers WHERE id = ?')->execute([$teacherId]);
+            }
+            foreach ($userIds as $userId) {
+                $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+            }
+            $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
+        }
+    }
+
     /**
      * @param array<int, array<string, mixed>> $rows
      * @return array<string, mixed>|null

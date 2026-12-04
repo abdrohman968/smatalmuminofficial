@@ -130,5 +130,64 @@ final class TeacherRepositoryTest extends TestCase
         $this->assertNull($this->repo->find($id));
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM users WHERE id = {$userId}")->fetchColumn());
     }
+
+    public function testSyncSubjectsKeepsEveryAssignedSubject(): void
+    {
+        $suffix = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+        $username = 'guru_' . strtolower($suffix);
+        $id = $this->repo->create([
+            'username' => $username,
+            'email' => "{$username}@test.sch.id",
+            'full_name' => 'Guru Multi Mapel',
+            'password' => 'Rahasia#2026',
+            'is_active' => 1,
+        ], 'NIP-' . $suffix);
+
+        $subjectIds = [];
+        foreach (['A', 'B'] as $label) {
+            $this->db->prepare('INSERT INTO subjects (code, name, is_active) VALUES (?, ?, 1)')
+                ->execute(['TCH-' . $suffix . '-' . $label, 'Mapel Guru ' . $suffix . ' ' . $label]);
+            $subjectIds[] = (int)$this->db->lastInsertId();
+        }
+
+        try {
+            $this->repo->syncSubjects($id, $subjectIds);
+
+            $found = $this->repo->find($id);
+            $this->assertNotNull($found);
+            $foundIds = array_map('intval', array_filter(explode(',', (string)$found['subject_ids'])));
+            sort($foundIds);
+            $expected = $subjectIds;
+            sort($expected);
+            $this->assertSame($expected, $foundIds);
+
+            $row = $this->repo->paginate(1, 50, 'NIP-' . $suffix)['data'][0] ?? null;
+            $this->assertNotNull($row);
+            $rowIds = array_map('intval', array_filter(explode(',', (string)$row['subject_ids'])));
+            sort($rowIds);
+            $this->assertSame($expected, $rowIds);
+            foreach ($subjectIds as $subjectId) {
+                $this->assertStringContainsString(
+                    'Mapel Guru ' . $suffix,
+                    (string)$this->db->query('SELECT name FROM subjects WHERE id = ' . (int)$subjectId)->fetchColumn()
+                );
+                $this->assertStringContainsString(
+                    'Mapel Guru ' . $suffix,
+                    (string)$row['subject_names']
+                );
+            }
+
+            // Menyimpan ulang dengan satu mapel harus mengganti, bukan menggandakan.
+            $this->repo->syncSubjects($id, [$subjectIds[1]]);
+            $rows = $this->db->query('SELECT subject_id FROM teacher_subjects WHERE teacher_id = ' . (int)$id . ' ORDER BY subject_id')->fetchAll(PDO::FETCH_COLUMN);
+            $this->assertSame([$subjectIds[1]], array_map('intval', $rows));
+        } finally {
+            $userId = (int)$this->db->query('SELECT user_id FROM teachers WHERE id = ' . (int)$id)->fetchColumn();
+            $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+            foreach ($subjectIds as $subjectId) {
+                $this->db->prepare('DELETE FROM subjects WHERE id = ?')->execute([$subjectId]);
+            }
+        }
+    }
 }
 

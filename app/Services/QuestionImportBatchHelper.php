@@ -122,7 +122,14 @@ final class QuestionImportBatchHelper
         $stmt->execute(array_values($subjectIds));
         $result = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $result[(int)$row['subject_id']] = $row['guru_nama'];
+            $subjectId = (int)$row['subject_id'];
+            $name = trim((string)$row['guru_nama']);
+            if ($name === '') {
+                continue;
+            }
+            $result[$subjectId] = isset($result[$subjectId])
+                ? $result[$subjectId] . ', ' . $name
+                : $name;
         }
         return $result;
     }
