@@ -16,6 +16,7 @@ use App\Repositories\SubjectRepository;
 use App\Repositories\ClassRepository;
 use App\Services\TokenService;
 use App\Services\AuditService;
+use App\Services\ExamSusulanService;
 use App\Services\TeacherScope;
 use App\Services\QuestionFingerprint;
 use DateTimeImmutable;
@@ -29,7 +30,8 @@ final class ExamController
         private SubjectRepository $subjects,
         private ClassRepository $classes,
         private TokenService $tokens,
-        private AuditService $audit
+        private AuditService $audit,
+        private ExamSusulanService $susulan
     ) {}
 
     public function index(Request $request): void
@@ -366,11 +368,30 @@ final class ExamController
             }
         }
 
+        $zone = new DateTimeZone('Asia/Jakarta');
+        $now = new DateTimeImmutable('now', $zone);
+        // Default "Buka sampai": akhir hari ini; kalau sudah lewat, pakai durasi ujian + buffer.
+        $susulanDefaultUntil = $now->setTime(23, 59);
+        if ($susulanDefaultUntil <= $now) {
+            $susulanDefaultUntil = $now->modify('+' . max(60, (int)$exam['duration_minutes'] + 15) . ' minutes');
+        }
+        // Jangan pernah menawarkan waktu yang lebih pendek dari jendela ujian yang masih terbuka.
+        $currentCloses = new DateTimeImmutable((string)$exam['closes_at'], $zone);
+        if ($currentCloses > $susulanDefaultUntil) {
+            $susulanDefaultUntil = $currentCloses;
+        }
+        $susulanResultKey = 'susulan_result_' . (int)$exam['id'];
+        $susulanResult = $_SESSION[$susulanResultKey] ?? null;
+        unset($_SESSION[$susulanResultKey]);
+
         Response::view('admin/exams/edit', [
             'user' => $user,
             'exam' => $exam,
             'subjects' => $allSubjects,
             'classes' => $allClasses,
+            'participants' => $this->exams->participants((int)$exam['id']),
+            'susulan_default_until' => $susulanDefaultUntil->format('Y-m-d\TH:i'),
+            'susulan_result' => $susulanResult,
             'csrf' => Csrf::token(),
         ]);
     }
@@ -535,6 +556,72 @@ final class ExamController
             $_SESSION['flash_success'] = 'Konfigurasi ujian diperbarui. Kelola token melalui menu Token Ujian.';
         }
         Response::redirect('/admin/exams');
+    }
+
+    /**
+     * Buka susulan: perpanjang jendela ujian, terbitkan token, dan buka kembali
+     * sesi siswa terpilih dalam satu aksi (dipakai saat ujian sudah lewat hari).
+     */
+    public function openSusulan(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->input('_csrf'));
+
+        $examId = (int)$id;
+        $exam = $this->exams->find($examId);
+        if (!$exam) {
+            throw new HttpException(404, 'Ujian tidak ditemukan.');
+        }
+        TeacherScope::assertExamAccess($this->db, $examId, (int)$user['id'], (string)$user['role']);
+
+        $sessionIds = (array)($request->input('session_ids') ?? []);
+        $result = $this->susulan->open(
+            $examId,
+            (int)$user['id'],
+            trim((string)$request->input('susulan_until')),
+            $request->input('issue_token') !== null,
+            $this->parseUsageLimit($request->input('token_usage_limit')),
+            $sessionIds,
+            (string)$request->input('reset_mode', 'lanjut')
+        );
+
+        $closeLabel = \App\Core\LocalTime::format($result['closes_at']);
+        $parts = [
+            $result['extended']
+                ? 'jendela ujian diperpanjang sampai ' . $closeLabel
+                : 'jendela ujian sudah terbuka sampai ' . $closeLabel,
+        ];
+        if ($result['token'] !== null) {
+            $parts[] = 'token susulan ' . $result['token'];
+        }
+        if ($result['resumed'] > 0) {
+            $parts[] = $result['resumed'] . ' sesi dilanjutkan dari jawaban terakhir';
+        }
+        if ($result['restarted'] > 0) {
+            $parts[] = $result['restarted'] . ' sesi diulang dari nol';
+        }
+        if ($result['skipped'] !== []) {
+            $detail = [];
+            foreach ($result['skipped'] as $label => $count) {
+                $detail[] = $count . ' ' . $label;
+            }
+            $parts[] = 'dilewati: ' . implode(', ', $detail);
+        }
+
+        $_SESSION['susulan_result_' . $examId] = [
+            'token' => $result['token'],
+            'closes_at' => $result['closes_at'],
+            'extended' => $result['extended'],
+            'resumed' => $result['resumed'],
+            'restarted' => $result['restarted'],
+            'skipped' => $result['skipped'],
+        ];
+        if ($result['token'] !== null) {
+            $_SESSION['new_token_' . $examId] = $result['token'];
+        }
+        $_SESSION['flash_success'] = 'Buka susulan selesai: ' . implode('; ', $parts) . '.';
+
+        Response::redirect('/admin/exams/' . $examId . '/edit');
     }
 
     /**

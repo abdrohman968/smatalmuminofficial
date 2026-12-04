@@ -308,6 +308,7 @@ $router->get('/admin/exams/create', [ExamController::class, 'showCreate'], ['aut
 $router->post('/admin/exams', [ExamController::class, 'store'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/edit', [ExamController::class, 'showEdit'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/exams/{id}', [ExamController::class, 'update'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/exams/{id}/susulan', [ExamController::class, 'openSusulan'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/exams/{id}/status', [ExamController::class, 'updateStatus'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/exams/{id}/delete', [ExamController::class, 'delete'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/exams/{id}/questions', [ExamController::class, 'showQuestions'], ['auth', 'role:admin,teacher']);

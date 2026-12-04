@@ -162,6 +162,36 @@ final class ExamRepository
         return $exam;
     }
 
+    /**
+     * Peserta ujian (siswa aktif pada kelas yang ditetapkan) beserta status
+     * sesi terakhirnya. Dipakai panel "Buka Susulan" di halaman edit ujian.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function participants(int $examId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT st.id AS student_id, st.student_number, st.nisn, u.full_name,
+                    c.id AS class_id, c.name AS class_name, c.grade_level,
+                    ls.id AS session_id, ls.status AS session_status,
+                    ls.started_at, ls.submitted_at, ls.ends_at,
+                    ls.score, ls.max_score, ls.answered_count
+             FROM exam_classes ec
+             JOIN classes c ON c.id = ec.class_id
+             JOIN students st ON st.class_id = ec.class_id
+             JOIN users u ON u.id = st.user_id AND u.is_active = 1
+             LEFT JOIN exam_sessions ls ON ls.id = (
+                 SELECT MAX(s2.id) FROM exam_sessions s2
+                 WHERE s2.exam_id = ec.exam_id AND s2.student_id = st.id
+             )
+             WHERE ec.exam_id = ?
+             ORDER BY c.grade_level ASC, c.name ASC, u.full_name ASC"
+        );
+        $stmt->execute([$examId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function create(array $data, array $classIds = [], array $questionPool = []): int
     {
         return Database::transaction(function (PDO $db) use ($data, $classIds, $questionPool): int {
