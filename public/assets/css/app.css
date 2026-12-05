@@ -1,5 +1,5 @@
-﻿/* ==========================================================================
-   Ujiantadz v2 Î“Ã‡Ã¶ Design System
+/* ==========================================================================
+   Ujiantadz v2 — Design System
    Referensi visual: folder /visual (Smart Belva CBT)
    ========================================================================== */
 
@@ -388,7 +388,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 .switch input:checked + .track::after { transform: translateX(20px); }
 
 /* ==========================================================================
-   Layout Î“Ã‡Ã¶ admin shell
+   Layout — admin shell
    ========================================================================== */
 
 .app { display: flex; min-height: 100vh; }
@@ -1001,8 +1001,12 @@ table.data-table.results-table .row-actions { gap: 4px; }
 .icon-link.is-disabled { opacity: .45; cursor: not-allowed; }
 .icon-link.is-disabled:hover { background: #fff; border-color: var(--border-strong); color: var(--ink-500); }
 .icon-link:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 1px; }
-.icon-link.credential-reveal { width: auto; min-width: 30px; max-width: 100%; padding: 0 8px; gap: 6px; }
-.icon-link.credential-reveal .credential-value { max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.credential-cell { display: inline-flex; align-items: center; gap: 8px; justify-content: center; max-width: 100%; }
+.credential-cell .credential-value { font-size: 12px; line-height: 1.2; white-space: nowrap; color: var(--ink-700); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.credential-cell .credential-value[hidden] { display: none !important; }
+.icon-link.credential-reveal .eye-off { display: none; }
+.icon-link.credential-reveal.is-revealed .eye-open { display: none; }
+.icon-link.credential-reveal.is-revealed .eye-off { display: block; }
 .icon-link.credential-reveal.is-revealed { border-color: #b7dbc9; background: #f1f8f5; color: var(--brand-800); }
 
 /* Tombol password memakai area sentuh 44px, termasuk saat teks password tampil. */
@@ -1425,7 +1429,7 @@ table.data-table.results-table .row-actions { gap: 4px; }
     font-weight: 700;
     letter-spacing: .08em;
 }
-/* Rincian jumlah soal per tipe pada kartu jadwal (Pilgan 30 â”¬â•– Esai 5). */
+/* Rincian jumlah soal per tipe pada kartu jadwal (Pilgan 30 · Esai 5). */
 .exam-card-typebreakdown {
     display: block;
     margin-top: 1px;
@@ -1519,7 +1523,7 @@ table.data-table.results-table .row-actions { gap: 4px; }
     letter-spacing: .02em;
     color: #4b5563;
 }
-/* Panel flat modern: tanpa border baku, latar lembut Î“Ã‡Ã¶ tampilan lebih padat
+/* Panel flat modern: tanpa border baku, latar lembut — tampilan lebih padat
    dan tidak kaku dibanding form-panel berbingkai. */
 .exam-modal-body .form-panel {
     padding: 10px 12px;
@@ -3626,7 +3630,7 @@ table.data-table thead th,
 }
 
 /* ==========================================================================
-   Notifikasi Î“Ã‡Ã¶ toast & dialog konfirmasi
+   Notifikasi — toast & dialog konfirmasi
    Toast: blok warna solid seukuran teks. Dialog: kertas putih bergaris rambut.
    ========================================================================== */
 
@@ -3854,7 +3858,7 @@ table.data-table thead th,
 }
 
 /* ==========================================================================
-   Bank Soal Î“Ã‡Ã¶ form butir soal (6 tipe + rich text)
+   Bank Soal — form butir soal (6 tipe + rich text)
    ========================================================================== */
 
 .qf-card .form-section { padding: 20px 22px; }
@@ -4583,7 +4587,7 @@ table.data-table thead th,
     .ppdb-upload input[type="file"] { max-width: 100%; }
 }
 
-/* ---- Tabel daftar di ponsel: baris menjadi kartu labelÎ“Ã‡Ã´nilai ---- */
+/* ---- Tabel daftar di ponsel: baris menjadi kartu label–nilai ---- */
 .table-scroll-hint { display: none; }
 
 @media (max-width: 720px) {
@@ -4695,7 +4699,7 @@ table.data-table thead th,
         font-weight: 600;
         letter-spacing: .02em;
     }
-    .table-scroll-hint::before { content: "Î“Ã§Ã¤"; font-size: 13px; line-height: 1; }
+    .table-scroll-hint::before { content: "⇄"; font-size: 13px; line-height: 1; }
 }
 
 @media (max-width: 720px) {

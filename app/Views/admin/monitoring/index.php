@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 /**
  * @var array $rows

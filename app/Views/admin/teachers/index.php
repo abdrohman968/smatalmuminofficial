@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 /**
  * @var array $pagination
@@ -105,15 +105,18 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                             </td>
                             <td style="text-align:center;">
                                 <?php if (empty($canRevealPassword)): ?>
-                                    <span class="cell-muted">Ã¢â‚¬â€</span>
+                                    <span class="cell-muted">-</span>
                                 <?php elseif (!empty($t['password_plain'])): ?>
-                                    <button type="button" class="icon-link credential-reveal"
-                                            data-reveal-url="/admin/teachers/<?= (int)$t['id'] ?>/reveal-password"
-                                            data-target="credential-teacher-<?= (int)$t['id'] ?>"
-                                            aria-label="Tampilkan password awal" title="Tampilkan password awal">
-                                        <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        <span class="mono credential-value" id="credential-teacher-<?= (int)$t['id'] ?>" style="display:none;font-size:12px;white-space:nowrap;"></span>
-                                    </button>
+                                    <div class="credential-cell">
+                                        <button type="button" class="icon-link credential-reveal"
+                                                data-reveal-url="/admin/teachers/<?= (int)$t['id'] ?>/reveal-password"
+                                                data-target="credential-teacher-<?= (int)$t['id'] ?>"
+                                                aria-label="Tampilkan password awal" title="Tampilkan password awal">
+                                            <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                            <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A11.5 11.5 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-4.1 4.4"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><path d="M9.5 5.4A16 16 0 0 0 2 12s3.6 7 10 7a11.4 11.4 0 0 0 5.2-1.2"/><path d="m2 2 20 20"/></svg>
+                                        </button>
+                                        <span class="mono credential-value" id="credential-teacher-<?= (int)$t['id'] ?>" hidden></span>
+                                    </div>
                                 <?php else: ?>
                                     <span class="cell-muted" title="Password awal tidak tersimpan. Gunakan Reset Password.">-</span>
                                 <?php endif; ?>
@@ -178,7 +181,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <?php if ($pagination['total'] > 0): ?>
         <div class="table-footer">
             <span class="muted">
-                Menampilkan <strong><?= $pageBase + 1 ?></strong>â€“<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
+                Menampilkan <strong><?= $pageBase + 1 ?></strong>–<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
                 dari <strong><?= $pagination['total'] ?></strong> guru
             </span>
             <div class="pagination-links">

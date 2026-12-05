@@ -40,7 +40,10 @@ final class TeacherRepository
 
         $sql = "SELECT t.id, t.user_id, t.employee_number, u.username, u.email, u.full_name, u.is_active, u.last_login_at,
             u.password_recovery,
-            (SELECT COUNT(*) FROM questions q WHERE q.created_by = u.id) AS questions_count,
+            (SELECT COUNT(*) FROM questions q
+               JOIN subjects s ON s.id = q.subject_id
+               JOIN teacher_subjects ts ON ts.subject_id = q.subject_id AND ts.teacher_id = t.id
+              WHERE s.is_active = 1) AS questions_count,
             (SELECT GROUP_CONCAT(ts.subject_id ORDER BY ts.subject_id SEPARATOR ',')
                FROM teacher_subjects ts WHERE ts.teacher_id = t.id) AS subject_ids,
             (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ')

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 ob_start();
 /**
  * @var array $pagination
@@ -150,7 +150,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
     <?php if ($pagination['total'] > 0): ?>
         <div class="table-footer">
             <span class="muted">
-                Menampilkan <strong><?= (($pagination['page'] - 1) * $pagination['per_page']) + 1 ?></strong>â€“<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
+                Menampilkan <strong><?= (($pagination['page'] - 1) * $pagination['per_page']) + 1 ?></strong>–<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
                 dari <strong><?= $pagination['total'] ?></strong> pengguna
             </span>
             <div class="pagination-links">

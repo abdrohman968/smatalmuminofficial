@@ -1072,6 +1072,19 @@
     };
 
     /* ---------------------- Credential Reveal Handler ---------------------- */
+    function hideCredential(btn, el) {
+        if (el) {
+            el.textContent = '';
+            el.hidden = true;
+        }
+        if (btn) {
+            clearTimeout(btn._credentialTimer);
+            btn.classList.remove('is-revealed');
+            btn.setAttribute('aria-label', 'Tampilkan password awal');
+            btn.title = 'Tampilkan password awal';
+        }
+    }
+
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('.credential-reveal');
         if (!btn) return;
@@ -1081,6 +1094,13 @@
         var targetId = btn.dataset.target;
         var targetEl = document.getElementById(targetId);
         if (!url || !targetEl) return;
+
+        // Sudah tampil: sembunyikan langsung tanpa memanggil server lagi,
+        // supaya klik toggle tidak mencatat ulang audit "reveal".
+        if (!targetEl.hidden && targetEl.textContent) {
+            hideCredential(btn, targetEl);
+            return;
+        }
 
         if (btn.dataset.busy === '1') return;
         btn.dataset.busy = '1';
@@ -1106,32 +1126,15 @@
             var el = document.getElementById(targetId);
             if (!el) return;
 
-            // Toggle hide jika sudah tampil.
-            if (!el.hidden && el.textContent) {
-                el.textContent = '';
-                el.hidden = true;
-                el.style.display = 'none';
-                btn.classList.remove('is-revealed');
-                btn.setAttribute('aria-label', 'Tampilkan password awal');
-                btn.title = 'Tampilkan password awal';
-                return;
-            }
-
             el.textContent = data.password;
             el.hidden = false;
-            el.style.display = 'inline';
             btn.classList.add('is-revealed');
             btn.setAttribute('aria-label', 'Sembunyikan password awal');
             btn.title = 'Sembunyikan password (otomatis 30 detik)';
 
             clearTimeout(btn._credentialTimer);
             btn._credentialTimer = setTimeout(function () {
-                el.textContent = '';
-                el.hidden = true;
-                el.style.display = 'none';
-                btn.classList.remove('is-revealed');
-                btn.setAttribute('aria-label', 'Tampilkan password awal');
-                btn.title = 'Tampilkan password awal';
+                hideCredential(btn, el);
             }, 30000);
         })
         .catch(function () {
