@@ -875,6 +875,7 @@
         if (!btn) return;
         e.preventDefault();
         var action = btn.getAttribute('data-action');
+        if (!action) return;
         var data = {};
         // Collect all data-* attributes except 'action'
         Array.from(btn.attributes).forEach(function (attr) {
@@ -883,8 +884,9 @@
                 data[key] = attr.value;
             }
         });
-        // Dispatch to window handlers if they exist
+        // Dispatch to onAction_* handler, then fall back to a same-named global function.
         var handler = window['onAction_' + action];
+        if (typeof handler !== 'function') handler = window[action];
         if (typeof handler === 'function') {
             handler(btn, data);
         }
@@ -1102,14 +1104,35 @@
                 return;
             }
             var el = document.getElementById(targetId);
-            if (el) {
-                el.textContent = data.password;
-                el.hidden = false;
-                setTimeout(function () {
-                    el.textContent = '';
-                    el.hidden = true;
-                }, 30000);
+            if (!el) return;
+
+            // Toggle hide jika sudah tampil.
+            if (!el.hidden && el.textContent) {
+                el.textContent = '';
+                el.hidden = true;
+                el.style.display = 'none';
+                btn.classList.remove('is-revealed');
+                btn.setAttribute('aria-label', 'Tampilkan password awal');
+                btn.title = 'Tampilkan password awal';
+                return;
             }
+
+            el.textContent = data.password;
+            el.hidden = false;
+            el.style.display = 'inline';
+            btn.classList.add('is-revealed');
+            btn.setAttribute('aria-label', 'Sembunyikan password awal');
+            btn.title = 'Sembunyikan password (otomatis 30 detik)';
+
+            clearTimeout(btn._credentialTimer);
+            btn._credentialTimer = setTimeout(function () {
+                el.textContent = '';
+                el.hidden = true;
+                el.style.display = 'none';
+                btn.classList.remove('is-revealed');
+                btn.setAttribute('aria-label', 'Tampilkan password awal');
+                btn.title = 'Tampilkan password awal';
+            }, 30000);
         })
         .catch(function () {
             window.showToast({ variant: 'danger', title: 'Gagal', message: 'Koneksi gagal.' });

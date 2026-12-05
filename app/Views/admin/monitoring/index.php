@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 ob_start();
 /**
  * @var array $rows
@@ -211,7 +211,7 @@ ob_start();
                                                 Kronologi Integritas
                                             </button>
                                             <button type="button" class="menu-item" <?= $status !== 'submitted' ? '' : 'disabled' ?> onclick="openResetLoginModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                                                 Reset Login
                                             </button>
                                             <button type="button" class="menu-item danger" onclick="openHardResetModal(<?= $sessionId ?>, <?= $studentNameJs ?>)">

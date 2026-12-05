@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sma-almumin-v3';
+const CACHE_NAME = 'sma-almumin-v4-20261205a';
 const STATIC_ASSETS = [
   '/assets/css/app.css',
   '/assets/css/site.css',

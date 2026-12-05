@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 ob_start();
 /**
  * @var array $pagination
@@ -128,10 +128,10 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                                                 <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                 <button type="submit" class="menu-item">
                                                     <?php if ((int)$u['is_active'] === 1): ?>
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg>
                                                         Nonaktifkan Akun
                                                     <?php else: ?>
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v9"/><path d="M5.6 6.6a9 9 0 1 0 12.8 0"/></svg>
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
                                                         Aktifkan Akun
                                                     <?php endif; ?>
                                                 </button>
@@ -150,7 +150,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
     <?php if ($pagination['total'] > 0): ?>
         <div class="table-footer">
             <span class="muted">
-                Menampilkan <strong><?= (($pagination['page'] - 1) * $pagination['per_page']) + 1 ?></strong>–<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
+                Menampilkan <strong><?= (($pagination['page'] - 1) * $pagination['per_page']) + 1 ?></strong>â€“<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
                 dari <strong><?= $pagination['total'] ?></strong> pengguna
             </span>
             <div class="pagination-links">

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 ob_start();
 /**
  * @var array $pagination
@@ -105,7 +105,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                             </td>
                             <td style="text-align:center;">
                                 <?php if (empty($canRevealPassword)): ?>
-                                    <span class="cell-muted">â€”</span>
+                                    <span class="cell-muted">Ã¢â‚¬â€</span>
                                 <?php elseif (!empty($t['password_plain'])): ?>
                                     <button type="button" class="icon-link credential-reveal"
                                             data-reveal-url="/admin/teachers/<?= (int)$t['id'] ?>/reveal-password"
@@ -115,7 +115,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                                         <span class="mono credential-value" id="credential-teacher-<?= (int)$t['id'] ?>" style="display:none;font-size:12px;white-space:nowrap;"></span>
                                     </button>
                                 <?php else: ?>
-                                    <span class="cell-muted" title="Password tidak tersedia; gunakan Reset Password">â€”</span>
+                                    <span class="cell-muted" title="Password awal tidak tersimpan. Gunakan Reset Password.">-</span>
                                 <?php endif; ?>
                             </td>
                             <td style="text-align:center;">
@@ -149,10 +149,10 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <input type="hidden" name="page" value="<?= (int)($_GET['page'] ?? 1) ?>">
                                             <button type="submit" class="menu-item">
                                                 <?php if ((int)$t['is_active'] === 1): ?>
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 3v9"/></svg>
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg>
                                                     Nonaktifkan Akun
                                                 <?php else: ?>
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v9"/><path d="M5.6 6.6a9 9 0 1 0 12.8 0"/></svg>
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
                                                     Aktifkan Akun
                                                 <?php endif; ?>
                                             </button>
@@ -178,7 +178,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
     <?php if ($pagination['total'] > 0): ?>
         <div class="table-footer">
             <span class="muted">
-                Menampilkan <strong><?= $pageBase + 1 ?></strong>–<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
+                Menampilkan <strong><?= $pageBase + 1 ?></strong>â€“<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong>
                 dari <strong><?= $pagination['total'] ?></strong> guru
             </span>
             <div class="pagination-links">

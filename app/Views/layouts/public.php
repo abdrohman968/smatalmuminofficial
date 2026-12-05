@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * Layout publik website sekolah.
  *
@@ -381,7 +381,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261204a" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205b" defer></script>
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261115c" defer></script>
 <?= $scripts ?? '' ?>
 </body>
