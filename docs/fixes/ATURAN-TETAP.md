@@ -9,8 +9,8 @@ dilakukan dengan keputusan eksplisit dan catatan fix baru.
 
 ## 1. Deploy dan operasional
 
-1. **Lokal dulu, produksi belakangan.** Urutan resmi (ditetapkan user,
-   4 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
+1. **Lokal dulu, produksi belakangan.** Urutan resmi (ditetapkan user;
+   dicatat di commit `709d77a`, 8 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
    Selesaikan dan verifikasi perubahan di lokal (`php -l`, `php vendor/bin/phpunit`,
    `git diff --check`), commit dan push, lalu unggah ke `public_html` dan
    verifikasi `/health`, cache-buster aset, serta halaman terdampak di domain

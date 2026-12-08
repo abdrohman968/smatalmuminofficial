@@ -10,7 +10,7 @@ For any task under Refactor V2:
 3. Read only the task document and skill required by the current task.
 4. Treat `docs/design.md` at repository root as the existing shared design-token baseline. For the public homepage, also apply the scoped direction in `refactor-v2.0/docs/design.md`.
 
-Release order (set by user, 2026-12-04): **Lokal -> Commit, Push -> Deploy ke Production**.
+Release order (set by user; recorded in commit `709d77a`, 2026-12-08): **Lokal -> Commit, Push -> Deploy ke Production**.
 Production target is https://smatalmuminofficial.my.id/. Panel/server credentials are kept
 outside this repository in the local memory file
 `C:\Users\SPC STYLE 5\.config\kilo\memory\smatalmuminofficial-production.md`; this repo is

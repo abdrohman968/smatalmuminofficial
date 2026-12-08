@@ -4,7 +4,7 @@ Langkah ringkas untuk meng-onlinekan aplikasi. Perkiraan waktu: 30-60 menit.
 
 ## Urutan eksekusi perbaikan
 
-Urutan resmi (ditetapkan user, 4 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
+Urutan resmi (ditetapkan user; dicatat di commit `709d77a`, 8 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
 
 1. **Lokal dulu.** Selesaikan perubahan, jalankan `php -l` pada berkas PHP yang
    berubah, `php vendor/bin/phpunit`, dan `git diff --check`.
