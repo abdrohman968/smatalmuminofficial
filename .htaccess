@@ -3,7 +3,7 @@
     RewriteEngine On
 
     # Blokir direktori internal - tidak ada aset web yang sah di dalamnya
-    RewriteRule ^(config|database|storage|vendor|tests|anti-slop|docs|prompts|reports|visual|bin|app|routes|\.playwright-mcp)(/|$) - [F,L]
+    RewriteRule ^(config|database|storage|vendor|tests|anti-slop|docs|prompts|reports|visual|bin|app|routes|scripts|\.playwright-mcp)(/|$) - [F,L]
 
     # Aset publik berada di public/assets
     RewriteRule ^assets/(.*)$ public/assets/$1 [L]
@@ -19,6 +19,11 @@
 
 # File sensitif tidak boleh diakses langsung
 <FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml|schema\.sql|cookie.*\.txt|user\.ini)$">
+    Require all denied
+</FilesMatch>
+
+# Dokumen kerja repo dan berkas git tidak perlu diunduh lewat web.
+<FilesMatch "(\.md)$|^\.gitignore$">
     Require all denied
 </FilesMatch>
 
