@@ -120,7 +120,9 @@ jadi jangan pernah mengunggah bundled `.sql` atau `.zip` ke sana.
 > yang memuat `pdo_mysql` — bila driver itu hilang, hampir semua tes gagal dengan
 > `Koneksi database gagal`. `php bin/console migrate:status` = `UP-TO-DATE`
 > (lokal 15 migrasi; produksi `pending_after: []` setelah 2 migrasi FULLTEXT/index
-> dijalankan 9 Des). Cache-buster aktif `app.css?v=20261205c` dan
+> dijalankan 9 Des). Penguatan docroot produksi (commit `3de6e4d`, 9 Des): berkas
+> sampah `.fix102tmp__form_fields.php` dihapus, `/scripts/` dan unduhan
+> `.md`/`.gitignore` ditolak 403 — smoke HTTPS 18/18 PASS. Cache-buster aktif `app.css?v=20261205c` dan
 > `app.js?v=20261205c` di layout admin dan siswa. Angka dan cache-buster pada
 > catatan rilis di bawah adalah snapshot pada saat rilis tersebut.
 
