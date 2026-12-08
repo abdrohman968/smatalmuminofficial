@@ -113,10 +113,15 @@ Panduan penjadwalan Windows, salinan offsite, verifikasi, dan restore ada di
 [`docs/BACKUP-RESTORE.md`](docs/BACKUP-RESTORE.md). Repo GitHub bersifat public,
 jadi jangan pernah mengunggah bundled `.sql` atau `.zip` ke sana.
 
-> **Status terkini (1 Desember 2026, setelah Fix 98):** `php vendor/bin/phpunit`
-> → `OK (416 tests, 2319 assertions)`; `php bin/console migrate:status` =
-> `UP-TO-DATE`; cache-buster aktif `app.css?v=20261201c` dan
-> `app.js?v=20261129a` di layout admin dan siswa. Angka dan cache-buster pada
+> **Status terkini (9 Desember 2026, setelah Fix 128):** `php vendor/bin/phpunit`
+> → `463 tests, 2517 assertions, 4 failures`; keempat kegagalan sudah ada sebelum
+> Fix 128 dan identik saat perubahan di-stash (`ExamSessionConcurrencyTest` + 3 tes
+> `MonitoringWebRoutesTest`, bergantung state DB uji). Jalankan PHPUnit dengan PHP
+> yang memuat `pdo_mysql` — bila driver itu hilang, hampir semua tes gagal dengan
+> `Koneksi database gagal`. `php bin/console migrate:status` = `UP-TO-DATE`
+> (lokal 15 migrasi; produksi `pending_after: []` setelah 2 migrasi FULLTEXT/index
+> dijalankan 9 Des). Cache-buster aktif `app.css?v=20261205c` dan
+> `app.js?v=20261205c` di layout admin dan siswa. Angka dan cache-buster pada
 > catatan rilis di bawah adalah snapshot pada saat rilis tersebut.
 
 ### Catatan rilis CBT/Ujian (27 November 2026)
