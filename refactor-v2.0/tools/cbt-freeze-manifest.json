@@ -1,0 +1,647 @@
+{
+  "version": 1,
+  "name": "CBT Freeze Lock",
+  "created_at": "2026-12-05T18:40:49+00:00",
+  "branch": "main",
+  "commit": "977d95e",
+  "scope": "All CBT areas: exams, questions, monitoring, reports, tokens/proctoring, student exam flow, CBT page, related services/repos/tests/migrations/seeders, plus shared entry points that drive CBT behavior (routes/web.php, bin/console schedule:auto-finish, public/assets/js/app.js token submit). Deliberately excluded shared non-CBT files: public/assets/css/app.css and app/Controllers/SettingsController.php.",
+  "policy": "Do not modify files in this manifest during refactor-v2.0 work unless there is an explicit separate CBT task approved by the user.",
+  "files": [
+    {
+      "path": "app/Controllers/Admin/ExamController.php",
+      "group": "cbt-core",
+      "sha256": "0c501f8dcf029330dfff2bca3da06530de1bf024df425962a5c4e066157eb4a2",
+      "bytes": 53477
+    },
+    {
+      "path": "app/Controllers/Admin/MonitoringController.php",
+      "group": "cbt-core",
+      "sha256": "42ebbeaab5c56238faa12dd4b6be1485f1f1b63d1ec1b996ca53e78661667633",
+      "bytes": 20895
+    },
+    {
+      "path": "app/Controllers/Admin/QuestionController.php",
+      "group": "cbt-core",
+      "sha256": "36e27ee023d1c4587dcbda5be6af27bafb4a456e053c45182769689b9b8d4ff8",
+      "bytes": 75349
+    },
+    {
+      "path": "app/Controllers/Admin/ReportController.php",
+      "group": "cbt-core",
+      "sha256": "f3d6e16bfbfa8103b0d024ad88268bfea01ea263229ddad7183b3ba3dd714777",
+      "bytes": 53768
+    },
+    {
+      "path": "app/Controllers/QuestionMediaController.php",
+      "group": "cbt-core",
+      "sha256": "99ac1c58160cb9f5df71f1d3f15983c2f86fc3a6fb0545a60cfe8b3db4fe8cde",
+      "bytes": 2796
+    },
+    {
+      "path": "app/Controllers/Site/CbtController.php",
+      "group": "cbt-core",
+      "sha256": "9093ad5a947c9de3f2c37413662424c6cdeae4809977187473eac95299026404",
+      "bytes": 1196
+    },
+    {
+      "path": "app/Controllers/StudentExamController.php",
+      "group": "cbt-core",
+      "sha256": "c93bb038470bbcf002cc6adac594a8093af97ec875554c7dd3f9dbe5c15e4263",
+      "bytes": 20153
+    },
+    {
+      "path": "app/Repositories/ExamRepository.php",
+      "group": "cbt-core",
+      "sha256": "9c34e43c6597e92c29b8771629973a9405e4bbb1a7c446eec21badd799de7910",
+      "bytes": 24702
+    },
+    {
+      "path": "app/Repositories/QuestionRepository.php",
+      "group": "cbt-core",
+      "sha256": "3d3109fb971a11e25cae42d54fa7aaa1ee0a19d2a6d9592bddf157b672fd204e",
+      "bytes": 23805
+    },
+    {
+      "path": "app/Services/AiQuestionService.php",
+      "group": "cbt-core",
+      "sha256": "22ab38ebaf0c1bd037cfd2ccd787c58d49b7aa5094018671f8fa143bd6be7318",
+      "bytes": 7449
+    },
+    {
+      "path": "app/Services/CheatEventService.php",
+      "group": "cbt-core",
+      "sha256": "be694d8b51d8502f50169e57315fa17c174469ac962f84bd1d0a0bdc61128aa5",
+      "bytes": 3539
+    },
+    {
+      "path": "app/Services/ExamService.php",
+      "group": "cbt-core",
+      "sha256": "1e80145674f007154795307530fd98c73e04e661595db0e98fe84528590d53ea",
+      "bytes": 36231
+    },
+    {
+      "path": "app/Services/ExamSusulanService.php",
+      "group": "cbt-core",
+      "sha256": "59999940dfe7a610dadff3e4747848822d8378c7e84d5fb7cb35890f12b355a9",
+      "bytes": 7399
+    },
+    {
+      "path": "app/Services/GradingService.php",
+      "group": "cbt-core",
+      "sha256": "4d35833b4717ce984b5c73749a05cbd75b364f2e135971e1740cb8a66b754704",
+      "bytes": 19547
+    },
+    {
+      "path": "app/Services/MonitoringService.php",
+      "group": "cbt-core",
+      "sha256": "f9084654f66762b127a6f4d6a44aed6c18590a5bc518fd35c2f9ce0fb11be74e",
+      "bytes": 21743
+    },
+    {
+      "path": "app/Services/ProctorShotService.php",
+      "group": "cbt-core",
+      "sha256": "4db9ee7bedab6db81b7c5f7991a01198d0b8d56eed2e0a5673e35659df9f6126",
+      "bytes": 3269
+    },
+    {
+      "path": "app/Services/QuestionExportService.php",
+      "group": "cbt-core",
+      "sha256": "1f79b1d0e77cc0136534490d689ab2a650fe6553f0a300a0d5e339b0667d0b70",
+      "bytes": 6918
+    },
+    {
+      "path": "app/Services/QuestionFingerprint.php",
+      "group": "cbt-core",
+      "sha256": "c8fb4cd7cb42f62799c7118c0376953f004d4486fc77c8d4377e56700af10084",
+      "bytes": 1736
+    },
+    {
+      "path": "app/Services/QuestionImportBatchHelper.php",
+      "group": "cbt-core",
+      "sha256": "b11e2af73a543a52d8c047d8cae31ca08dbbbec52d135f50eb32b058b6269cd6",
+      "bytes": 19508
+    },
+    {
+      "path": "app/Services/QuestionImportDuplicateDetector.php",
+      "group": "cbt-core",
+      "sha256": "a46c7dff6b0bb84727cc709b76456b10a69130e93c0507e1f3b444d85166a220",
+      "bytes": 14887
+    },
+    {
+      "path": "app/Services/QuestionImportFingerprint.php",
+      "group": "cbt-core",
+      "sha256": "5202421b0ba40b6f7b8668171eeb22fc7354eb5feaf7783c93e42b54f6853786",
+      "bytes": 5276
+    },
+    {
+      "path": "app/Services/QuestionImportService.php",
+      "group": "cbt-core",
+      "sha256": "0ef08a674a52fb599f2e543f3e590be9700e181be5d302472420ba99925dcc84",
+      "bytes": 45000
+    },
+    {
+      "path": "app/Services/ReportService.php",
+      "group": "cbt-core",
+      "sha256": "6700fec27ca695a6ae7504eeae3797a4907fdaaaaa94791437cf71f54c07e346",
+      "bytes": 16379
+    },
+    {
+      "path": "app/Services/ScheduleService.php",
+      "group": "cbt-core",
+      "sha256": "662423e819161f45b7dee9cd9c095d335b65bfefc0e6540d736faeb43da9d610",
+      "bytes": 5016
+    },
+    {
+      "path": "app/Services/TokenAttemptLimiter.php",
+      "group": "cbt-core",
+      "sha256": "2b3cf04849b57407d3ec4749570d0b6710a292d7c17541acf624d5fae6800b82",
+      "bytes": 1376
+    },
+    {
+      "path": "app/Services/TokenService.php",
+      "group": "cbt-core",
+      "sha256": "0b5bfdf27ddd237b0963c1a9bbe5a6c59f5737fdd3d715eaccbf0fcc5a3a8733",
+      "bytes": 7536
+    },
+    {
+      "path": "app/Services/WordQuestionImportService.php",
+      "group": "cbt-core",
+      "sha256": "47412e1ffae1960b93a868d61fbbe124e79e0af50213c1e568f9fb153da480d4",
+      "bytes": 101536
+    },
+    {
+      "path": "app/Support/GradeLabel.php",
+      "group": "cbt-core",
+      "sha256": "25a52f5641a36e9fb77e79c7488c061e78a497f3625631c471979b89ec1cbabf",
+      "bytes": 852
+    },
+    {
+      "path": "app/Support/QuestionTypes.php",
+      "group": "cbt-core",
+      "sha256": "c7ebdf9add3ce15e9a79feb232e2efc720d22648d3351a7efa2a67299047a1cf",
+      "bytes": 6100
+    },
+    {
+      "path": "app/Views/admin/exams/_edit_modal.php",
+      "group": "cbt-core",
+      "sha256": "c98ac506d3ff583a4d5e442a3b56d0bdb9d84b3d420d3a4b9fcdbb042c14d6b3",
+      "bytes": 3540
+    },
+    {
+      "path": "app/Views/admin/exams/_form_fields.php",
+      "group": "cbt-core",
+      "sha256": "a694be9efa43020125b72182e4247e4680339a131d968af4c7c8e2f657d36106",
+      "bytes": 10234
+    },
+    {
+      "path": "app/Views/admin/exams/_token_modal.php",
+      "group": "cbt-core",
+      "sha256": "14361b29914ec9e0764030630263932a48bf487074f1f0065d1a26941791ecf9",
+      "bytes": 4376
+    },
+    {
+      "path": "app/Views/admin/exams/create.php",
+      "group": "cbt-core",
+      "sha256": "33913ba13f207489241e2badb616043fbddf34d09d4f5e76552119de3fd262ba",
+      "bytes": 1246
+    },
+    {
+      "path": "app/Views/admin/exams/edit.php",
+      "group": "cbt-core",
+      "sha256": "ea3872c89bec8ab3537566d2d861354fdbbd3fccaaa382fcc1c6bec7c951a90b",
+      "bytes": 13955
+    },
+    {
+      "path": "app/Views/admin/exams/index.php",
+      "group": "cbt-core",
+      "sha256": "9782a6f6c0acf863b29291f8606f8d1a70a58b2a68226e58dd51a88b9a9bce63",
+      "bytes": 22242
+    },
+    {
+      "path": "app/Views/admin/exams/questions.php",
+      "group": "cbt-core",
+      "sha256": "6d50ae8f172b10e7be6c0d8e4c627a253f78d27e56912687b307b36b8341df57",
+      "bytes": 8552
+    },
+    {
+      "path": "app/Views/admin/exams/tokens.php",
+      "group": "cbt-core",
+      "sha256": "e43b91c26678d8b5a453eb4845a33e813f3275d9034b3efa0d78a584076d4e62",
+      "bytes": 10276
+    },
+    {
+      "path": "app/Views/admin/monitoring/index.php",
+      "group": "cbt-core",
+      "sha256": "23536f6d6fa64ab1b9035a6ddabf55d244b5d9a9acc2108ae138908ad9c4889a",
+      "bytes": 42367
+    },
+    {
+      "path": "app/Views/admin/questions/_form.php",
+      "group": "cbt-core",
+      "sha256": "eec59a7328dd4abd3a94699019625974ec2eeffb24166417450665e89d8fa920",
+      "bytes": 33420
+    },
+    {
+      "path": "app/Views/admin/questions/_preview_modal.php",
+      "group": "cbt-core",
+      "sha256": "73db2cc46932ac718075709d3fbb8e0b0e54c28790669222603ec7da03f721c4",
+      "bytes": 5526
+    },
+    {
+      "path": "app/Views/admin/questions/class_folders.php",
+      "group": "cbt-core",
+      "sha256": "687e9a9fd6d5d1730584f0157b571fdc4f0ba0224c95e49f2e0b6d1821977576",
+      "bytes": 6732
+    },
+    {
+      "path": "app/Views/admin/questions/create.php",
+      "group": "cbt-core",
+      "sha256": "9425efaa9d9b08205e5af75b7a477611ee7c58bd479d35409f4f114d80652317",
+      "bytes": 1064
+    },
+    {
+      "path": "app/Views/admin/questions/edit.php",
+      "group": "cbt-core",
+      "sha256": "cde43e1dc3ed266e7ea638dece8a3e723cf8ab5def22a12f1afe4ccf49090a27",
+      "bytes": 1459
+    },
+    {
+      "path": "app/Views/admin/questions/folders.php",
+      "group": "cbt-core",
+      "sha256": "c6236aa0b99a7bb87d4f397eafd69b6eb4b189cb7d2889d90e85ef749f65bdc5",
+      "bytes": 14795
+    },
+    {
+      "path": "app/Views/admin/questions/import_preview.php",
+      "group": "cbt-core",
+      "sha256": "a361db340db94ab1e5385f27e27f0066bd95d1ff7f0770d5def7810be49fd946",
+      "bytes": 21987
+    },
+    {
+      "path": "app/Views/admin/questions/import.php",
+      "group": "cbt-core",
+      "sha256": "33c4017f60668fcf5f13b7191c2c31b95616a10c2258e8845dc3955160adaa2c",
+      "bytes": 13998
+    },
+    {
+      "path": "app/Views/admin/questions/index.php",
+      "group": "cbt-core",
+      "sha256": "17223159188072dab241924a7f53b6af82a2336be20ad9a8d6d1ead475b725ed",
+      "bytes": 21794
+    },
+    {
+      "path": "app/Views/admin/reports/essay_grading.php",
+      "group": "cbt-core",
+      "sha256": "a815a37b331b36a02e3cca830b193797b00436c86045524b4907aa2cc8abefc4",
+      "bytes": 14055
+    },
+    {
+      "path": "app/Views/admin/reports/leger.php",
+      "group": "cbt-core",
+      "sha256": "fc9da63a61f808c8cf3ca4e8899d92b4dccec6c32d51a00fc841c530f13bdf05",
+      "bytes": 14178
+    },
+    {
+      "path": "app/Views/admin/reports/manual_grading.php",
+      "group": "cbt-core",
+      "sha256": "fbb0f730561792a51eacd7c84f0b2e5685bd40506ed2eab57088d1044f9d9df4",
+      "bytes": 12236
+    },
+    {
+      "path": "app/Views/admin/reports/results.php",
+      "group": "cbt-core",
+      "sha256": "570ec7a695d0cf60059f637f9d0137f82a821fb556612950286cca297f653b47",
+      "bytes": 11400
+    },
+    {
+      "path": "app/Views/layouts/student.php",
+      "group": "cbt-core",
+      "sha256": "16f1c8efd4547e8e9a668f91359bc1f8125368a9a8ba55d66c8257fbccd733ce",
+      "bytes": 13268
+    },
+    {
+      "path": "app/Views/site/cbt.php",
+      "group": "cbt-core",
+      "sha256": "68e0b3e08eee37ea13a81c6b7a7e38f923592fd551fee60ac2e42a166a6d51df",
+      "bytes": 5463
+    },
+    {
+      "path": "app/Views/student/dashboard.php",
+      "group": "cbt-core",
+      "sha256": "5abd5e35572a845de9215f99ac04ce2e4538789d592e4ea9d2e5a28610830ac6",
+      "bytes": 14666
+    },
+    {
+      "path": "app/Views/student/exam.php",
+      "group": "cbt-core",
+      "sha256": "352ffb45dd89b8a546dc788fcfd40465a5c3f12593374a63a9a829e04197d92a",
+      "bytes": 59739
+    },
+    {
+      "path": "app/Views/student/exams.php",
+      "group": "cbt-core",
+      "sha256": "d11a1ed4a18d65f92568a03f3b6ab4eb9de0eee7adc714318830b07581ca682f",
+      "bytes": 7385
+    },
+    {
+      "path": "app/Views/student/history.php",
+      "group": "cbt-core",
+      "sha256": "eaf33ee84fb78c892713d77026d3346b1310adc42a1816d64a10aec81951d6b2",
+      "bytes": 5466
+    },
+    {
+      "path": "app/Views/student/partials/token_modal.php",
+      "group": "cbt-core",
+      "sha256": "601ee6fc50d21d8b461a5c145f1053c96acd5ac801e3a595acb3897aa71562b5",
+      "bytes": 5459
+    },
+    {
+      "path": "app/Views/student/profile.php",
+      "group": "cbt-core",
+      "sha256": "7d0bac1b5509095f8db0ff5c6dd5f3fdf7367ed9b73fa44f96997e210fab6181",
+      "bytes": 4908
+    },
+    {
+      "path": "app/Views/student/result.php",
+      "group": "cbt-core",
+      "sha256": "9a210a648de338e61f593429d378ffcf1a10db1d40b145e9212515dbbfbd11e6",
+      "bytes": 6807
+    },
+    {
+      "path": "bin/console",
+      "group": "cbt-core",
+      "sha256": "bac10c379ca13a5e983fdbf798a2bbaf6d1886221694fd3226e085490edb7b98",
+      "bytes": 9025
+    },
+    {
+      "path": "database/seeders/PracticeExamSeeder.php",
+      "group": "cbt-core",
+      "sha256": "cc5e16a841de5d9a4e57a581f67fe1c9eff75c8ef47b3ceb7caa0714a996dfbd",
+      "bytes": 9140
+    },
+    {
+      "path": "public/assets/js/app.js",
+      "group": "cbt-core",
+      "sha256": "6f869424a15a9e3267d40bdb6e3dfcb3ef9a61928666f2b9e60535e8d108fb66",
+      "bytes": 45675
+    },
+    {
+      "path": "public/assets/js/essay-grading.js",
+      "group": "cbt-core",
+      "sha256": "2a39963c1d28b549ee194cf4b21e0c06b8f61b5a612317a52333e343f771c3e1",
+      "bytes": 13166
+    },
+    {
+      "path": "public/assets/js/history-manager.js",
+      "group": "cbt-core",
+      "sha256": "f62f132cac0cc5c7863fe90b9bf99647a745adf6527158925df58542d1942459",
+      "bytes": 4717
+    },
+    {
+      "path": "public/assets/js/rich-editor.js",
+      "group": "cbt-core",
+      "sha256": "68a59784a0170df8857933ebeed57164257648faa7717343556227eb541adadc",
+      "bytes": 14411
+    },
+    {
+      "path": "routes/web.php",
+      "group": "cbt-core",
+      "sha256": "05ef9d55dfbff58ff33db7cc5b162fd1fb2518a2b2ffa709d7c6e6082655b48d",
+      "bytes": 27964
+    },
+    {
+      "path": "database/migrations/2026_11_25_000040_add_class_id_to_questions.sql",
+      "group": "cbt-migration",
+      "sha256": "e5144c153139c875202bce243c2db244f192c68b21de27c709a94becb6789dea",
+      "bytes": 375
+    },
+    {
+      "path": "database/migrations/2026_11_27_000070_drop_session_option_source_fk.php",
+      "group": "cbt-migration",
+      "sha256": "42ec62c158481e6cade56e7dde46146e79233717e61a56444cfd3bfd5061463b",
+      "bytes": 1046
+    },
+    {
+      "path": "database/migrations/2026_11_29_000071_add_monitoring_session_indexes.php",
+      "group": "cbt-migration",
+      "sha256": "38d0f5749eb6623ac0cfdbe8646bfad45736d43ae9bb6603e4c83abf8966fbff",
+      "bytes": 963
+    },
+    {
+      "path": "database/migrations/2026_12_02_000080_add_late_tolerance_to_exams.php",
+      "group": "cbt-migration",
+      "sha256": "0dfe5a4b38bfe6743045e8cfb374474bc8f6387569a91b8cd16859467594c2cc",
+      "bytes": 1436
+    },
+    {
+      "path": "database/migrations/2026_12_04_000081_add_cbt_integrity_columns.php",
+      "group": "cbt-migration",
+      "sha256": "ac01668d281f1e4ab99bbd90ccfd20f5ca851e4353b820f508335983a5ef0c69",
+      "bytes": 1672
+    },
+    {
+      "path": "database/migrations/archive/2026_11_09_000003_add_heartbeat_to_sessions.sql",
+      "group": "cbt-migration",
+      "sha256": "67589962f116bf0353b914dae5aeaf4668e5632eba0204e094e82eb521fcc16d",
+      "bytes": 180
+    },
+    {
+      "path": "database/migrations/archive/2026_11_10_000001_add_manual_grading_to_answers.sql",
+      "group": "cbt-migration",
+      "sha256": "f1cdcc0fa1085052b61dae6fca072be34040a2a399c88fcb7a79558ed44ba444",
+      "bytes": 275
+    },
+    {
+      "path": "database/migrations/archive/2026_11_11_000001_add_question_types_and_rich_text.php",
+      "group": "cbt-migration",
+      "sha256": "f1536373868be744e15ce97c48102dca426633f5e4820fcb23061057c9c2ef67",
+      "bytes": 3480
+    },
+    {
+      "path": "database/migrations/archive/2026_11_13_000001_extend_cheat_events_connection.sql",
+      "group": "cbt-migration",
+      "sha256": "2079a2eeb61c7be6e066139b51117ff9e31e78357f99811cc4a8a88ea11eef2c",
+      "bytes": 394
+    },
+    {
+      "path": "database/migrations/archive/2026_11_13_000002_exam_proctor_security.sql",
+      "group": "cbt-migration",
+      "sha256": "0a1f2144baa26bd01e9376c3f6c7b434513c937ebe9691a215087cc50c076907",
+      "bytes": 862
+    },
+    {
+      "path": "database/migrations/archive/2026_11_14_000001_cbt_exam_features.sql",
+      "group": "cbt-migration",
+      "sha256": "1ebd3ace6cab06c60fd5e2dd9bdeafb760fa46c98aa8bba300a65c1ab962d27b",
+      "bytes": 1165
+    },
+    {
+      "path": "tests/Integration/CbtFeaturesWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "ccd75529e5467ff30b9cfbcf1ec36c7b8d4106dc2e7f396c3e44dfc78e1cffec",
+      "bytes": 39841
+    },
+    {
+      "path": "tests/Integration/ExamControllerCharacterizationTest.php",
+      "group": "cbt-test",
+      "sha256": "ecacb0d919c66713f7fa4512d2479ed1bd684ef32f22b7f3b588f83a6ae7f187",
+      "bytes": 17465
+    },
+    {
+      "path": "tests/Integration/ExamSessionConcurrencyTest.php",
+      "group": "cbt-test",
+      "sha256": "cb52afcd50bf9104ce6c94822f6b3ceb3e90613f17af078dd094bd6df97c1666",
+      "bytes": 26238
+    },
+    {
+      "path": "tests/Integration/ExamSusulanWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "32f5a6cec95909b685e61c5ac06c748ba3e5df69516fa7358f01030246656f06",
+      "bytes": 15876
+    },
+    {
+      "path": "tests/Integration/ExamWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "fcbf9acf04d8c43f91ce6ee658932f0d30b8b1d7e3831a38d87734d7d4b9ca42",
+      "bytes": 70598
+    },
+    {
+      "path": "tests/Integration/FullExamLifecycleE2ETest.php",
+      "group": "cbt-test",
+      "sha256": "aed6547201e4f6bf95ebdc9b281eefd07a535b77e849243a9026257c0fe2ec8a",
+      "bytes": 9043
+    },
+    {
+      "path": "tests/Integration/MonitoringWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "223a39f96a7d8a280252a3dffceb3001a3511a44185828bbecafd226cacfc987",
+      "bytes": 29130
+    },
+    {
+      "path": "tests/Integration/QuestionWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "622a494b037a05d34a6f8b531785f9459e11ba834ff139c2011d2f077ba57785",
+      "bytes": 50159
+    },
+    {
+      "path": "tests/Integration/ReportWebRoutesTest.php",
+      "group": "cbt-test",
+      "sha256": "01793f98effdac86264359dc7ab6e2cfca62e9f0575a8c67253e29be538ccfa0",
+      "bytes": 18331
+    },
+    {
+      "path": "tests/Unit/CheatEventServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "9932471cb74218173ebf21ca0d0631a1751237005b160567c703829dea89bbc6",
+      "bytes": 4800
+    },
+    {
+      "path": "tests/Unit/ExamCardLayoutTest.php",
+      "group": "cbt-test",
+      "sha256": "ee04d8ef9b0920ee95e02a5fedce60220c2ef1b63947f777dc05fe694fcbf774",
+      "bytes": 2183
+    },
+    {
+      "path": "tests/Unit/ExamRepositoryTest.php",
+      "group": "cbt-test",
+      "sha256": "8c978b0c0efca4e8ac2a54077509dc217e7e8f551e79d3871b111176d8cc31ef",
+      "bytes": 5070
+    },
+    {
+      "path": "tests/Unit/ExamSnapshotTest.php",
+      "group": "cbt-test",
+      "sha256": "1ce8dc27a08c8336433e369213fbd63ba5e342082166255a9561846ee3f25dfc",
+      "bytes": 6572
+    },
+    {
+      "path": "tests/Unit/GradingNewTypesTest.php",
+      "group": "cbt-test",
+      "sha256": "28bc5ce53a4f73beb263493501786b8a9254b2bdd3bc477c0d24e24f007c5a4a",
+      "bytes": 11647
+    },
+    {
+      "path": "tests/Unit/GradingServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "ce266c85478e65194fa69c5dacc7e57c0b7c2dbc66fca3c17f37c631394bf4ea",
+      "bytes": 10804
+    },
+    {
+      "path": "tests/Unit/MonitoringServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "b8bb2631537fb9880eea12017b09ece42bc051b3ba9783ba3b2a3a4a5726b622",
+      "bytes": 15212
+    },
+    {
+      "path": "tests/Unit/ProctorShotServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "3e3d5e69a876e847efe28520cfc3c536a4cd9946d437d1b931dc8424a923d190",
+      "bytes": 612
+    },
+    {
+      "path": "tests/Unit/QuestionImportBatchHelperTest.php",
+      "group": "cbt-test",
+      "sha256": "4a6cce270159fa280eb04b35bf97b768885e9d0a95531284b1e73224ba0c0d4c",
+      "bytes": 9275
+    },
+    {
+      "path": "tests/Unit/QuestionImportDuplicateTest.php",
+      "group": "cbt-test",
+      "sha256": "67ec66b371b678c88a82b9594aa27899d02f421da09088d986f38223dd3b890e",
+      "bytes": 24682
+    },
+    {
+      "path": "tests/Unit/QuestionImportServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "648839c223a664243a702ee53c3411f2c5b29b7cf12d7ef9fe4c9597c1d02d67",
+      "bytes": 25696
+    },
+    {
+      "path": "tests/Unit/QuestionMediaControllerSignatureTest.php",
+      "group": "cbt-test",
+      "sha256": "7c42283af1590e3ac6880ad9da65d87714dfdeb5ebd4b7e1ca41dd5ceebe4c15",
+      "bytes": 1265
+    },
+    {
+      "path": "tests/Unit/QuestionRepositoryTest.php",
+      "group": "cbt-test",
+      "sha256": "b74e2a52b079302c3437d9a4c92d0be66cf3e862a69e4de34565cdeb618f31a9",
+      "bytes": 17858
+    },
+    {
+      "path": "tests/Unit/StudentExamEngineTest.php",
+      "group": "cbt-test",
+      "sha256": "b9bf0cd8b5d5743d08d698e3808c3d518581a9d47d814172b08f1447b9ae29dc",
+      "bytes": 25456
+    },
+    {
+      "path": "tests/Unit/TokenAttemptLimiterTest.php",
+      "group": "cbt-test",
+      "sha256": "16413c320a4cbfdefd57fffce6d8fdad52f50a909408df9f7c27d5fb0008b392",
+      "bytes": 2108
+    },
+    {
+      "path": "tests/Unit/TokenServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "3691328ed1d6e3a7b49ce85eff482c459ce2f6b5c71d905a5a9cce9e951c64a5",
+      "bytes": 9006
+    },
+    {
+      "path": "tests/Unit/WordQuestionImportServiceTest.php",
+      "group": "cbt-test",
+      "sha256": "ca8c6e1d9a82d25c6860cacc1ab28528faad5c9c0ffc0faf0601619600205a08",
+      "bytes": 60787
+    }
+  ],
+  "missing": [],
+  "excluded_shared": [
+    {
+      "path": "public/assets/css/app.css",
+      "reason": "shared stylesheet used by all pages including homepage"
+    },
+    {
+      "path": "app/Controllers/SettingsController.php",
+      "reason": "settings page, not part of CBT flows"
+    }
+  ],
+  "updated_at": "2026-12-08T14:29:15+00:00"
+}
