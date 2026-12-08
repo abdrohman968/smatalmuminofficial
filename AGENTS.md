@@ -10,6 +10,12 @@ For any task under Refactor V2:
 3. Read only the task document and skill required by the current task.
 4. Treat `docs/design.md` at repository root as the existing shared design-token baseline. For the public homepage, also apply the scoped direction in `refactor-v2.0/docs/design.md`.
 
+Release order (set by user, 2026-12-04): **Lokal -> Commit, Push -> Deploy ke Production**.
+Production target is https://smatalmuminofficial.my.id/. Panel/server credentials are kept
+outside this repository in the local memory file
+`C:\Users\SPC STYLE 5\.config\kilo\memory\smatalmuminofficial-production.md`; this repo is
+public, so never write those credentials into any tracked file, report, or package.
+
 Global safeguards:
 - The app is used locally and is deployed. Default to read-only inspection unless the user explicitly assigns an implementation task.
 - Inspect `git status --short`, current branch, and diffs before editing. Never discard, reset, stash, or overwrite user changes.

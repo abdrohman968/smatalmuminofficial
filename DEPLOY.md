@@ -4,18 +4,18 @@ Langkah ringkas untuk meng-onlinekan aplikasi. Perkiraan waktu: 30-60 menit.
 
 ## Urutan eksekusi perbaikan
 
-Produksi adalah target utama. Lokal dipakai sebagai jalur kedua dan cadangan.
+Urutan resmi (ditetapkan user, 4 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
 
-1. **Produksi dulu.** Unggah berkas yang berubah ke `public_html` lewat FTP,
+1. **Lokal dulu.** Selesaikan perubahan, jalankan `php -l` pada berkas PHP yang
+   berubah, `php vendor/bin/phpunit`, dan `git diff --check`.
+2. **Commit dan push.** Commit ke Git lalu push ke `origin`. Catat hash commit
+   di `docs/fixes/*.md` bersama hasil verifikasi.
+3. **Deploy ke produksi.** Unggah berkas yang berubah ke `public_html` lewat FTP,
    lalu verifikasi di domain produksi: `/health`, aset dengan cache-buster
    terbaru, dan halaman yang terdampak.
-2. **Backup sebelum menimpa.** Simpan berkas lama di
+4. **Backup sebelum menimpa.** Simpan berkas lama di
    `storage/backups/manual/` dengan akhiran timestamp agar rollback bisa
    dilakukan tanpa menunggu commit.
-3. **Lokal menyusul.** Samakan berkas, jalankan `php -l` pada berkas PHP yang
-   berubah, `php vendor/bin/phpunit`, dan `git diff --check`.
-4. **Tutup jejak.** Commit Git, lalu catat verifikasi lokal, hash deploy, dan
-   hash commit di `docs/fixes/*.md`.
 
 Perubahan yang menyentuh logika atau service tetap diuji lebih dulu sebelum
 upload bila waktunya memungkinkan, supaya produksi tidak rusak. Bila akses

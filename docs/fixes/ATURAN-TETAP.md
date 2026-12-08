@@ -9,9 +9,13 @@ dilakukan dengan keputusan eksplisit dan catatan fix baru.
 
 ## 1. Deploy dan operasional
 
-1. **Produksi dulu.** Unggah berkas yang berubah ke `public_html`, lalu
-   verifikasi `/health`, cache-buster aset, dan halaman terdampak di domain
-   produksi sebelum menutup pekerjaan.
+1. **Lokal dulu, produksi belakangan.** Urutan resmi (ditetapkan user,
+   4 Desember 2026): **Lokal -> Commit, Push -> Deploy ke Production**.
+   Selesaikan dan verifikasi perubahan di lokal (`php -l`, `php vendor/bin/phpunit`,
+   `git diff --check`), commit dan push, lalu unggah ke `public_html` dan
+   verifikasi `/health`, cache-buster aset, serta halaman terdampak di domain
+   produksi sebelum menutup pekerjaan. Aturan ini menggantikan urutan
+   "produksi dulu" yang lama; lihat `DEPLOY.md` bagian Urutan eksekusi.
 2. **Backup sebelum menimpa.** Simpan berkas lama di `storage/backups/manual/`
    dengan akhiran timestamp. Verifikasi SHA-256 lokal = produksi, catat commit,
    hash deploy, dan hasil health di `DEPLOY.md`.
