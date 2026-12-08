@@ -681,6 +681,13 @@ dan sengaja tidak dimasukkan.
 - Verifikasi: `php -l` PASS; targeted `30 tests, 119 assertions` PASS; full suite `447 tests, 2456 assertions` PASS.
 - Deploy: Belum dideploy per 3 Des 2026.
 
+<a id="fix-128"></a>
+### Fix 128 - Perbaikan teknis situs publik: favicon, cache aset, header, sitemap, dan tautan Prestasi
+- Ringkasan: `/favicon.ico` membalas 404 (berkas tidak ada, rute aplikasi menangkapnya) → ditambahkan `public/favicon.ico` multi-ukuran (16–192 px, dibuat dari `public/assets/images/icon-192.png`) plus rewrite di `.htaccess` root agar docroot produksi (root repo) menemukannya. Aset `.js`/`.css` kini memakai `Cache-Control: public, max-age=604800` di `public/.htaccess` (docroot lokal) dan `.htaccess` root (produksi); rujukan JS/CSS sudah memakai pemarkah `?v=` sehingga perubahan kode tetap langsung terlihat. Header `X-Powered-By` disembunyikan lewat `header_remove()` di `public/index.php`. `SitemapController` tidak lagi memuat `/kebijakan-privasi` bila halaman itu belum terbit (sebelumnya URL 404 ada di sitemap); begitu terbit, URL-nya ikut masuk kembali dengan prioritas 0.4. `/prestasi` (rute dan sitemap sudah ada, tetapi yatim) kini tertaut di menu utama dan footer. Logo footer mendapat `loading="lazy" decoding="async"`; `history-manager.js` mendapat pemarkah `?v=20261209a`.
+- Lokasi utama: `public/favicon.ico`, `.htaccess`, `public/.htaccess`, `public/index.php`, `app/Controllers/Site/SitemapController.php`, `app/Views/layouts/public.php`, `tests/Unit/AdminTransitionAnimationTest.php`
+- Verifikasi: `php -l` PASS (4 file PHP). Full suite `463 tests, 2517 assertions, 4 failures` — keempatnya sudah ada sebelum perubahan ini dan identik saat perubahan di-stash (`ExamSessionConcurrencyTest` + 3 tes `MonitoringWebRoutesTest`, bergantung state DB uji); tes `AdminTransitionAnimationTest::testLayoutsUseCurrentCssCacheBuster` yang tadinya gagal kini PASS setelah ekspektasi cache-buster diselaraskan ke `20261205c`. Smoke lokal: `/favicon.ico` 200 dengan magic `00 00 01 00`, `app.js`/`site.css` membalas `Cache-Control: public, max-age=604800` + `ETag`, homepage tanpa `x-powered-by`, `/sitemap.xml` 200 tanpa `/kebijakan-privasi`, `/prestasi` 200 dan tertaut di menu serta footer.
+- Deploy: Belum dideploy per 9 Des 2026.
+
 ## Catatan pendukung (3 Des 2026)
 - `6a893ab` Waktu mulai/selesai hasil ujian memakai `LocalTime` (jam + WIB, tanggal di subteks); `LocalTime::formatDate()` ditambah beserta tesnya.
 - `cd389b0` Tes duplikat soal diselaraskan dengan perilaku Fix 126 (soal non-aktif tidak dihitung duplikat).

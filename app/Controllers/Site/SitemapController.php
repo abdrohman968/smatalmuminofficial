@@ -31,7 +31,6 @@ final class SitemapController
             ['loc' => '/cbt', 'priority' => '0.6'],
             ['loc' => '/kontak', 'priority' => '0.7'],
             ['loc' => '/faq', 'priority' => '0.6'],
-            ['loc' => '/kebijakan-privasi', 'priority' => '0.4'],
         ];
 
         $staticLocs = array_column($urls, 'loc');
@@ -46,7 +45,10 @@ final class SitemapController
                 if (in_array((string)$path, $staticLocs, true)) {
                     continue;
                 }
-                $urls[] = ['loc' => (string)$path, 'priority' => '0.6'];
+                // Kebijakan privasi hanya masuk sitemap bila halamannya terbit,
+                // agar sitemap tidak memuat URL yang justru membalas 404.
+                $priority = (string)$path === '/kebijakan-privasi' ? '0.4' : '0.6';
+                $urls[] = ['loc' => (string)$path, 'priority' => $priority];
             }
 
             $posts = $this->db->query(

@@ -82,6 +82,8 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Cross-Origin-Opener-Policy: same-origin');
 header('Cross-Origin-Resource-Policy: same-origin');
+// Sembunyikan versi PHP agar tidak membocorkan detail lingkungan server.
+header_remove('X-Powered-By');
 // camera=(self): proctoring CBT mengambil snapshot via getUserMedia di halaman
 // ujian (same-origin), bukan diblokir total seperti sebelumnya.
 header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');

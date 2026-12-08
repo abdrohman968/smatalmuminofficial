@@ -15,3 +15,11 @@
 <FilesMatch "^(\.env|composer\.(json|lock)|phpunit\.xml)$">
     Require all denied
 </FilesMatch>
+
+# Cache aset statis. Rujukan JS/CSS di layout memakai pemarkah ?v=, sehingga
+# perubahan kode tetap langsung terlihat tanpa menunggu masa cache habis.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(?:js|css)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

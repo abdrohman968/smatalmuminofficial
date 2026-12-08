@@ -48,6 +48,7 @@ $mainNav = [
     ['key' => 'home', 'label' => 'Beranda', 'href' => '/'],
     ['key' => 'profil', 'label' => 'Profil', 'href' => '/profil', 'children' => $profilePages],
     ['key' => 'informasi', 'label' => 'Informasi', 'href' => '/informasi', 'children' => $informationPages],
+    ['key' => 'prestasi', 'label' => 'Prestasi', 'href' => '/prestasi'],
     ['key' => 'spmb', 'label' => 'SPMB', 'href' => '/spmb'],
     ['key' => 'cbt', 'label' => 'CBT', 'href' => '/cbt'],
     ['key' => 'kontak', 'label' => 'Kontak', 'href' => '/kontak'],
@@ -301,7 +302,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
             <a href="/" class="footer-logo">
                 <span class="brand-mark" aria-hidden="true">
                     <?php if ($logoPath !== ''): ?>
-                        <img src="<?= $e(SchoolProfile::mediaUrl($logoPath)) ?>" alt="">
+                        <img src="<?= $e(SchoolProfile::mediaUrl($logoPath)) ?>" alt="" loading="lazy" decoding="async">
                     <?php else: ?>
                         <svg viewBox="0 0 48 48" role="presentation">
                             <path d="M24 4 6 13v10c0 10.5 7.6 18.1 18 21 10.4-2.9 18-10.5 18-21V13L24 4Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
@@ -346,6 +347,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
             <a href="/berita">Berita</a>
             <a href="/pengumuman">Pengumuman</a>
             <a href="/agenda">Agenda</a>
+            <a href="/prestasi">Prestasi</a>
             <a href="/galeri">Galeri</a>
             <a href="/faq">Tanya Jawab</a>
             <a href="/kontak">Kontak</a>
@@ -380,7 +382,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js?v=20261209a"></script>
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205c" defer></script>
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261115c" defer></script>
 <?= $scripts ?? '' ?>
