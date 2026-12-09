@@ -53,7 +53,7 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; background: var(--canvas); }
 
 html, body { margin: 0; padding: 0; }
 
@@ -64,6 +64,51 @@ body {
     font-size: 14px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
+}
+
+/* Transisi antar halaman: slide singkat konten (baru dari kanan, lama ke kiri)
+   yang menahan halaman lama sampai halaman baru siap, sehingga tidak ada kedip
+   putih. Peramban yang mendukung View Transitions memakai jalur ini; sisanya
+   memakai fade-in. Aturan @view-transition yang sama juga ditulis inline di <head>
+   layout admin/siswa agar sudah aktif sebelum berkas CSS ini selesai diunduh. */
+@view-transition {
+    navigation: auto;
+}
+
+.app-main .content {
+    view-transition-name: app-content;
+}
+
+::view-transition-old(app-content) {
+    animation: contentSlideOut 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+::view-transition-new(app-content) {
+    animation: contentSlideIn 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes contentSlideIn {
+    from { transform: translateX(48px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes contentSlideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(-48px); opacity: 0; }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 h1, h2, h3, h4, h5, h6 { margin: 0; font-weight: 700; letter-spacing: -0.015em; color: var(--ink-900); }
@@ -546,7 +591,22 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 }
 .nav-subhead:first-child { margin-top: 4px; }
 
-/* Transisi perpindahan halaman halus tanpa kedip/hentakan */
+/* Pertahankan kerangka aplikasi saat transisi halaman; hanya area konten
+   yang terasa berganti. */
+.sidebar {
+    view-transition-name: app-sidebar;
+}
+
+.topbar {
+    view-transition-name: app-topbar;
+}
+
+::view-transition-group(app-sidebar),
+::view-transition-group(app-topbar) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
 .app-main {
     flex: 1;
     min-width: 0;
@@ -575,11 +635,19 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     max-width: 1560px;
     padding: 22px 26px 42px;
     margin: 0 auto;
-    animation: smoothContentFade 0.12s ease-out;
+}
+
+/* Fallback tanpa View Transitions: konten masuk dengan fade singkat. */
+@media (prefers-reduced-motion: no-preference) {
+    @supports not (view-transition-name: none) {
+        .content {
+            animation: smoothContentFade 200ms ease-out both;
+        }
+    }
 }
 
 @keyframes smoothContentFade {
-    from { opacity: 0.96; }
+    from { opacity: 0; }
     to { opacity: 1; }
 }
 

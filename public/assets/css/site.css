@@ -43,10 +43,65 @@ html {
     font-size: 93.75%;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    background: var(--paper);
 }
 
 @view-transition {
     navigation: auto;
+}
+
+/* Header situs tetap terlihat stabil; konten di bawahnya yang menyilang.
+   Aturan @view-transition di atas juga ditulis inline di <head> tiap layout
+   agar aktif sebelum CSS ini selesai diunduh. */
+.site-header {
+    view-transition-name: site-header;
+}
+
+main#main {
+    view-transition-name: site-content;
+}
+
+::view-transition-group(site-header) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+::view-transition-old(site-content) {
+    animation: siteContentOut 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+::view-transition-new(site-content) {
+    animation: siteContentIn 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes siteContentIn {
+    from { transform: translateX(48px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes siteContentOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(-48px); opacity: 0; }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Fallback untuk peramban tanpa View Transitions. */
+@media (prefers-reduced-motion: no-preference) {
+    @supports not (view-transition-name: none) {
+        body {
+            animation: pageFadeIn 200ms ease-out both;
+        }
+    }
+}
+
+@keyframes pageFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -373,6 +428,9 @@ ol {
     left: 0;
     z-index: 90;
     min-width: 238px;
+    max-height: min(70vh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     background: var(--white);
     border: 1px solid var(--line);
@@ -394,6 +452,33 @@ ol {
 
 .nav-drop.is-open .nav-drop-toggle svg {
     transform: rotate(180deg);
+}
+
+.nav-drop-trigger {
+    gap: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.nav-drop-trigger svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.18s ease;
+}
+
+.nav-drop.is-open .nav-drop-trigger svg {
+    transform: rotate(180deg);
+}
+
+.nav-drop.is-active > .nav-drop-toggle {
+    color: var(--forest-950);
 }
 
 .drop-link {
@@ -676,6 +761,15 @@ ol {
 
 .drawer-link.is-active {
     color: var(--forest-800);
+}
+
+.drawer-group-title {
+    padding: 13px 2px 4px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 .drawer-sub {
@@ -3077,6 +3171,16 @@ ol {
 }
 
 /* Responsive ------------------------------------------------------------- */
+@media (max-width: 1180px) {
+    .main-nav {
+        display: none;
+    }
+
+    .menu-toggle {
+        display: inline-grid;
+    }
+}
+
 @media (max-width: 1080px) {
     .main-nav {
         display: none;
@@ -4247,4 +4351,219 @@ ol {
 
 @media (prefers-reduced-motion: reduce) {
     .btn-spinner { animation-duration: 1.5s; }
+}
+
+/* ==========================================================================
+   Program Tasmi' (halaman publik /tasmi)
+   ========================================================================== */
+
+.page-tasmi .tasmi-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.page-tasmi .tasmi-step {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px 22px;
+    box-shadow: var(--shadow-sm);
+}
+
+.page-tasmi .tasmi-step-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--forest-50);
+    border: 1px solid var(--forest-100);
+    color: var(--forest-800);
+    font-family: var(--display);
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.page-tasmi .tasmi-step h3 {
+    margin: 0 0 8px;
+    font-family: var(--display);
+    font-size: 17px;
+    line-height: 1.35;
+    color: var(--forest-950);
+}
+
+.page-tasmi .tasmi-step p {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--muted);
+}
+
+.page-tasmi .tasmi-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.page-tasmi .tasmi-stat {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--forest-700);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    box-shadow: var(--shadow-sm);
+}
+
+.page-tasmi .tasmi-stat-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.page-tasmi .tasmi-stat-value {
+    font-family: var(--display);
+    font-size: 34px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--forest-950);
+}
+
+.page-tasmi .tasmi-stat-suffix {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-left: 2px;
+}
+
+.page-tasmi .tasmi-stats-note {
+    margin: 16px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+}
+
+.page-tasmi .tasmi-empty {
+    background: var(--white);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-lg);
+}
+
+.page-tasmi .tasmi-schedule-list {
+    display: grid;
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.page-tasmi .tasmi-schedule {
+    display: flex;
+    gap: 20px;
+    align-items: stretch;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.page-tasmi .tasmi-schedule-date {
+    flex: 0 0 76px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 10px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--forest-50);
+    border: 1px solid var(--forest-100);
+    color: var(--forest-900);
+    text-align: center;
+}
+
+.page-tasmi .tasmi-schedule-day {
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.page-tasmi .tasmi-schedule-month {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.page-tasmi .tasmi-schedule-body {
+    min-width: 0;
+}
+
+.page-tasmi .tasmi-schedule-body h3 {
+    margin: 0 0 4px;
+    font-family: var(--display);
+    font-size: 17px;
+    line-height: 1.35;
+    color: var(--forest-950);
+}
+
+.page-tasmi .tasmi-schedule-meta {
+    margin: 0 0 2px;
+    font-size: 13.5px;
+    color: var(--muted);
+}
+
+.page-tasmi .tasmi-schedule-note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--ink);
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+}
+
+.page-tasmi .info-note {
+    margin-bottom: 0;
+}
+
+@media (max-width: 960px) {
+    .page-tasmi .tasmi-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .page-tasmi .tasmi-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .page-tasmi .tasmi-steps,
+    .page-tasmi .tasmi-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .page-tasmi .tasmi-schedule {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .page-tasmi .tasmi-schedule-date {
+        flex: none;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 8px;
+        padding: 8px 12px;
+        width: fit-content;
+    }
+
+    .page-tasmi .tasmi-schedule-day {
+        font-size: 18px;
+    }
+
+    .page-tasmi .tasmi-schedule-month {
+        align-self: center;
+    }
 }

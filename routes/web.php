@@ -22,6 +22,8 @@ use App\Controllers\Admin\ExamController;
 use App\Controllers\Admin\MonitoringController;
 use App\Controllers\Admin\AuditLogController;
 use App\Controllers\Admin\ReportController;
+use App\Controllers\Admin\TasmiController as AdminTasmiController;
+use App\Controllers\Student\TasmiController as StudentTasmiController;
 use App\Controllers\Site\CbtController;
 use App\Controllers\Site\ContactController;
 use App\Controllers\Site\HomeController;
@@ -31,6 +33,7 @@ use App\Controllers\Site\PortalController;
 use App\Controllers\Site\SearchController;
 use App\Controllers\Site\SitemapController;
 use App\Controllers\Site\SpmbController;
+use App\Controllers\Site\TasmiController as SiteTasmiController;
 use App\Controllers\Admin\Content\CategoriesController as ContentCategoriesController;
 use App\Controllers\Admin\Content\DashboardController as ContentDashboardController;
 use App\Controllers\Admin\Content\FaqController as ContentFaqController;
@@ -67,6 +70,7 @@ $router->get('/kontak', [ContactController::class, 'show']);
 $router->post('/kontak', [ContactController::class, 'submit']);
 $router->get('/cari', [SearchController::class, 'index']);
 $router->get('/kebijakan-privasi', [PageController::class, 'privacy']);
+$router->get('/tasmi', [SiteTasmiController::class, 'index']);
 
 // SPMB (nama utama), PPDB tetap tersedia sebagai alias
 $router->get('/spmb', [SpmbController::class, 'index']);
@@ -185,6 +189,9 @@ $router->get('/media/branding/{filename}', [AvatarController::class, 'branding']
 $router->get('/student/dashboard', [StudentExamController::class, 'dashboard'], ['auth', 'role:student']);
 $router->get('/student/exams', [StudentExamController::class, 'exams'], ['auth', 'role:student']);
 $router->get('/student/history', [StudentExamController::class, 'history'], ['auth', 'role:student']);
+$router->get('/student/tasmi', [StudentTasmiController::class, 'index'], ['auth', 'role:student']);
+$router->post('/student/tasmi', [StudentTasmiController::class, 'store'], ['auth', 'role:student']);
+$router->post('/student/tasmi/{id}/delete', [StudentTasmiController::class, 'delete'], ['auth', 'role:student']);
 $router->get('/student/profile', [StudentExamController::class, 'profilePage'], ['auth', 'role:student']);
 $router->post('/student/profile/photo', [StudentExamController::class, 'updateProfilePhoto'], ['auth', 'role:student']);
 $router->get('/student/exam/{sessionId}', [StudentExamController::class, 'showExam'], ['auth', 'role:student']);
@@ -282,6 +289,20 @@ $router->get('/admin/students/import/template', [StudentController::class, 'down
 $router->get('/admin/students/import/credentials', [StudentController::class, 'showCredentials'], ['auth', 'role:admin']);
 $router->post('/admin/students/import/credentials/download', [StudentController::class, 'downloadCredentials'], ['auth', 'role:admin']);
 $router->post('/admin/students/import/credentials/clear', [StudentController::class, 'clearCredentials'], ['auth', 'role:admin']);
+
+// Modul Tasmi': setoran hafalan dan jadwal/ujian tasmi'
+$router->get('/admin/tasmi', [AdminTasmiController::class, 'index'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi', [AdminTasmiController::class, 'store'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/{id}/verify', [AdminTasmiController::class, 'verify'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/{id}/reject', [AdminTasmiController::class, 'reject'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/{id}/delete', [AdminTasmiController::class, 'delete'], ['auth', 'role:admin,teacher']);
+$router->get('/admin/tasmi/jadwal', [AdminTasmiController::class, 'schedules'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal', [AdminTasmiController::class, 'scheduleStore'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/{id}', [AdminTasmiController::class, 'update'], ['auth', 'role:admin,teacher']);
+$router->get('/admin/tasmi/jadwal/{id}', [AdminTasmiController::class, 'scheduleShow'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal/{id}', [AdminTasmiController::class, 'scheduleUpdate'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal/{id}/publish', [AdminTasmiController::class, 'schedulePublish'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal/{id}/delete', [AdminTasmiController::class, 'scheduleDelete'], ['auth', 'role:admin,teacher']);
 
 // Bank Soal: CRUD & Two-Stage Excel Import
 $router->get('/admin/questions', [QuestionController::class, 'index'], ['auth', 'role:admin,teacher']);

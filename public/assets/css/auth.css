@@ -3,6 +3,27 @@
    Memakai token warna dari site.css agar tetap satu keluarga visual.
    ========================================================================== */
 
+html {
+    background: var(--paper-2);
+}
+
+@view-transition {
+    navigation: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports not (view-transition-name: none) {
+        .auth-body {
+            animation: authPageIn 200ms ease-out both;
+        }
+    }
+}
+
+@keyframes authPageIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 .auth-body {
     min-height: 100vh;
     min-height: 100dvh;

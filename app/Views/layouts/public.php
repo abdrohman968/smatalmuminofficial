@@ -44,18 +44,17 @@ $isHome = $currentPath === '/';
 $portalHref = $user ? ((($user['role'] ?? '') === 'student') ? '/student/dashboard' : '/admin/dashboard') : '/portal';
 $portalLabel = $user ? 'Dashboard' : 'Portal';
 
-$mainNav = [
-    ['key' => 'home', 'label' => 'Beranda', 'href' => '/'],
-    ['key' => 'profil', 'label' => 'Profil', 'href' => '/profil', 'children' => $profilePages],
-    ['key' => 'informasi', 'label' => 'Informasi', 'href' => '/informasi', 'children' => $informationPages],
-    ['key' => 'prestasi', 'label' => 'Prestasi', 'href' => '/prestasi'],
-    ['key' => 'spmb', 'label' => 'SPMB', 'href' => '/spmb'],
-    ['key' => 'cbt', 'label' => 'CBT', 'href' => '/cbt'],
-    ['key' => 'kontak', 'label' => 'Kontak', 'href' => '/kontak'],
-];
+// Navigasi utama dikelompokkan agar header tidak penuh. Halaman program
+// (Prestasi, Tasmi', CBT) masuk ke satu dropdown "Akademik"; halaman kustom
+// yang tampil di navigasi ikut ke "Informasi" alih-alih menambah item baru.
+$informationChildren = [];
+foreach (is_array($informationPages ?? null) ? $informationPages : [] as $page) {
+    $informationChildren[] = [
+        'path' => (string)($page['path'] ?? ''),
+        'title' => (string)($page['title'] ?? ''),
+    ];
+}
 
-// Halaman kustom bertingkat satu (mis. /penerimaan) yang ditandai tampil di
-// navigasi tetap dapat diakses dari menu utama, bukan hanya lewat pencarian.
 $extraNavPages = array_slice(array_values(array_filter(
     is_array($navPages ?? null) ? $navPages : [],
     static function (array $page): bool {
@@ -70,22 +69,59 @@ $extraNavPages = array_slice(array_values(array_filter(
         return !str_starts_with($path, '/profil/') && !str_starts_with($path, '/informasi/');
     }
 )), 0, 3);
+
+$knownNavPaths = ['/', '/profil', '/informasi', '/prestasi', '/tasmi', '/cbt', '/spmb', '/kontak'];
 foreach ($extraNavPages as $extraPage) {
-    $mainNav[] = [
-        'key' => 'page-' . (string)($extraPage['id'] ?? $extraPage['path']),
-        'label' => (string)($extraPage['title'] ?? ''),
-        'href' => (string)($extraPage['path'] ?? ''),
+    $extraPath = (string)($extraPage['path'] ?? '');
+    $alreadyListed = in_array($extraPath, $knownNavPaths, true)
+        || in_array($extraPath, array_column($informationChildren, 'path'), true);
+    if ($extraPath === '' || $alreadyListed) {
+        continue;
+    }
+    $informationChildren[] = [
+        'path' => $extraPath,
+        'title' => (string)($extraPage['title'] ?? ''),
     ];
 }
+
+$mainNav = [
+    ['key' => 'home', 'label' => 'Beranda', 'href' => '/'],
+    ['key' => 'profil', 'label' => 'Profil', 'href' => '/profil', 'children' => $profilePages ?? []],
+    ['key' => 'informasi', 'label' => 'Informasi', 'href' => '/informasi', 'children' => $informationChildren],
+    [
+        'key' => 'akademik',
+        'label' => 'Akademik',
+        'children' => [
+            ['path' => '/prestasi', 'title' => 'Prestasi'],
+            ['path' => '/tasmi', 'title' => "Tasmi' Al-Qur'an"],
+            ['path' => '/cbt', 'title' => 'CBT - Ujian Berbasis Komputer'],
+        ],
+    ],
+    ['key' => 'spmb', 'label' => 'SPMB', 'href' => '/spmb'],
+    ['key' => 'kontak', 'label' => 'Kontak', 'href' => '/kontak'],
+];
 
 $isActive = static function (array $item) use ($active, $currentPath): bool {
     if (($item['key'] ?? '') === $active) {
         return true;
     }
-    if (($item['href'] ?? '') === '/') {
+
+    foreach (($item['children'] ?? []) as $child) {
+        $childPath = (string)($child['path'] ?? '');
+        if ($childPath !== '' && $childPath !== '/' && str_starts_with($currentPath, $childPath)) {
+            return true;
+        }
+    }
+
+    $href = (string)($item['href'] ?? '');
+    if ($href === '') {
+        return false;
+    }
+    if ($href === '/') {
         return $currentPath === '/';
     }
-    return $item['href'] !== '/' && str_starts_with($currentPath, (string)$item['href']);
+
+    return str_starts_with($currentPath, $href);
 };
 ?>
 <!doctype html>
@@ -94,6 +130,14 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#07543c">
+    <style>
+        /* Warna latar dan opsi transisi halaman ditulis sebelum CSS utama agar
+           sudah berlaku pada byte pertama: navigasi tidak pernah menampilkan
+           kedip putih, dan transisi lintas dokumen tidak terlewat saat CSS
+           masih diunduh. */
+        html { background: #F7F5EF; }
+        @view-transition { navigation: auto; }
+    </style>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="<?= $e($schoolName) ?>">
@@ -123,7 +167,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261204a">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261210a">
     <?php
     // Warna tema dari Pengaturan diterapkan ke situs publik: override skala
     // --forest-* yang menjadi warna brand situs. Default situs (#07543C)
@@ -182,19 +226,28 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
                 <?php $activeItem = $isActive($item); ?>
                 <?php if (!empty($item['children'])): ?>
                     <div class="nav-drop <?= $activeItem ? 'is-active' : '' ?>">
-                        <a href="<?= $e($item['href']) ?>" class="nav-link"><?= $e($item['label']) ?></a>
-                        <button type="button" class="nav-drop-toggle" aria-expanded="false" aria-label="Buka submenu <?= $e($item['label']) ?>">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                        </button>
+                        <?php if (!empty($item['href'])): ?>
+                            <a href="<?= $e($item['href']) ?>" class="nav-link <?= $activeItem ? 'is-active' : '' ?>"<?= $activeItem ? ' aria-current="page"' : '' ?>><?= $e($item['label']) ?></a>
+                            <button type="button" class="nav-drop-toggle" aria-expanded="false" aria-haspopup="true" aria-label="Buka submenu <?= $e($item['label']) ?>">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        <?php else: ?>
+                            <button type="button" class="nav-link nav-drop-trigger" aria-expanded="false" aria-haspopup="true">
+                                <?= $e($item['label']) ?>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                        <?php endif; ?>
                         <div class="nav-drop-menu">
-                            <a href="<?= $e($item['href']) ?>" class="drop-link drop-link-all">Semua <?= $e($item['label']) ?></a>
+                            <?php if (!empty($item['href'])): ?>
+                                <a href="<?= $e($item['href']) ?>" class="drop-link drop-link-all">Semua <?= $e($item['label']) ?></a>
+                            <?php endif; ?>
                             <?php foreach ($item['children'] as $child): ?>
                                 <?php
                                 $childPath = (string)$child['path'];
                                 $childLabel = (string)$child['title'];
                                 $isChildActive = $childPath === $currentPath;
                                 ?>
-                                <a href="<?= $e($childPath) ?>" class="drop-link <?= $isChildActive ? 'is-active' : '' ?>"><?= $e($childLabel) ?></a>
+                                <a href="<?= $e($childPath) ?>" class="drop-link <?= $isChildActive ? 'is-active' : '' ?>"<?= $isChildActive ? ' aria-current="page"' : '' ?>><?= $e($childLabel) ?></a>
                             <?php endforeach; ?>
                         </div>
                     </div>
@@ -241,8 +294,15 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     </div>
     <nav class="drawer-nav" aria-label="Navigasi seluler">
         <?php foreach ($mainNav as $item): ?>
-            <a href="<?= $e($item['href']) ?>" class="drawer-link <?= $isActive($item) ? 'is-active' : '' ?>"<?= $isActive($item) ? ' aria-current="page"' : '' ?>><?= $e($item['label']) ?></a>
-            <?php if (!empty($item['children'])): ?>
+            <?php $activeItem = $isActive($item); ?>
+            <?php if (empty($item['children'])): ?>
+                <a href="<?= $e($item['href']) ?>" class="drawer-link <?= $activeItem ? 'is-active' : '' ?>"<?= $activeItem ? ' aria-current="page"' : '' ?>><?= $e($item['label']) ?></a>
+            <?php else: ?>
+                <?php if (!empty($item['href'])): ?>
+                    <a href="<?= $e($item['href']) ?>" class="drawer-link <?= $activeItem ? 'is-active' : '' ?>"<?= $activeItem ? ' aria-current="page"' : '' ?>><?= $e($item['label']) ?></a>
+                <?php else: ?>
+                    <div class="drawer-group-title"><?= $e($item['label']) ?></div>
+                <?php endif; ?>
                 <div class="drawer-sub">
                     <?php foreach ($item['children'] as $child): ?>
                         <a href="<?= $e($child['path']) ?>"><?= $e($child['title']) ?></a>
@@ -385,8 +445,8 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js?v=20261209a"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205c" defer></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261115c" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210a" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261209b" defer></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

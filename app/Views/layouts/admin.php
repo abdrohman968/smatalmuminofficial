@@ -31,6 +31,8 @@ $pageTitleMap = [
     'classes' => 'Data Kelas',
     'majors' => 'Data Jurusan',
     'subjects' => 'Mata Pelajaran',
+    'tasmi' => 'Setoran Tasmi',
+    'tasmi_jadwal' => 'Jadwal Tasmi',
     'questions' => 'Bank Soal',
     'exams' => 'Jadwal Ujian',
     'monitoring' => 'Monitoring',
@@ -86,6 +88,7 @@ $cbtActive = in_array($activeMenu, [
     'questions', 'exams', 'monitoring',
     'results', 'leger',
 ], true);
+$tasmiActive = in_array($activeMenu, ['tasmi', 'tasmi_jadwal'], true);
 $sistemActive = in_array($activeMenu, ['settings', 'audit_log'], true);
 $contentActive = in_array($activeMenu, [
     'content', 'content_pages', 'content_posts', 'content_categories',
@@ -102,11 +105,19 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | <?= $appName ?></title>
+    <style>
+        /* Warna latar dan opsi transisi halaman ditulis sebelum CSS utama agar
+           sudah berlaku pada byte pertama: navigasi tidak pernah menampilkan
+           kedip putih, dan transisi lintas dokumen tidak terlewat saat CSS
+           masih diunduh. */
+        html { background: #f6f8f9; }
+        @view-transition { navigation: auto; }
+    </style>
     <link rel="icon" href="<?= htmlspecialchars($faviconPath, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261205c">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261210a">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -276,6 +287,24 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
                 </div>
             </div>
 
+            <div class="nav-group <?= $tasmiActive ? 'current open' : '' ?>">
+                <button type="button" class="nav-item nav-toggle">
+                    <svg class="nav-icon" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
+                    Tasmi'
+                    <svg class="nav-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-sub">
+                    <a href="/admin/tasmi" class="nav-subitem <?= $activeMenu === 'tasmi' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
+                        Setoran Tasmi
+                    </a>
+                    <a href="/admin/tasmi/jadwal" class="nav-subitem <?= $activeMenu === 'tasmi_jadwal' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                        Jadwal &amp; Ujian
+                    </a>
+                </div>
+            </div>
+
             <div class="nav-group <?= $sistemActive ? 'current open' : '' ?>">
                 <button type="button" class="nav-item nav-toggle">
                     <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/></svg>
@@ -366,7 +395,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205c"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210a"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

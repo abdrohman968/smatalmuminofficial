@@ -1,0 +1,383 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Router;
+use App\Repositories\TasmiRepository;
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+final class TasmiWebRoutesTest extends TestCase
+{
+    private PDO $db;
+    private Router $router;
+    private string $csrf = 'test-csrf-token';
+    /** @var array<int, int> */
+    private array $createdRecords = [];
+    /** @var array<int, int> */
+    private array $createdSchedules = [];
+
+    protected function setUp(): void
+    {
+        $this->db = new PDO(
+            'mysql:host=127.0.0.1;port=3306;dbname=smatalmuminofficial_test;charset=utf8mb4',
+            'root',
+            '',
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+        Database::setConnection($this->db);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")
+            ->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($admin, 'Test database needs an active admin user.');
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        $this->logout();
+        $this->login($admin);
+
+        Response::$exitOnSend = false;
+        Response::$lastRedirect = null;
+        Response::$lastStatusCode = null;
+
+        $this->router = new Router();
+        $router = $this->router;
+        require dirname(__DIR__, 2) . '/routes/web.php';
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->createdRecords as $id) {
+            $this->db->prepare('DELETE FROM tasmi_records WHERE id = ?')->execute([$id]);
+        }
+        foreach ($this->createdSchedules as $id) {
+            $this->db->prepare('DELETE FROM tasmi_schedules WHERE id = ?')->execute([$id]);
+        }
+        $this->logout();
+        Response::$exitOnSend = true;
+        Response::$lastRedirect = null;
+        Response::$lastStatusCode = null;
+        Database::resetConnection();
+    }
+
+    /** @param array<string, mixed> $user */
+    private function login(array $user): void
+    {
+        $_SESSION['user'] = [
+            'id' => (int)$user['id'],
+            'username' => (string)$user['username'],
+            'name' => (string)($user['full_name'] ?? $user['username']),
+            'role' => (string)$user['role'],
+        ];
+        $_SESSION['_csrf'] = $this->csrf;
+    }
+
+    private function logout(): void
+    {
+        unset($_SESSION['user'], $_SESSION['_csrf']);
+    }
+
+    /** @param array<string, mixed> $post */
+    private function dispatch(string $method, string $path, array $post = []): string
+    {
+        if ($method === 'POST' && !isset($post['_csrf'])) {
+            $post['_csrf'] = $this->csrf;
+        }
+
+        $request = new Request(
+            [
+                'REQUEST_METHOD' => $method,
+                'REQUEST_URI' => $path,
+                'SCRIPT_NAME' => '/index.php',
+                'HTTP_HOST' => 'localhost',
+            ],
+            [],
+            $post
+        );
+
+        ob_start();
+        try {
+            $this->router->dispatch($request);
+        } catch (\Exception $e) {
+            if ($e->getMessage() !== 'EXIT_SIMULATED') {
+                ob_end_clean();
+                throw $e;
+            }
+        }
+
+        return (string)ob_get_clean();
+    }
+
+    private function firstActiveStudent(): array
+    {
+        $row = $this->db->query(
+            "SELECT u.*, s.id AS student_id
+             FROM students s
+             JOIN users u ON u.id = s.user_id
+             WHERE u.role = 'student' AND u.is_active = 1
+             LIMIT 1"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row, 'Test database needs an active student.');
+
+        return $row;
+    }
+
+    private function firstActiveTeacher(): array
+    {
+        $row = $this->db->query(
+            "SELECT u.*
+             FROM teachers t
+             JOIN users u ON u.id = t.user_id
+             WHERE u.is_active = 1
+             LIMIT 1"
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row, 'Test database needs an active teacher.');
+
+        return $row;
+    }
+
+    private function insertRecord(array $overrides = []): int
+    {
+        $student = $this->firstActiveStudent();
+        $repo = new TasmiRepository($this->db);
+        $id = $repo->createRecord(array_merge([
+            'student_id' => (int)$student['student_id'],
+            'teacher_id' => null,
+            'created_by' => (int)$student['id'],
+            'source' => 'guru',
+            'type' => 'setoran',
+            'surah_number' => 112,
+            'surah_name' => 'Al-Ikhlas',
+            'ayah_start' => 1,
+            'ayah_end' => 4,
+            'juz' => 30,
+            'score' => 92,
+            'predicate' => 'Mumtaz',
+            'notes' => null,
+            'status' => 'verified',
+            'submitted_at' => date('Y-m-d'),
+            'verified_by' => (int)$student['id'],
+            'verified_at' => date('Y-m-d H:i:s'),
+        ], $overrides));
+        $this->createdRecords[] = $id;
+
+        return $id;
+    }
+
+    public function testAdminTasmiPageRenders(): void
+    {
+        $html = $this->dispatch('GET', '/admin/tasmi');
+
+        $this->assertStringContainsString('Setoran Tasmi', $html);
+        $this->assertStringContainsString('Catat Setoran', $html);
+        $this->assertStringContainsString('Jadwal Tasmi', $html);
+    }
+
+    public function testAdminSchedulePageRenders(): void
+    {
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal');
+
+        $this->assertStringContainsString('Jadwal Tasmi', $html);
+        $this->assertStringContainsString('Buat Jadwal', $html);
+    }
+
+    public function testAdminCanRecordSetoranWithDerivedJuzAndPredicate(): void
+    {
+        $student = $this->firstActiveStudent();
+
+        $this->dispatch('POST', '/admin/tasmi', [
+            'student_id' => (int)$student['student_id'],
+            'type' => 'setoran',
+            'surah_number' => 2,
+            'ayah_start' => 255,
+            'ayah_end' => 257,
+            'score' => '95',
+            'notes' => 'Makhraj jelas.',
+            'submitted_at' => date('Y-m-d'),
+        ]);
+
+        $this->assertStringStartsWith('/admin/tasmi', (string)Response::$lastRedirect);
+
+        $row = $this->db->query('SELECT * FROM tasmi_records ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row);
+        $this->createdRecords[] = (int)$row['id'];
+
+        $this->assertSame((int)$student['student_id'], (int)$row['student_id']);
+        $this->assertSame(3, (int)$row['juz'], 'Juz must be derived from surah 2 ayah 255');
+        $this->assertSame('verified', (string)$row['status']);
+        $this->assertSame('Mumtaz', (string)$row['predicate']);
+        $this->assertSame('guru', (string)$row['source']);
+    }
+
+    public function testStudentSubmissionStaysPendingUntilVerifiedByTeacher(): void
+    {
+        $student = $this->firstActiveStudent();
+        $this->login($student);
+
+        $this->dispatch('POST', '/student/tasmi', [
+            'type' => 'setoran',
+            'surah_number' => 112,
+            'ayah_start' => 1,
+            'ayah_end' => 4,
+            'notes' => 'Setoran mandiri',
+            'submitted_at' => date('Y-m-d'),
+        ]);
+
+        $this->assertStringStartsWith('/student/tasmi', (string)Response::$lastRedirect);
+
+        $row = $this->db->query('SELECT * FROM tasmi_records ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row);
+        $recordId = (int)$row['id'];
+        $this->createdRecords[] = $recordId;
+
+        $this->assertSame('pending', (string)$row['status']);
+        $this->assertSame('siswa', (string)$row['source']);
+        $this->assertNull($row['score']);
+        $this->assertSame(30, (int)$row['juz']);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")
+            ->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        $this->dispatch('POST', '/admin/tasmi/' . $recordId . '/verify', [
+            'score' => '85',
+            'verification_note' => 'Perbaiki panjang mad pada ayat 2.',
+        ]);
+
+        $verified = $this->db->query('SELECT * FROM tasmi_records WHERE id = ' . $recordId)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('verified', (string)$verified['status']);
+        $this->assertSame('Jayyid Jiddan', (string)$verified['predicate']);
+        $this->assertSame((int)$admin['id'], (int)$verified['verified_by']);
+    }
+
+    public function testTeacherCannotDeleteRecordCreatedByAdmin(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")
+            ->fetch(PDO::FETCH_ASSOC);
+        $recordId = $this->insertRecord(['created_by' => (int)$admin['id'], 'teacher_id' => null]);
+
+        $teacher = $this->firstActiveTeacher();
+        $this->login($teacher);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/' . $recordId . '/delete');
+            $this->fail('Teacher deletion of an admin-created record must be rejected.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->statusCode);
+        }
+
+        $count = (int)$this->db->query('SELECT COUNT(*) FROM tasmi_records WHERE id = ' . $recordId)->fetchColumn();
+        $this->assertSame(1, $count, 'Rejected deletion must not remove the record.');
+    }
+
+    public function testEditByAdminRecalculatesJuzAndPredicate(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")
+            ->fetch(PDO::FETCH_ASSOC);
+        $recordId = $this->insertRecord([
+            'created_by' => (int)$admin['id'],
+            'surah_number' => 112,
+            'surah_name' => 'Al-Ikhlas',
+            'ayah_start' => 1,
+            'ayah_end' => 4,
+            'juz' => 30,
+            'score' => 92,
+            'predicate' => 'Mumtaz',
+        ]);
+
+        $this->dispatch('POST', '/admin/tasmi/' . $recordId, [
+            'student_id' => (int)$this->db->query('SELECT student_id FROM tasmi_records WHERE id = ' . $recordId)->fetchColumn(),
+            'type' => 'murojaah',
+            'surah_number' => 2,
+            'ayah_start' => 142,
+            'ayah_end' => 150,
+            'score' => '75',
+            'notes' => 'Diperbaiki setelah murojaah.',
+            'submitted_at' => date('Y-m-d'),
+        ]);
+
+        $row = $this->db->query('SELECT * FROM tasmi_records WHERE id = ' . $recordId)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(2, (int)$row['juz']);
+        $this->assertSame('Jayyid', (string)$row['predicate']);
+        $this->assertSame('murojaah', (string)$row['type']);
+    }
+
+    public function testTeacherCannotUpdateRecordCreatedByAnotherUser(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")
+            ->fetch(PDO::FETCH_ASSOC);
+        $recordId = $this->insertRecord(['created_by' => (int)$admin['id']]);
+
+        $teacher = $this->firstActiveTeacher();
+        $this->login($teacher);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/' . $recordId, [
+                'student_id' => (int)$this->db->query('SELECT student_id FROM tasmi_records WHERE id = ' . $recordId)->fetchColumn(),
+                'type' => 'setoran',
+                'surah_number' => 112,
+                'ayah_start' => 1,
+                'ayah_end' => 4,
+                'score' => '70',
+                'submitted_at' => date('Y-m-d'),
+            ]);
+            $this->fail('Teacher update of another user record must be rejected.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->statusCode);
+        }
+    }
+
+    public function testPublicTasmiPageShowsVerifiedAggregateStats(): void
+    {
+        $this->insertRecord();
+        $this->logout();
+
+        $html = $this->dispatch('GET', '/tasmi');
+
+        $this->assertStringContainsString("Tasmi' Al-Qur'an", $html);
+        $this->assertStringContainsString('Capaian terverifikasi', $html);
+        $this->assertStringContainsString('Setoran terverifikasi', $html);
+        $this->assertStringContainsString('Juz tercatat', $html);
+    }
+
+    public function testPublicPageListsOnlyPublishedSchedules(): void
+    {
+        $repo = new TasmiRepository($this->db);
+        $publishedTitle = 'Tasmi Publik ' . bin2hex(random_bytes(2));
+        $draftTitle = 'Tasmi Draf ' . bin2hex(random_bytes(2));
+
+        $publishedId = $repo->createSchedule([
+            'title' => $publishedTitle,
+            'type' => 'tasmi',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime('+2 days')),
+            'location' => 'Aula',
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => 1,
+        ]);
+        $this->createdSchedules[] = $publishedId;
+
+        $draftId = $repo->createSchedule([
+            'title' => $draftTitle,
+            'type' => 'tasmi',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime('+3 days')),
+            'is_public' => 1,
+            'status' => 'draft',
+            'created_by' => 1,
+        ]);
+        $this->createdSchedules[] = $draftId;
+
+        $this->logout();
+        $html = $this->dispatch('GET', '/tasmi');
+
+        $this->assertStringContainsString($publishedTitle, $html);
+        $this->assertStringNotContainsString($draftTitle, $html);
+    }
+}

@@ -186,6 +186,25 @@
     var sidebar = document.querySelector('.sidebar');
     var scrim = document.querySelector('.sidebar-scrim');
 
+    /* Posisi gulir sidebar disimpan per tab. Tanpa ini, setiap pindah menu
+       sidebar kembali ke paling atas dan halaman terasa melompat. */
+    if (sidebar) {
+        var sidebarScrollKey = 'appSidebarScroll';
+        var readSidebarScroll = function () {
+            try { return parseInt(sessionStorage.getItem(sidebarScrollKey), 10) || 0; } catch (e) { return 0; }
+        };
+        var saveSidebarScroll = function () {
+            try { sessionStorage.setItem(sidebarScrollKey, String(sidebar.scrollTop)); } catch (e) {}
+        };
+
+        var restoredScroll = readSidebarScroll();
+        if (restoredScroll > 0) sidebar.scrollTop = restoredScroll;
+        sidebar.querySelectorAll('a[href]').forEach(function (link) {
+            link.addEventListener('click', saveSidebarScroll);
+        });
+        window.addEventListener('pagehide', saveSidebarScroll);
+    }
+
     function closeSidebar() {
         if (sidebar) sidebar.classList.remove('open');
         if (scrim) scrim.classList.remove('open');

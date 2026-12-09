@@ -1,0 +1,579 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use PDO;
+
+/**
+ * Data modul Tasmi': setoran hafalan dan jadwal/ujian tasmi'.
+ *
+ * Repository ini sengaja tidak menyimpan aturan otorisasi; controller yang
+ * memutuskan siapa boleh melihat/mengubah, lalu memakai filter di sini.
+ */
+final class TasmiRepository
+{
+    public function __construct(private PDO $db) {}
+
+    // ---------------------------------------------------------------------
+    // Pilihan form
+    // ---------------------------------------------------------------------
+
+    /** @return array<int, array<string, mixed>> */
+    public function activeStudents(?string $search = null, int $limit = 3000): array
+    {
+        $where = ["u.role = 'student'", 'u.is_active = 1'];
+        $params = [];
+        if ($search !== null && trim($search) !== '') {
+            $term = '%' . trim($search) . '%';
+            $where[] = '(u.full_name LIKE ? OR s.student_number LIKE ? OR s.nisn LIKE ?)';
+            array_push($params, $term, $term, $term);
+        }
+
+        $limit = max(1, min($limit, 5000));
+        $sql = "SELECT s.id, s.student_number, s.class_id, u.full_name, c.name AS class_name
+                FROM students s
+                JOIN users u ON u.id = s.user_id
+                LEFT JOIN classes c ON c.id = s.class_id
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY c.name ASC, u.full_name ASC
+                LIMIT {$limit}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function classes(): array
+    {
+        return $this->db->query(
+            'SELECT id, name FROM classes WHERE is_active = 1 ORDER BY name ASC'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function teachers(): array
+    {
+        return $this->db->query(
+            'SELECT t.id, u.full_name
+             FROM teachers t
+             JOIN users u ON u.id = t.user_id
+             WHERE u.is_active = 1
+             ORDER BY u.full_name ASC'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findStudent(int $studentId): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT s.id, s.user_id, s.student_number, s.class_id, u.full_name, u.is_active, c.name AS class_name
+             FROM students s
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             WHERE s.id = ?
+             LIMIT 1"
+        );
+        $stmt->execute([$studentId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    public function findStudentByUserId(int $userId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT s.id, s.user_id, s.student_number, s.class_id, u.full_name, c.name AS class_name
+             FROM students s
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             WHERE s.user_id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    public function findTeacherIdByUserId(int $userId): ?int
+    {
+        $stmt = $this->db->prepare('SELECT id FROM teachers WHERE user_id = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int)$id;
+    }
+
+    public function classExists(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM classes WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function teacherExists(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM teachers WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    // ---------------------------------------------------------------------
+    // Setoran
+    // ---------------------------------------------------------------------
+
+    /**
+     * @param array{search?:string, class_id?:int|null, status?:string, type?:string, schedule_id?:int|null, from?:string, to?:string, student_id?:int|null} $filters
+     * @return array{data:array<int, array<string, mixed>>, total:int, page:int, per_page:int, total_pages:int}
+     */
+    public function paginateRecords(int $page = 1, int $perPage = 15, array $filters = []): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min($perPage, 100));
+        $offset = ($page - 1) * $perPage;
+
+        [$where, $params] = $this->recordWhere($filters);
+        $whereClause = 'WHERE ' . implode(' AND ', $where);
+
+        $countStmt = $this->db->prepare(
+            "SELECT COUNT(*)
+             FROM tasmi_records r
+             JOIN students s ON s.id = r.student_id
+             JOIN users u ON u.id = s.user_id
+             {$whereClause}"
+        );
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+
+        $sql = "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id,
+                       c.name AS class_name, tu.full_name AS teacher_name,
+                       vu.full_name AS verifier_name, sc.title AS schedule_title
+                FROM tasmi_records r
+                JOIN students s ON s.id = r.student_id
+                JOIN users u ON u.id = s.user_id
+                LEFT JOIN classes c ON c.id = s.class_id
+                LEFT JOIN teachers t ON t.id = r.teacher_id
+                LEFT JOIN users tu ON tu.id = t.user_id
+                LEFT JOIN users vu ON vu.id = r.verified_by
+                LEFT JOIN tasmi_schedules sc ON sc.id = r.schedule_id
+                {$whereClause}
+                ORDER BY (r.status = 'pending') DESC, r.submitted_at DESC, r.id DESC
+                LIMIT {$perPage} OFFSET {$offset}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return [
+            'data' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => (int)ceil($total / $perPage),
+        ];
+    }
+
+    public function findRecord(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id,
+                    c.name AS class_name, s.user_id AS student_user_id,
+                    t.user_id AS teacher_user_id, tu.full_name AS teacher_name,
+                    vu.full_name AS verifier_name, sc.title AS schedule_title
+             FROM tasmi_records r
+             JOIN students s ON s.id = r.student_id
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             LEFT JOIN teachers t ON t.id = r.teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             LEFT JOIN users vu ON vu.id = r.verified_by
+             LEFT JOIN tasmi_schedules sc ON sc.id = r.schedule_id
+             WHERE r.id = ?
+             LIMIT 1"
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /** @param array<string, mixed> $data */
+    public function createRecord(array $data): int
+    {
+        $stmt = $this->db->prepare(
+            "INSERT INTO tasmi_records
+                (student_id, schedule_id, teacher_id, created_by, source, type,
+                 surah_number, surah_name, ayah_start, ayah_end, juz,
+                 score, predicate, notes, verification_note, status, submitted_at, verified_by, verified_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([
+            (int)$data['student_id'],
+            !empty($data['schedule_id']) ? (int)$data['schedule_id'] : null,
+            !empty($data['teacher_id']) ? (int)$data['teacher_id'] : null,
+            !empty($data['created_by']) ? (int)$data['created_by'] : null,
+            (string)($data['source'] ?? 'guru'),
+            (string)($data['type'] ?? 'setoran'),
+            (int)$data['surah_number'],
+            (string)$data['surah_name'],
+            (int)$data['ayah_start'],
+            (int)$data['ayah_end'],
+            (int)$data['juz'],
+            $data['score'] !== null && $data['score'] !== '' ? (float)$data['score'] : null,
+            $data['predicate'] ?? null,
+            $data['notes'] ?? null,
+            $data['verification_note'] ?? null,
+            (string)($data['status'] ?? 'pending'),
+            (string)$data['submitted_at'],
+            !empty($data['verified_by']) ? (int)$data['verified_by'] : null,
+            $data['verified_at'] ?? null,
+        ]);
+
+        return (int)$this->db->lastInsertId();
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateRecordVerification(int $id, array $data): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE tasmi_records
+             SET status = ?, score = ?, predicate = ?, notes = ?, verification_note = ?,
+                 teacher_id = COALESCE(?, teacher_id), verified_by = ?, verified_at = NOW()
+             WHERE id = ?'
+        );
+
+        return $stmt->execute([
+            (string)$data['status'],
+            $data['score'] !== null && $data['score'] !== '' ? (float)$data['score'] : null,
+            $data['predicate'] ?? null,
+            $data['notes'] ?? null,
+            $data['verification_note'] ?? null,
+            !empty($data['teacher_id']) ? (int)$data['teacher_id'] : null,
+            (int)$data['verified_by'],
+            $id,
+        ]);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateRecord(int $id, array $data): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE tasmi_records
+             SET student_id = ?, schedule_id = ?, teacher_id = COALESCE(?, teacher_id),
+                 type = ?, surah_number = ?, surah_name = ?, ayah_start = ?, ayah_end = ?, juz = ?,
+                 score = ?, predicate = ?, notes = ?, submitted_at = ?
+             WHERE id = ?'
+        );
+
+        return $stmt->execute([
+            (int)$data['student_id'],
+            !empty($data['schedule_id']) ? (int)$data['schedule_id'] : null,
+            !empty($data['teacher_id']) ? (int)$data['teacher_id'] : null,
+            (string)$data['type'],
+            (int)$data['surah_number'],
+            (string)$data['surah_name'],
+            (int)$data['ayah_start'],
+            (int)$data['ayah_end'],
+            (int)$data['juz'],
+            $data['score'] !== null && $data['score'] !== '' ? (float)$data['score'] : null,
+            $data['predicate'] ?? null,
+            $data['notes'] ?? null,
+            (string)$data['submitted_at'],
+            $id,
+        ]);
+    }
+
+    public function deleteRecord(int $id): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM tasmi_records WHERE id = ?');
+
+        return $stmt->execute([$id]);
+    }
+
+    /** @return array{verified:int, pending:int, rejected:int, juz_count:int, last_verified:?string} */
+    public function summaryForStudent(int $studentId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT
+                SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+                COUNT(DISTINCT CASE WHEN status = 'verified' THEN juz END) AS juz_count,
+                MAX(CASE WHEN status = 'verified' THEN submitted_at END) AS last_verified
+             FROM tasmi_records WHERE student_id = ?"
+        );
+        $stmt->execute([$studentId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'verified' => (int)($row['verified'] ?? 0),
+            'pending' => (int)($row['pending'] ?? 0),
+            'rejected' => (int)($row['rejected'] ?? 0),
+            'juz_count' => (int)($row['juz_count'] ?? 0),
+            'last_verified' => $row['last_verified'] ?? null,
+        ];
+    }
+
+    /**
+     * Jumlah setoran terverifikasi per juz (1-30) untuk siswa.
+     *
+     * @return array<int, int>
+     */
+    public function juzProgressForStudent(int $studentId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT juz, COUNT(*) AS total
+             FROM tasmi_records
+             WHERE student_id = ? AND status = 'verified'
+             GROUP BY juz"
+        );
+        $stmt->execute([$studentId]);
+
+        $progress = array_fill(1, 30, 0);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $juz = (int)$row['juz'];
+            if ($juz >= 1 && $juz <= 30) {
+                $progress[$juz] = (int)$row['total'];
+            }
+        }
+
+        return $progress;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function recentForStudent(int $studentId, int $limit = 20): array
+    {
+        $limit = max(1, min($limit, 100));
+        $stmt = $this->db->prepare(
+            "SELECT r.*, tu.full_name AS teacher_name, vu.full_name AS verifier_name,
+                    sc.title AS schedule_title
+             FROM tasmi_records r
+             LEFT JOIN teachers t ON t.id = r.teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             LEFT JOIN users vu ON vu.id = r.verified_by
+             LEFT JOIN tasmi_schedules sc ON sc.id = r.schedule_id
+             WHERE r.student_id = ?
+             ORDER BY r.submitted_at DESC, r.id DESC
+             LIMIT {$limit}"
+        );
+        $stmt->execute([$studentId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array{verified:int, students:int, juz:int, surah:int} */
+    public function publicStats(): array
+    {
+        $row = $this->db->query(
+            "SELECT COUNT(*) AS verified,
+                    COUNT(DISTINCT student_id) AS students,
+                    COUNT(DISTINCT juz) AS juz,
+                    COUNT(DISTINCT surah_number) AS surah
+             FROM tasmi_records WHERE status = 'verified'"
+        )->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'verified' => (int)($row['verified'] ?? 0),
+            'students' => (int)($row['students'] ?? 0),
+            'juz' => (int)($row['juz'] ?? 0),
+            'surah' => (int)($row['surah'] ?? 0),
+        ];
+    }
+
+    // ---------------------------------------------------------------------
+    // Jadwal / ujian tasmi'
+    // ---------------------------------------------------------------------
+
+    /**
+     * @param array{status?:string, type?:string, search?:string} $filters
+     * @return array{data:array<int, array<string, mixed>>, total:int, page:int, per_page:int, total_pages:int}
+     */
+    public function paginateSchedules(int $page = 1, int $perPage = 15, array $filters = []): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min($perPage, 100));
+        $offset = ($page - 1) * $perPage;
+
+        $where = ['1 = 1'];
+        $params = [];
+        if (!empty($filters['status'])) {
+            $where[] = 'sc.status = ?';
+            $params[] = (string)$filters['status'];
+        }
+        if (!empty($filters['type'])) {
+            $where[] = 'sc.type = ?';
+            $params[] = (string)$filters['type'];
+        }
+        if (!empty($filters['search'])) {
+            $where[] = '(sc.title LIKE ? OR sc.location LIKE ?)';
+            $term = '%' . trim((string)$filters['search']) . '%';
+            array_push($params, $term, $term);
+        }
+        $whereClause = 'WHERE ' . implode(' AND ', $where);
+
+        $countStmt = $this->db->prepare("SELECT COUNT(*) FROM tasmi_schedules sc {$whereClause}");
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+
+        $sql = "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name,
+                       (SELECT COUNT(*) FROM tasmi_records r WHERE r.schedule_id = sc.id) AS records_count
+                FROM tasmi_schedules sc
+                LEFT JOIN classes c ON c.id = sc.class_id
+                LEFT JOIN teachers t ON t.id = sc.examiner_teacher_id
+                LEFT JOIN users tu ON tu.id = t.user_id
+                {$whereClause}
+                ORDER BY sc.scheduled_at DESC, sc.id DESC
+                LIMIT {$perPage} OFFSET {$offset}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return [
+            'data' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => (int)ceil($total / $perPage),
+        ];
+    }
+
+    public function findSchedule(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name
+             FROM tasmi_schedules sc
+             LEFT JOIN classes c ON c.id = sc.class_id
+             LEFT JOIN teachers t ON t.id = sc.examiner_teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             WHERE sc.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /** @param array<string, mixed> $data */
+    public function createSchedule(array $data): int
+    {
+        $stmt = $this->db->prepare(
+            'INSERT INTO tasmi_schedules
+                (title, type, scheduled_at, location, class_id, examiner_teacher_id, is_public, status, notes, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            (string)$data['title'],
+            (string)($data['type'] ?? 'tasmi'),
+            (string)$data['scheduled_at'],
+            $data['location'] ?? null,
+            !empty($data['class_id']) ? (int)$data['class_id'] : null,
+            !empty($data['examiner_teacher_id']) ? (int)$data['examiner_teacher_id'] : null,
+            (int)($data['is_public'] ?? 0),
+            (string)($data['status'] ?? 'draft'),
+            $data['notes'] ?? null,
+            !empty($data['created_by']) ? (int)$data['created_by'] : null,
+        ]);
+
+        return (int)$this->db->lastInsertId();
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateSchedule(int $id, array $data): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE tasmi_schedules
+             SET title = ?, type = ?, scheduled_at = ?, location = ?, class_id = ?,
+                 examiner_teacher_id = ?, is_public = ?, status = ?, notes = ?
+             WHERE id = ?'
+        );
+
+        return $stmt->execute([
+            (string)$data['title'],
+            (string)($data['type'] ?? 'tasmi'),
+            (string)$data['scheduled_at'],
+            $data['location'] ?? null,
+            !empty($data['class_id']) ? (int)$data['class_id'] : null,
+            !empty($data['examiner_teacher_id']) ? (int)$data['examiner_teacher_id'] : null,
+            (int)($data['is_public'] ?? 0),
+            (string)($data['status'] ?? 'draft'),
+            $data['notes'] ?? null,
+            $id,
+        ]);
+    }
+
+    public function deleteSchedule(int $id): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM tasmi_schedules WHERE id = ?');
+
+        return $stmt->execute([$id]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function publicSchedules(int $limit = 6): array
+    {
+        $limit = max(1, min($limit, 24));
+        $stmt = $this->db->prepare(
+            "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name
+             FROM tasmi_schedules sc
+             LEFT JOIN classes c ON c.id = sc.class_id
+             LEFT JOIN teachers t ON t.id = sc.examiner_teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             WHERE sc.is_public = 1
+               AND sc.status = 'published'
+               AND sc.scheduled_at >= NOW()
+             ORDER BY sc.scheduled_at ASC
+             LIMIT {$limit}"
+        );
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return array{0:array<int, string>, 1:array<int, mixed>}
+     */
+    private function recordWhere(array $filters): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if (!empty($filters['student_id'])) {
+            $where[] = 'r.student_id = ?';
+            $params[] = (int)$filters['student_id'];
+        }
+        if (!empty($filters['class_id'])) {
+            $where[] = 's.class_id = ?';
+            $params[] = (int)$filters['class_id'];
+        }
+        if (!empty($filters['status'])) {
+            $where[] = 'r.status = ?';
+            $params[] = (string)$filters['status'];
+        }
+        if (!empty($filters['type'])) {
+            $where[] = 'r.type = ?';
+            $params[] = (string)$filters['type'];
+        }
+        if (!empty($filters['schedule_id'])) {
+            $where[] = 'r.schedule_id = ?';
+            $params[] = (int)$filters['schedule_id'];
+        }
+        if (!empty($filters['from'])) {
+            $where[] = 'r.submitted_at >= ?';
+            $params[] = (string)$filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $where[] = 'r.submitted_at <= ?';
+            $params[] = (string)$filters['to'];
+        }
+        if (!empty($filters['search'])) {
+            $where[] = '(u.full_name LIKE ? OR s.student_number LIKE ? OR r.surah_name LIKE ?)';
+            $term = '%' . trim((string)$filters['search']) . '%';
+            array_push($params, $term, $term, $term);
+        }
+
+        return [$where, $params];
+    }
+}

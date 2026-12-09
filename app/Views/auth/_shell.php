@@ -51,11 +51,19 @@ $asidePoints = $isAdmin
     <meta name="robots" content="noindex, nofollow">
     <title><?= $e($authTitle) ?> | <?= $e($schoolName) ?></title>
     <link rel="icon" href="<?= $e(SchoolProfile::faviconPath()) ?>">
+    <style>
+        /* Warna latar dan opsi transisi halaman ditulis sebelum CSS utama agar
+           sudah berlaku pada byte pertama: navigasi tidak pernah menampilkan
+           kedip putih, dan transisi lintas dokumen tidak terlewat saat CSS
+           masih diunduh. */
+        html { background: #F0EDE3; }
+        @view-transition { navigation: auto; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261119a">
-    <link rel="stylesheet" href="/assets/css/auth.css?v=20261119b">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261210a">
+    <link rel="stylesheet" href="/assets/css/auth.css?v=20261210a">
 </head>
 <body class="auth-body">
 <div class="auth-shell">

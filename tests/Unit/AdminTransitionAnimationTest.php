@@ -18,14 +18,24 @@ final class AdminTransitionAnimationTest extends TestCase
         $css = $this->css();
 
         $this->assertMatchesRegularExpression(
-            '/\.content\s*\{[^}]*animation:\s*smoothContentFade\s+0\.12s\s+ease-out/s',
+            '/@supports\s+not\s*\(\s*view-transition-name:\s*none\s*\)\s*\{\s*\.content\s*\{\s*animation:\s*smoothContentFade\s+200ms\s+ease-out\s+both\s*;/s',
             $css
         );
         $this->assertMatchesRegularExpression(
-            '/@keyframes\s+smoothContentFade\s*\{\s*from\s*\{\s*opacity:\s*0\.96;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/s',
+            '/@keyframes\s+smoothContentFade\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/s',
             $css
         );
         $this->assertStringNotContainsString('translateY(2px)', $css);
+    }
+
+    public function testLayoutsEnableCrossDocumentViewTransitions(): void
+    {
+        $base = dirname(__DIR__, 2);
+        foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php', 'app/Views/layouts/public.php', 'app/Views/auth/_shell.php'] as $file) {
+            $source = (string)file_get_contents($base . '/' . $file);
+            $this->assertStringContainsString('@view-transition', $source, $file);
+            $this->assertStringContainsString('navigation: auto', $source, $file);
+        }
     }
 
     public function testReducedMotionDisablesContentFade(): void
@@ -57,8 +67,8 @@ final class AdminTransitionAnimationTest extends TestCase
         $base = dirname(__DIR__, 2);
         foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
             $source = (string)file_get_contents($base . '/' . $file);
-            $this->assertStringContainsString('app.css?v=20261205c', $source, $file);
-            $this->assertStringContainsString('app.js?v=20261205c', $source, $file);
+            $this->assertStringContainsString('app.css?v=20261210a', $source, $file);
+            $this->assertStringContainsString('app.js?v=20261210a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261205a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261205b', $source, $file);
             $this->assertStringNotContainsString('app.js?v=20261205a', $source, $file);

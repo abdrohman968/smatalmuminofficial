@@ -29,6 +29,7 @@ final class SitemapController
             ['loc' => '/galeri', 'priority' => '0.6'],
             ['loc' => '/spmb', 'priority' => '0.9'],
             ['loc' => '/cbt', 'priority' => '0.6'],
+            ['loc' => '/tasmi', 'priority' => '0.7'],
             ['loc' => '/kontak', 'priority' => '0.7'],
             ['loc' => '/faq', 'priority' => '0.6'],
         ];

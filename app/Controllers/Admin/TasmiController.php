@@ -1,0 +1,552 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Auth;
+use App\Core\Csrf;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Repositories\TasmiRepository;
+use App\Services\AuditService;
+use App\Support\Quran;
+
+/**
+ * Modul Tasmi' untuk admin dan guru.
+ *
+ * Admin bebas mengelola semua data. Guru boleh mencatat setoran semua siswa
+ * aktif dan memverifikasi setoran siswa, tetapi hanya boleh menghapus catatan
+ * yang ia buat sendiri. Aturan itu dijaga di sini, bukan di view.
+ */
+final class TasmiController
+{
+    private const TYPES = ['setoran', 'murojaah', 'ujian'];
+    private const SCHEDULE_STATUSES = ['draft', 'published', 'done', 'cancelled'];
+
+    public function __construct(
+        private TasmiRepository $tasmi,
+        private AuditService $audit
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+
+        $page = max(1, (int)$request->input('page', 1));
+        $filters = [
+            'search' => trim((string)($request->input('search') ?? '')),
+            'class_id' => $request->input('class_id') !== null && $request->input('class_id') !== ''
+                ? (int)$request->input('class_id')
+                : null,
+            'status' => (string)($request->input('status') ?? ''),
+            'type' => (string)($request->input('type') ?? ''),
+            'from' => (string)($request->input('from') ?? ''),
+            'to' => (string)($request->input('to') ?? ''),
+        ];
+
+        Response::view('admin/tasmi/index', [
+            'title' => 'Setoran Tasmi',
+            'activeMenu' => 'tasmi',
+            'userRole' => (string)($user['role'] ?? 'teacher'),
+            'pagination' => $this->tasmi->paginateRecords($page, 15, $filters),
+            'filters' => $filters,
+            'classes' => $this->tasmi->classes(),
+            'students' => $this->tasmi->activeStudents(),
+            'schedules' => $this->tasmi->paginateSchedules(1, 50, ['status' => 'published'])['data'],
+            'typeOptions' => self::TYPES,
+            'surahs' => Quran::surahs(),
+            'juzStarts' => Quran::juzStarts(),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function store(Request $request): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $payload = $this->recordPayload($request);
+        $teacherId = $this->tasmi->findTeacherIdByUserId((int)$user['id']);
+
+        $id = $this->tasmi->createRecord([
+            'student_id' => $payload['student_id'],
+            'schedule_id' => $payload['schedule_id'],
+            'teacher_id' => $teacherId,
+            'created_by' => (int)$user['id'],
+            'source' => 'guru',
+            'type' => $payload['type'],
+            'surah_number' => $payload['surah_number'],
+            'surah_name' => $payload['surah_name'],
+            'ayah_start' => $payload['ayah_start'],
+            'ayah_end' => $payload['ayah_end'],
+            'juz' => $payload['juz'],
+            'score' => $payload['score'],
+            'predicate' => Quran::predicate($payload['score']),
+            'notes' => $payload['notes'],
+            'status' => 'verified',
+            'submitted_at' => $payload['submitted_at'],
+            'verified_by' => (int)$user['id'],
+            'verified_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->audit->log('create_tasmi_record', 'tasmi_records', $id, [
+            'student_id' => $payload['student_id'],
+            'juz' => $payload['juz'],
+            'type' => $payload['type'],
+        ]);
+
+        $target = $payload['schedule_id'] !== null
+            ? '/admin/tasmi/jadwal/' . $payload['schedule_id'] . '?success=' . urlencode('Setoran tasmi berhasil dicatat.')
+            : '/admin/tasmi?success=' . urlencode('Setoran tasmi berhasil dicatat.');
+
+        Response::redirect($target);
+    }
+
+    public function update(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $recordId = (int)$id;
+        $record = $this->tasmi->findRecord($recordId);
+        if ($record === null) {
+            throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
+        }
+        $this->assertCanManage($user, $record);
+
+        if ((string)$record['status'] !== 'verified') {
+            throw new HttpException(422, 'Setoran yang masih menunggu verifikasi tidak dapat diedit. Gunakan verifikasi atau penolakan.');
+        }
+
+        $payload = $this->recordPayload($request);
+        $this->tasmi->updateRecord($recordId, [
+            'student_id' => $payload['student_id'],
+            'schedule_id' => $payload['schedule_id'],
+            'teacher_id' => $this->tasmi->findTeacherIdByUserId((int)$user['id']),
+            'type' => $payload['type'],
+            'surah_number' => $payload['surah_number'],
+            'surah_name' => $payload['surah_name'],
+            'ayah_start' => $payload['ayah_start'],
+            'ayah_end' => $payload['ayah_end'],
+            'juz' => $payload['juz'],
+            'score' => $payload['score'],
+            'predicate' => Quran::predicate($payload['score']),
+            'notes' => $payload['notes'],
+            'submitted_at' => $payload['submitted_at'],
+        ]);
+
+        $this->audit->log('update_tasmi_record', 'tasmi_records', $recordId, [
+            'student_id' => $payload['student_id'],
+            'juz' => $payload['juz'],
+            'type' => $payload['type'],
+        ]);
+
+        Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi diperbarui.'));
+    }
+
+    public function verify(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $recordId = (int)$id;
+        $record = $this->tasmi->findRecord($recordId);
+        if ($record === null) {
+            throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
+        }
+        if ((string)$record['status'] !== 'pending') {
+            throw new HttpException(422, 'Setoran ini sudah diverifikasi sebelumnya.');
+        }
+
+        $score = $this->score($request->input('score'));
+        $verificationNote = mb_substr(trim((string)($request->input('verification_note') ?? '')), 0, 255);
+        $teacherId = $this->tasmi->findTeacherIdByUserId((int)$user['id']);
+
+        $this->tasmi->updateRecordVerification($recordId, [
+            'status' => 'verified',
+            'score' => $score,
+            'predicate' => Quran::predicate($score),
+            'notes' => $record['notes'],
+            'verification_note' => $verificationNote !== '' ? $verificationNote : null,
+            'teacher_id' => $teacherId,
+            'verified_by' => (int)$user['id'],
+        ]);
+
+        $this->audit->log('verify_tasmi_record', 'tasmi_records', $recordId, [
+            'score' => $score,
+            'student_id' => (int)$record['student_id'],
+        ]);
+
+        Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi diverifikasi.'));
+    }
+
+    public function reject(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $recordId = (int)$id;
+        $record = $this->tasmi->findRecord($recordId);
+        if ($record === null) {
+            throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
+        }
+        if ((string)$record['status'] !== 'pending') {
+            throw new HttpException(422, 'Hanya setoran yang menunggu verifikasi yang dapat ditolak.');
+        }
+
+        $reason = trim((string)($request->input('verification_note') ?? ''));
+        if ($reason === '') {
+            throw new HttpException(422, 'Alasan penolakan wajib diisi agar siswa tahu yang harus diperbaiki.');
+        }
+        if (mb_strlen($reason) > 255) {
+            throw new HttpException(422, 'Alasan penolakan maksimal 255 karakter.');
+        }
+
+        $this->tasmi->updateRecordVerification($recordId, [
+            'status' => 'rejected',
+            'score' => null,
+            'predicate' => null,
+            'notes' => $record['notes'],
+            'verification_note' => $reason,
+            'teacher_id' => $this->tasmi->findTeacherIdByUserId((int)$user['id']),
+            'verified_by' => (int)$user['id'],
+        ]);
+
+        $this->audit->log('reject_tasmi_record', 'tasmi_records', $recordId, [
+            'student_id' => (int)$record['student_id'],
+        ]);
+
+        Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi ditolak.'));
+    }
+
+    public function delete(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $recordId = (int)$id;
+        $record = $this->tasmi->findRecord($recordId);
+        if ($record === null) {
+            throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
+        }
+
+        $this->assertCanManage($user, $record);
+
+        $this->tasmi->deleteRecord($recordId);
+        $this->audit->log('delete_tasmi_record', 'tasmi_records', $recordId, [
+            'student_id' => (int)$record['student_id'],
+        ]);
+
+        Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi dihapus.'));
+    }
+
+    // -----------------------------------------------------------------
+    // Jadwal / ujian tasmi'
+    // -----------------------------------------------------------------
+
+    public function schedules(Request $request): void
+    {
+        Auth::requireRole('admin', 'teacher');
+
+        $filters = [
+            'status' => (string)($request->input('status') ?? ''),
+            'type' => (string)($request->input('type') ?? ''),
+            'search' => trim((string)($request->input('search') ?? '')),
+        ];
+
+        Response::view('admin/tasmi/jadwal', [
+            'title' => 'Jadwal Tasmi',
+            'activeMenu' => 'tasmi_jadwal',
+            'pagination' => $this->tasmi->paginateSchedules(max(1, (int)$request->input('page', 1)), 15, $filters),
+            'filters' => $filters,
+            'classes' => $this->tasmi->classes(),
+            'teachers' => $this->tasmi->teachers(),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function scheduleShow(Request $request, string $id): void
+    {
+        Auth::requireRole('admin', 'teacher');
+
+        $scheduleId = (int)$id;
+        $schedule = $this->tasmi->findSchedule($scheduleId);
+        if ($schedule === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+
+        Response::view('admin/tasmi/jadwal-show', [
+            'title' => 'Detail Jadwal Tasmi',
+            'activeMenu' => 'tasmi_jadwal',
+            'schedule' => $schedule,
+            'pagination' => $this->tasmi->paginateRecords(1, 100, ['schedule_id' => $scheduleId]),
+            'students' => $this->tasmi->activeStudents(),
+            'typeOptions' => self::TYPES,
+            'surahs' => Quran::surahs(),
+            'juzStarts' => Quran::juzStarts(),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function scheduleStore(Request $request): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $payload = $this->schedulePayload($request);
+        $payload['created_by'] = (int)$user['id'];
+
+        $id = $this->tasmi->createSchedule($payload);
+        $this->audit->log('create_tasmi_schedule', 'tasmi_schedules', $id, [
+            'title' => $payload['title'],
+            'scheduled_at' => $payload['scheduled_at'],
+        ]);
+
+        Response::redirect('/admin/tasmi/jadwal?success=' . urlencode('Jadwal tasmi dibuat.'));
+    }
+
+    public function scheduleUpdate(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)$id;
+        if ($this->tasmi->findSchedule($scheduleId) === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+
+        $payload = $this->schedulePayload($request);
+        $this->tasmi->updateSchedule($scheduleId, $payload);
+        $this->audit->log('update_tasmi_schedule', 'tasmi_schedules', $scheduleId, [
+            'title' => $payload['title'],
+        ]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . $scheduleId . '?success=' . urlencode('Jadwal tasmi diperbarui.'));
+    }
+
+    public function schedulePublish(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)$id;
+        $schedule = $this->tasmi->findSchedule($scheduleId);
+        if ($schedule === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+
+        $next = (string)$schedule['status'] === 'published' ? 'draft' : 'published';
+        if (!in_array((string)$schedule['status'], ['draft', 'published'], true)) {
+            throw new HttpException(422, 'Jadwal yang sudah selesai atau dibatalkan tidak dapat dipublikasikan ulang.');
+        }
+        $this->tasmi->updateSchedule($scheduleId, [
+            'title' => (string)$schedule['title'],
+            'type' => (string)$schedule['type'],
+            'scheduled_at' => (string)$schedule['scheduled_at'],
+            'location' => $schedule['location'],
+            'class_id' => $schedule['class_id'],
+            'examiner_teacher_id' => $schedule['examiner_teacher_id'],
+            'is_public' => (int)$schedule['is_public'],
+            'status' => $next,
+            'notes' => $schedule['notes'],
+        ]);
+
+        $this->audit->log('publish_tasmi_schedule', 'tasmi_schedules', $scheduleId, ['status' => $next]);
+
+        Response::redirect('/admin/tasmi/jadwal?success=' . urlencode(
+            $next === 'published' ? 'Jadwal tasmi dipublikasikan.' : 'Jadwal tasmi dikembalikan ke draf.'
+        ));
+    }
+
+    public function scheduleDelete(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)$id;
+        if ($this->tasmi->findSchedule($scheduleId) === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+
+        $this->tasmi->deleteSchedule($scheduleId);
+        $this->audit->log('delete_tasmi_schedule', 'tasmi_schedules', $scheduleId);
+
+        Response::redirect('/admin/tasmi/jadwal?success=' . urlencode('Jadwal tasmi dihapus.'));
+    }
+
+    // -----------------------------------------------------------------
+    // Validasi bersama
+    // -----------------------------------------------------------------
+
+    /**
+     * @return array{student_id:int, schedule_id:?int, type:string, surah_number:int, surah_name:string, ayah_start:int, ayah_end:int, juz:int, score:?float, notes:?string, submitted_at:string}
+     */
+    private function recordPayload(Request $request): array
+    {
+        $studentId = (int)($request->input('student_id') ?? 0);
+        $student = $this->tasmi->findStudent($studentId);
+        if ($student === null || (int)($student['is_active'] ?? 0) !== 1) {
+            throw new HttpException(422, 'Siswa tidak ditemukan atau sudah tidak aktif.');
+        }
+
+        $type = (string)($request->input('type') ?? 'setoran');
+        if (!in_array($type, self::TYPES, true)) {
+            throw new HttpException(422, 'Jenis setoran tidak valid.');
+        }
+
+        $surahNumber = (int)($request->input('surah_number') ?? 0);
+        $ayahStart = (int)($request->input('ayah_start') ?? 0);
+        $ayahEnd = (int)($request->input('ayah_end') ?? 0);
+        $surah = Quran::surah($surahNumber);
+        if ($surah === null) {
+            throw new HttpException(422, 'Surah tidak valid.');
+        }
+        if (!Quran::isValidPosition($surahNumber, $ayahStart) || !Quran::isValidPosition($surahNumber, $ayahEnd)) {
+            throw new HttpException(422, 'Rentang ayat tidak valid untuk surah yang dipilih.');
+        }
+        if ($ayahStart > $ayahEnd) {
+            throw new HttpException(422, 'Ayat awal tidak boleh lebih besar dari ayat akhir.');
+        }
+
+        $score = $this->score($request->input('score'));
+        $submittedAt = $this->validDate((string)($request->input('submitted_at') ?? ''));
+        if ($submittedAt === null) {
+            throw new HttpException(422, 'Tanggal setoran tidak valid.');
+        }
+        if ($submittedAt > date('Y-m-d')) {
+            throw new HttpException(422, 'Tanggal setoran tidak boleh di masa depan.');
+        }
+
+        $scheduleId = null;
+        if (!empty($request->input('schedule_id'))) {
+            $scheduleId = (int)$request->input('schedule_id');
+            if ($this->tasmi->findSchedule($scheduleId) === null) {
+                throw new HttpException(422, 'Jadwal tasmi tidak ditemukan.');
+            }
+        }
+
+        $notes = trim((string)($request->input('notes') ?? ''));
+
+        return [
+            'student_id' => $studentId,
+            'schedule_id' => $scheduleId,
+            'type' => $type,
+            'surah_number' => $surahNumber,
+            'surah_name' => $surah['name'],
+            'ayah_start' => $ayahStart,
+            'ayah_end' => $ayahEnd,
+            'juz' => (int)Quran::juzFor($surahNumber, $ayahStart),
+            'score' => $score,
+            'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
+            'submitted_at' => $submittedAt,
+        ];
+    }
+
+    /**
+     * @return array{title:string, type:string, scheduled_at:string, location:?string, class_id:?int, examiner_teacher_id:?int, is_public:int, status:string, notes:?string}
+     */
+    private function schedulePayload(Request $request): array
+    {
+        $title = trim((string)($request->input('title') ?? ''));
+        if ($title === '' || mb_strlen($title) > 160) {
+            throw new HttpException(422, 'Judul jadwal wajib diisi dan maksimal 160 karakter.');
+        }
+
+        $type = (string)($request->input('type') ?? 'tasmi');
+        if (!in_array($type, ['tasmi', 'ujian'], true)) {
+            throw new HttpException(422, 'Jenis jadwal tidak valid.');
+        }
+
+        $rawDate = trim((string)($request->input('scheduled_at') ?? ''));
+        $date = \DateTime::createFromFormat('Y-m-d\TH:i', $rawDate)
+            ?: \DateTime::createFromFormat('Y-m-d H:i:s', $rawDate)
+            ?: \DateTime::createFromFormat('Y-m-d H:i', $rawDate);
+        if (!$date) {
+            throw new HttpException(422, 'Tanggal dan waktu jadwal tidak valid.');
+        }
+
+        $status = (string)($request->input('status') ?? 'draft');
+        if (!in_array($status, self::SCHEDULE_STATUSES, true)) {
+            throw new HttpException(422, 'Status jadwal tidak valid.');
+        }
+
+        $classId = (int)($request->input('class_id') ?? 0);
+        if ($classId > 0 && !$this->classExists($classId)) {
+            throw new HttpException(422, 'Kelas tidak ditemukan.');
+        }
+
+        $examinerId = (int)($request->input('examiner_teacher_id') ?? 0);
+        if ($examinerId > 0 && !$this->teacherExists($examinerId)) {
+            throw new HttpException(422, 'Guru penilai tidak ditemukan.');
+        }
+
+        $location = trim((string)($request->input('location') ?? ''));
+        $notes = trim((string)($request->input('notes') ?? ''));
+
+        return [
+            'title' => $title,
+            'type' => $type,
+            'scheduled_at' => $date->format('Y-m-d H:i:s'),
+            'location' => $location !== '' ? mb_substr($location, 0, 160) : null,
+            'class_id' => $classId > 0 ? $classId : null,
+            'examiner_teacher_id' => $examinerId > 0 ? $examinerId : null,
+            'is_public' => $request->input('is_public') ? 1 : 0,
+            'status' => $status,
+            'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
+        ];
+    }
+
+    /** @param array<string, mixed> $user @param array<string, mixed> $record */
+    private function assertCanManage(array $user, array $record): void
+    {
+        if ((string)($user['role'] ?? '') === 'admin') {
+            return;
+        }
+
+        if ((int)($record['created_by'] ?? 0) !== (int)($user['id'] ?? 0)) {
+            throw new HttpException(403, 'Anda hanya dapat mengubah atau menghapus catatan tasmi yang Anda buat sendiri.');
+        }
+    }
+
+    private function score(mixed $value): float
+    {
+        if ($value === null || $value === '') {
+            throw new HttpException(422, 'Nilai setoran wajib diisi.');
+        }
+        if (!is_numeric($value)) {
+            throw new HttpException(422, 'Nilai setoran harus berupa angka.');
+        }
+        $score = (float)$value;
+        if ($score < 0 || $score > 100) {
+            throw new HttpException(422, 'Nilai setoran harus berada di antara 0 dan 100.');
+        }
+
+        return $score;
+    }
+
+    private function validDate(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return date('Y-m-d');
+        }
+        $date = \DateTime::createFromFormat('Y-m-d', $value);
+        if (!$date || $date->format('Y-m-d') !== $value) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    private function classExists(int $id): bool
+    {
+        return $this->tasmi->classExists($id);
+    }
+
+    private function teacherExists(int $id): bool
+    {
+        return $this->tasmi->teacherExists($id);
+    }
+}

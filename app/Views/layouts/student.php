@@ -25,6 +25,7 @@ $pageTitleMap = [
     'home' => 'Beranda',
     'exams' => 'Daftar Ujian',
     'history' => 'Riwayat Ujian',
+    'tasmi' => "Tasmi' Saya",
     'account' => 'Akun Saya',
 ];
 $pageTitle = trim((string)($title ?? '')) !== ''
@@ -63,8 +64,18 @@ $examMode = !empty($examMode);
     <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?> | <?= $appName ?></title>
+    <style>
+        /* Warna latar dan opsi transisi halaman ditulis sebelum CSS utama agar
+           sudah berlaku pada byte pertama: navigasi tidak pernah menampilkan
+           kedip putih, dan transisi lintas dokumen tidak terlewat saat CSS
+           masih diunduh. */
+        html { background: #f6f8f9; }
+        @view-transition { navigation: auto; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261205c">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261210a">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -84,11 +95,12 @@ $examMode = !empty($examMode);
         .student-wallet-shell .account-meta strong { color: #fff; }
         .student-bottom-nav {
             position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+            view-transition-name: app-bottom-nav;
             width: min(560px, calc(100% - 24px));
             background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);
             border: 1px solid rgba(15,23,42,0.08); border-radius: 20px;
             box-shadow: 0 12px 32px rgba(15,23,42,0.14);
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
             padding: 8px; z-index: 90;
         }
         .student-bottom-item {
@@ -167,6 +179,10 @@ $examMode = !empty($examMode);
             <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
             <span>Riwayat</span>
         </a>
+        <a href="/student/tasmi" class="student-bottom-item <?= $activeMenu === 'tasmi' ? 'active' : '' ?>">
+            <svg viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Tasmi'</span>
+        </a>
         <div class="student-bottom-profile-wrap" id="studentBottomProfileWrap">
             <button type="button" class="student-bottom-item is-profile <?= $activeMenu === 'profile' ? 'active' : '' ?>" id="studentProfileBtn" aria-haspopup="true" aria-expanded="false" onclick="toggleStudentProfileMenu(event)">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -223,7 +239,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261205c"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210a"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>
