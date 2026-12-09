@@ -69,8 +69,13 @@ final class Router
         $requestMethod = $request->method();
         $requestPath = $request->path();
 
+        // HEAD diperlakukan sebagai GET: pemantau uptime/CDN sering mengirim
+        // HEAD, dan membalas 404 untuk rute yang justru 200 pada GET akan
+        // membuat laporan pemantauan palsu.
+        $routeMethod = $requestMethod === 'HEAD' ? 'GET' : $requestMethod;
+
         foreach ($this->routes as $route) {
-            if ($route['method'] !== $requestMethod) {
+            if ($route['method'] !== $routeMethod) {
                 continue;
             }
 

@@ -44,11 +44,18 @@ final class MonitoringWebRoutesTest extends TestCase
         $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
         $subId = (int)$this->db->query("SELECT id FROM subjects LIMIT 1")->fetchColumn();
         $classId = (int)$this->db->query("SELECT id FROM classes LIMIT 1")->fetchColumn();
-        $studentId = (int)$this->db->query("SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE s.class_id = {$classId} AND u.is_active = 1 LIMIT 1")->fetchColumn();
-        if ($studentId <= 0) {
-            $studentId = (int)$this->db->query('SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 LIMIT 1')->fetchColumn();
-            $classId = (int)$this->db->query("SELECT class_id FROM students WHERE id = {$studentId}")->fetchColumn();
-        }
+        // Siswa tetap dengan nama unik supaya pencarian monitoring deterministik.
+        // DB uji lintas-test, tidak boleh mengandalkan data ambient (siswa sisa).
+        $suffix = bin2hex(random_bytes(4));
+        $uniqueName = 'Siswa Monitoring Web ' . $suffix;
+        $this->db->prepare("INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (?, ?, ?, 'student', 1)")
+            ->execute(['monweb_' . $suffix, password_hash('Pass#123', PASSWORD_DEFAULT), $uniqueName]);
+        $userId = (int)$this->db->lastInsertId();
+        $this->extraUserIds[] = $userId;
+        $this->db->prepare("INSERT INTO students (user_id, class_id, student_number, gender) VALUES (?, ?, ?, 'M')")
+            ->execute([$userId, $classId > 0 ? $classId : null, 'MONWEB' . $suffix]);
+        $studentId = (int)$this->db->lastInsertId();
+        $this->extraStudentIds[] = $studentId;
 
         // Create published exam
         $stmt = $this->db->prepare("INSERT INTO exams (subject_id, created_by, title, opens_at, closes_at, duration_minutes, status) VALUES (?, ?, 'Monitoring Web Route Exam', '2026-01-01 00:00:00', '2030-01-01 00:00:00', 60, 'published')");

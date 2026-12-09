@@ -366,7 +366,9 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <div class="container footer-bottom">
         <span>&copy; <?= date('Y') ?> <?= $e($schoolName) ?></span>
         <div class="footer-legal">
-            <a href="/kebijakan-privasi">Kebijakan Privasi</a>
+            <?php if (!empty($privacyPage)): ?>
+                <a href="/kebijakan-privasi">Kebijakan Privasi</a>
+            <?php endif; ?>
             <a href="/sitemap.xml">Peta Situs</a>
         </div>
     </div>

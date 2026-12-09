@@ -18,6 +18,16 @@ final class ExamSessionConcurrencyTest extends TestCase
     private PDO $db2;
     private ExamService $examService;
     private TokenService $tokenService;
+    /** @var array<int, array{studentId:int, userId:int, examId:int, token:string, qId:int}> */
+    private array $fixtures = [];
+    /** @var int[] Exam tambahan yang dibuat langsung di dalam test. */
+    private array $extraExamIds = [];
+    /** @var int[] Question tambahan yang dibuat langsung di dalam test. */
+    private array $extraQuestionIds = [];
+    /** @var int[] Student tambahan yang dibuat langsung di dalam test. */
+    private array $extraStudentIds = [];
+    /** @var int[] User tambahan yang dibuat langsung di dalam test. */
+    private array $extraUserIds = [];
 
     protected function setUp(): void
     {
@@ -35,6 +45,45 @@ final class ExamSessionConcurrencyTest extends TestCase
         if ($this->db2->inTransaction()) {
             $this->db2->rollBack();
         }
+
+        // Bersihkan fixture ujian/isi agar DB uji tidak tercemar antar-test.
+        $examIds = array_values(array_unique(array_merge(
+            array_map(static fn (array $f): int => (int)$f['examId'], $this->fixtures),
+            $this->extraExamIds
+        )));
+        foreach ($examIds as $examId) {
+            $this->db->prepare(
+                'DELETE a FROM answers a
+                 JOIN exam_session_questions sq ON sq.id = a.session_question_id
+                 JOIN exam_sessions s ON s.id = sq.session_id
+                 WHERE s.exam_id = ?'
+            )->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_sessions WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_tokens WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_question_pool WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exam_classes WHERE exam_id = ?')->execute([$examId]);
+            $this->db->prepare('DELETE FROM exams WHERE id = ?')->execute([$examId]);
+        }
+        foreach ($this->fixtures as $f) {
+            $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([(int)$f['qId']]);
+        }
+        foreach ($this->extraQuestionIds as $qId) {
+            $this->db->prepare('DELETE FROM questions WHERE id = ?')->execute([$qId]);
+        }
+        foreach ($this->fixtures as $f) {
+            foreach (array_merge([$f['studentId']], $this->extraStudentIds) as $sid) {
+                $this->db->prepare('DELETE FROM students WHERE id = ?')->execute([(int)$sid]);
+            }
+            foreach (array_merge([$f['userId']], $this->extraUserIds) as $uid) {
+                $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([(int)$uid]);
+            }
+        }
+        $this->fixtures = [];
+        $this->extraExamIds = [];
+        $this->extraQuestionIds = [];
+        $this->extraStudentIds = [];
+        $this->extraUserIds = [];
+
         Database::resetConnection();
     }
 
@@ -65,7 +114,15 @@ final class ExamSessionConcurrencyTest extends TestCase
         $this->db->prepare('INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 5.0)')->execute([$examId, $qId]);
 
         $token = $this->tokenService->issue($examId, $adminId);
-        return compact('studentId', 'userId', 'examId', 'token', 'qId');
+        $fixture = [
+            'studentId' => (int)$studentId,
+            'userId' => (int)$userId,
+            'examId' => (int)$examId,
+            'token' => (string)$token,
+            'qId' => (int)$qId,
+        ];
+        $this->fixtures[] = $fixture;
+        return $fixture;
     }
 
     public function testConcurrentStartRequestsSerializeOnStudentLock(): void
@@ -124,7 +181,8 @@ final class ExamSessionConcurrencyTest extends TestCase
         file_put_contents($projectScript, $script);
 
         $cmd = sprintf(
-            'php %s %d %d %s %s',
+            '%s %s %d %d %s %s',
+            escapeshellarg(PHP_BINARY),
             escapeshellarg($projectScript),
             $f['studentId'],
             $f['examId'],
@@ -290,6 +348,8 @@ final class ExamSessionConcurrencyTest extends TestCase
         $this->db->prepare("INSERT INTO students (user_id, class_id, student_number, gender) VALUES (?, ?, ?, 'F')")
             ->execute([$userId2, $classId, 'NISOTH' . bin2hex(random_bytes(2))]);
         $student2 = (int)$this->db->lastInsertId();
+        $this->extraStudentIds[] = $student2;
+        $this->extraUserIds[] = $userId2;
 
         $token2 = $this->tokenService->issue($f['examId'], (int)$this->db->query("SELECT id FROM users WHERE role='admin' LIMIT 1")->fetchColumn());
         $s1 = $this->examService->startOrResume($f['studentId'], $f['examId'], $f['token'], '127.0.0.1', 'UA-A');
@@ -406,6 +466,8 @@ final class ExamSessionConcurrencyTest extends TestCase
         $this->db->prepare("INSERT INTO question_options (question_id, option_key, option_text, is_correct) VALUES (?, 'A', 'Benar', 1)")->execute([$q2]);
         $this->db->prepare('INSERT INTO exam_question_pool (exam_id, question_id, points) VALUES (?, ?, 5.0)')->execute([$exam2, $q2]);
         $token2 = $this->tokenService->issue($exam2, $adminId);
+        $this->extraExamIds[] = $exam2;
+        $this->extraQuestionIds[] = $q2;
 
         $s1 = $this->examService->startOrResume($f1['studentId'], $f1['examId'], $f1['token'], '127.0.0.1', 'UA-A');
         $s2 = $this->examService->startOrResume($f1['studentId'], $exam2, $token2, '127.0.0.1', 'UA-A');

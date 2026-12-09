@@ -82,6 +82,9 @@ abstract class SiteController
             'navPages' => $this->pages->nav(),
             'profilePages' => $this->pages->navByPrefix('/profil'),
             'informationPages' => $this->pages->navByPrefix('/informasi'),
+            // Footer legal: tautan Kebijakan Privasi hanya ditampilkan bila
+            // halamannya sudah terbit, agar tidak ada tautan mati (404).
+            'privacyPage' => $this->pages->findByPath('/kebijakan-privasi'),
             'currentPath' => $currentPath,
             'csrf' => Csrf::token(),
             'user' => Auth::user(),
