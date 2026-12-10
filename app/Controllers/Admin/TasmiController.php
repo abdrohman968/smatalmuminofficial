@@ -11,6 +11,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Repositories\TasmiRepository;
 use App\Services\AuditService;
+use App\Support\Notify;
 use App\Support\Quran;
 
 /**
@@ -189,6 +190,15 @@ final class TasmiController
             'student_id' => (int)$record['student_id'],
         ]);
 
+        Notify::push(
+            (int)($record['student_user_id'] ?? 0),
+            'tasmi_setoran',
+            'Setoran diverifikasi',
+            'Setoran ' . (string)$record['surah_name'] . ' ' . (int)$record['ayah_start'] . '–' . (int)$record['ayah_end']
+                . ' diverifikasi. Nilai ' . number_format($score, 0, ',', '.') . ' (' . Quran::predicate($score) . ').',
+            '/student/tasmi#riwayat'
+        );
+
         Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi diverifikasi.'));
     }
 
@@ -228,6 +238,14 @@ final class TasmiController
         $this->audit->log('reject_tasmi_record', 'tasmi_records', $recordId, [
             'student_id' => (int)$record['student_id'],
         ]);
+
+        Notify::push(
+            (int)($record['student_user_id'] ?? 0),
+            'tasmi_setoran',
+            'Setoran ditolak',
+            'Setoran ' . (string)$record['surah_name'] . ' ditolak: ' . $reason,
+            '/student/tasmi#riwayat'
+        );
 
         Response::redirect('/admin/tasmi?success=' . urlencode('Setoran tasmi ditolak.'));
     }
@@ -489,6 +507,15 @@ final class TasmiController
             'score' => $score,
             'attitude_score' => $attitude,
         ]);
+
+        Notify::push(
+            (int)($registration['student_user_id'] ?? 0),
+            'tasmi_ujian',
+            "Hasil ujian tasmi' keluar",
+            "Hasil ujian tasmi' Juz " . (int)$registration['juz'] . ': nilai ' . number_format($score, 0, ',', '.')
+                . ($attitude !== null ? ', sikap ' . number_format($attitude, 0, ',', '.') : '') . '.',
+            '/student/tasmi#ujian'
+        );
 
         Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode('Hasil ujian tasmi disimpan.'));
     }

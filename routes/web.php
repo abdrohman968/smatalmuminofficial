@@ -24,6 +24,7 @@ use App\Controllers\Admin\AuditLogController;
 use App\Controllers\Admin\ReportController;
 use App\Controllers\Admin\TasmiController as AdminTasmiController;
 use App\Controllers\Student\TasmiController as StudentTasmiController;
+use App\Controllers\Student\NotificationController as StudentNotificationController;
 use App\Controllers\Site\CbtController;
 use App\Controllers\Site\ContactController;
 use App\Controllers\Site\HomeController;
@@ -194,6 +195,8 @@ $router->post('/student/tasmi', [StudentTasmiController::class, 'store'], ['auth
 $router->post('/student/tasmi/daftar', [StudentTasmiController::class, 'examRegister'], ['auth', 'role:student']);
 $router->post('/student/tasmi/daftar/{id}/batal', [StudentTasmiController::class, 'examCancel'], ['auth', 'role:student']);
 $router->post('/student/tasmi/{id}/delete', [StudentTasmiController::class, 'delete'], ['auth', 'role:student']);
+$router->get('/student/notifikasi', [StudentNotificationController::class, 'index'], ['auth', 'role:student']);
+$router->post('/student/notifikasi/baca-semua', [StudentNotificationController::class, 'markAll'], ['auth', 'role:student']);
 $router->get('/student/profile', [StudentExamController::class, 'profilePage'], ['auth', 'role:student']);
 $router->post('/student/profile/photo', [StudentExamController::class, 'updateProfilePhoto'], ['auth', 'role:student']);
 $router->get('/student/exam/{sessionId}', [StudentExamController::class, 'showExam'], ['auth', 'role:student']);

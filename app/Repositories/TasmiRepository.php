@@ -679,7 +679,7 @@ final class TasmiRepository
     public function findRegistrationById(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id, c.name AS class_name,
+            "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id, s.user_id AS student_user_id, c.name AS class_name,
                     sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id

@@ -695,6 +695,74 @@ final class TasmiWebRoutesTest extends TestCase
         }
     }
 
+    public function testVerifySendsNotificationToStudent(): void
+    {
+        $student = $this->firstActiveStudent();
+        $recId = $this->insertRecord(['student_id' => (int)$student['student_id'], 'status' => 'pending', 'score' => null, 'predicate' => null, 'verified_by' => null, 'verified_at' => null]);
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/' . $recId . '/verify', ['score' => '85']);
+            $cnt = (int)$this->db->query(
+                'SELECT COUNT(*) FROM user_notifications WHERE user_id = ' . (int)$student['id'] . " AND category = 'tasmi_setoran'"
+            )->fetchColumn();
+            $this->assertGreaterThanOrEqual(1, $cnt);
+        } finally {
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . (int)$student['id']);
+        }
+    }
+
+    public function testGradeSendsNotificationToStudent(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 3);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$student['student_id'],
+            'juz' => 5,
+        ]);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '90', 'attitude_score' => '88']);
+            $cnt = (int)$this->db->query(
+                'SELECT COUNT(*) FROM user_notifications WHERE user_id = ' . (int)$student['id'] . " AND category = 'tasmi_ujian'"
+            )->fetchColumn();
+            $this->assertGreaterThanOrEqual(1, $cnt);
+        } finally {
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . (int)$student['id']);
+        }
+    }
+
+    public function testStudentNotificationsPageAndMarkAllRead(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $notif = new \App\Repositories\NotificationRepository($this->db);
+        $notif->create((int)$student['id'], 'umum', 'Uji Notifikasi', 'Pesan uji notifikasi.');
+
+        try {
+            $this->assertGreaterThanOrEqual(1, $notif->unreadCount((int)$student['id']));
+
+            $this->login($student);
+            $html = $this->dispatch('GET', '/student/notifikasi');
+            $this->assertStringContainsString('Notifikasi', $html);
+            $this->assertStringContainsString('Uji Notifikasi', $html);
+
+            $this->dispatch('POST', '/student/notifikasi/baca-semua');
+            $this->assertSame(0, $notif->unreadCount((int)$student['id']));
+        } finally {
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . (int)$student['id']);
+        }
+    }
+
     public function testStudentCanRegisterExamPublishedWithoutExplicitDays(): void
     {
         $students = $this->activeStudents(1);

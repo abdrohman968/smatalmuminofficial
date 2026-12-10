@@ -26,6 +26,7 @@ $pageTitleMap = [
     'exams' => 'Daftar Ujian',
     'history' => 'Riwayat Ujian',
     'tasmi' => "Tasmi' Saya",
+    'notifications' => 'Notifikasi',
     'account' => 'Akun Saya',
 ];
 $pageTitle = trim((string)($title ?? '')) !== ''
@@ -132,6 +133,13 @@ $examMode = !empty($examMode);
         .student-profile-popover .pop-logout:hover { background: #fecaca; }
         .exam-only-shell { display: block; min-height: 100vh; background: #f8fafc; color: #0f172a; }
         .exam-only-shell .app-main { margin-left: 0 !important; width: 100% !important; max-width: 100% !important; }
+        .notif-bell { position: relative; }
+        .notif-dot {
+            position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+            border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800;
+            line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+            border: 2px solid rgba(255,255,255,0.85);
+        }
     </style>
 </head>
 <body>
@@ -153,6 +161,11 @@ $examMode = !empty($examMode);
             </div>
 
             <div class="topbar-actions">
+                <?php $unreadNotif = \App\Support\Notify::unreadCount((int)($user['id'] ?? 0)); ?>
+                <a href="/student/notifikasi" class="icon-btn notif-bell" title="Notifikasi" aria-label="Notifikasi<?= $unreadNotif > 0 ? ' (' . (int)$unreadNotif . ' belum dibaca)' : '' ?>">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                    <?php if ($unreadNotif > 0): ?><span class="notif-dot"><?= $unreadNotif > 9 ? '9+' : (int)$unreadNotif ?></span><?php endif; ?>
+                </a>
                 <button type="button" class="icon-btn" data-fullscreen title="Layar penuh" aria-label="Layar penuh">
                     <svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
                 </button>
