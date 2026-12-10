@@ -481,6 +481,28 @@ final class TasmiController
         Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode('Hasil ujian tasmi disimpan.'));
     }
 
+    public function registrationAttendance(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $regId = (int)$id;
+        $registration = $this->tasmi->findRegistrationById($regId);
+        if ($registration === null) {
+            throw new HttpException(404, 'Pendaftaran ujian tidak ditemukan.');
+        }
+
+        $attendance = (string)($request->input('attendance') ?? '');
+        if (!in_array($attendance, ['pending', 'present', 'absent', 'cancelled'], true)) {
+            throw new HttpException(422, 'Status kehadiran tidak valid.');
+        }
+
+        $this->tasmi->markAttendance($regId, $attendance);
+        $this->audit->log('mark_tasmi_attendance', 'tasmi_registrations', $regId, ['attendance' => $attendance]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode('Kehadiran peserta diperbarui.'));
+    }
+
     // -----------------------------------------------------------------
     // Laporan / rekap Tasmi'
     // -----------------------------------------------------------------

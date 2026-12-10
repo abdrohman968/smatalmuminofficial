@@ -162,6 +162,8 @@ foreach ($records as $record) {
                                 Terdaftar: <strong>Juz <?= (int)$reg['juz'] ?></strong>
                                 &middot; <?= $slotTs !== false ? $e(date('l, d M Y H:i', $slotTs)) : '-' ?> WIB
                                 <?php if (!empty($reg['slot_location'])): ?> &middot; <?= $e($reg['slot_location']) ?><?php endif; ?>
+                                <?php $attLabel = ['pending' => 'Belum ditandai', 'present' => 'Hadir', 'absent' => 'Tidak hadir', 'cancelled' => 'Batal'][(string)($reg['attendance'] ?? 'pending')] ?? '-'; ?>
+                                &middot; Kehadiran: <strong><?= $e($attLabel) ?></strong>
                             </p>
                             <?php if ($isGraded): ?>
                                 <div class="tasmi-exam-result">

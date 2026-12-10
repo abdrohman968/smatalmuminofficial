@@ -577,7 +577,8 @@ final class TasmiRepository
     {
         $stmt = $this->db->prepare(
             'SELECT sc.*,
-                    (SELECT COUNT(*) FROM tasmi_registrations r WHERE r.slot_id = sc.id) AS registered
+                    (SELECT COUNT(*) FROM tasmi_registrations r
+                     WHERE r.slot_id = sc.id AND r.attendance NOT IN (\'absent\', \'cancelled\')) AS registered
              FROM tasmi_exam_slots sc
              WHERE sc.schedule_id = ?
              ORDER BY sc.scheduled_at ASC'
@@ -777,7 +778,10 @@ final class TasmiRepository
                 throw new \RuntimeException('Anda sudah terdaftar pada jadwal ujian ini.');
             }
 
-            $countStmt = $this->db->prepare('SELECT COUNT(*) FROM tasmi_registrations WHERE slot_id = ?');
+            $countStmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM tasmi_registrations
+                 WHERE slot_id = ? AND attendance NOT IN ('absent', 'cancelled')"
+            );
             $countStmt->execute([$slotId]);
             $count = (int)$countStmt->fetchColumn();
             $quota = (int)$slot['quota'];
@@ -811,6 +815,18 @@ final class TasmiRepository
         $stmt->execute([$id, $studentId]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    public function markAttendance(int $id, string $attendance): bool
+    {
+        if (!in_array($attendance, ['pending', 'present', 'absent', 'cancelled'], true)) {
+            return false;
+        }
+        $stmt = $this->db->prepare(
+            'UPDATE tasmi_registrations SET attendance = ?, updated_at = NOW() WHERE id = ?'
+        );
+
+        return $stmt->execute([$attendance, $id]);
     }
 
     /** @param array{score:float, attitude_score:?float, predicate:?string, notes:?string, graded_by:int} $data */
@@ -1016,6 +1032,8 @@ final class TasmiRepository
         $gradeStmt = $this->db->prepare(
             "SELECT reg.student_id,
                     SUM(reg.status = 'graded') AS graded_exams,
+                    SUM(reg.attendance = 'present') AS present_exams,
+                    SUM(reg.attendance = 'absent') AS absent_exams,
                     AVG(CASE WHEN reg.status = 'graded' THEN reg.score END) AS avg_exam_score,
                     AVG(CASE WHEN reg.status = 'graded' THEN reg.attitude_score END) AS avg_attitude_score
              FROM tasmi_registrations reg
@@ -1038,6 +1056,8 @@ final class TasmiRepository
             $row['juz_count'] = (int)($s['juz_count'] ?? 0);
             $row['avg_setoran_score'] = ($s['avg_setoran_score'] ?? null) !== null ? round((float)$s['avg_setoran_score'], 1) : null;
             $row['graded_exams'] = (int)($e['graded_exams'] ?? 0);
+            $row['present_exams'] = (int)($e['present_exams'] ?? 0);
+            $row['absent_exams'] = (int)($e['absent_exams'] ?? 0);
             $row['avg_exam_score'] = ($e['avg_exam_score'] ?? null) !== null ? round((float)$e['avg_exam_score'], 1) : null;
             $row['avg_attitude_score'] = ($e['avg_attitude_score'] ?? null) !== null ? round((float)$e['avg_attitude_score'], 1) : null;
         }

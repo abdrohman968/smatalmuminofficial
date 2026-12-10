@@ -26,6 +26,12 @@ $recordStatus = [
 ];
 [$scheduleStatusLabel, $scheduleStatusStyle] = $statusLabels[(string)$schedule['status']] ?? [(string)$schedule['status'], ''];
 $isExam = (string)$schedule['type'] === 'ujian';
+$attendanceMeta = [
+    'pending' => ['Belum ditandai', 'background:#f1f5f9;color:#475569;border-color:#e2e8f0;'],
+    'present' => ['Hadir', 'background:#ecfdf5;color:#047857;border-color:#c7f0dc;'],
+    'absent' => ['Tidak hadir', 'background:#fef2f2;color:#b91c1c;border-color:#fbd5d5;'],
+    'cancelled' => ['Batal', 'background:#fffbeb;color:#b45309;border-color:#fdecc0;'],
+];
 $verifiedCount = 0;
 $pendingCount = 0;
 foreach ($pagination['data'] as $row) {
@@ -226,6 +232,7 @@ foreach ($pagination['data'] as $row) {
                         <th style="width:140px;">HARI UJIAN</th>
                         <th>SISWA</th>
                         <th style="width:60px;text-align:center;">JUZ</th>
+                        <th style="width:140px;text-align:center;">KEHADIRAN</th>
                         <th style="width:80px;text-align:center;">NILAI</th>
                         <th style="width:80px;text-align:center;">SIKAP</th>
                         <th>CATATAN</th>
@@ -255,6 +262,17 @@ foreach ($pagination['data'] as $row) {
                                 <span class="cell-muted" style="display:block;font-size:12px;"><?= $e($reg['class_name'] ?? '-') ?> &middot; <?= $e($reg['student_number']) ?></span>
                             </td>
                             <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$reg['juz'] ?></span></td>
+                            <td style="text-align:center;">
+                                <?php $att = (string)($reg['attendance'] ?? 'pending'); ?>
+                                <form method="post" action="/admin/tasmi/registrasi/<?= (int)$reg['id'] ?>/kehadiran" style="display:flex;justify-content:center;margin:0;">
+                                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                    <select name="attendance" class="form-control" style="width:auto;min-width:120px;font-size:12.5px;padding:6px 8px;" onchange="this.form.submit()" aria-label="Kehadiran <?= $e($reg['student_name']) ?>">
+                                        <?php foreach ($attendanceMeta as $value => $meta): ?>
+                                            <option value="<?= $value ?>" <?= $att === $value ? 'selected' : '' ?>><?= $e($meta[0]) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </form>
+                            </td>
                             <td style="text-align:center;">
                                 <?php if ($reg['score'] !== null): ?>
                                     <strong><?= $e(number_format((float)$reg['score'], 0)) ?></strong>

@@ -100,6 +100,8 @@ $exportQuery = ltrim($queryBase, '&');
                     <th style="width:70px;text-align:center;">JUZ</th>
                     <th style="width:104px;text-align:center;">RATA2 SETORAN</th>
                     <th style="width:72px;text-align:center;">UJIAN</th>
+                    <th style="width:72px;text-align:center;">HADIR</th>
+                    <th style="width:92px;text-align:center;">TIDAK HADIR</th>
                     <th style="width:96px;text-align:center;">RATA2 UJIAN</th>
                     <th style="width:92px;text-align:center;">RATA2 SIKAP</th>
                 </tr>
@@ -107,7 +109,7 @@ $exportQuery = ltrim($queryBase, '&');
             <tbody>
                 <?php if (empty($pagination['data'])): ?>
                     <tr>
-                        <td colspan="11">
+                        <td colspan="13">
                             <div class="empty-state">
                                 <span class="empty-icon">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
@@ -129,6 +131,8 @@ $exportQuery = ltrim($queryBase, '&');
                             <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$row['juz_count'] ?></span></td>
                             <td style="text-align:center;"><?= $e($fmt($row['avg_setoran_score'])) ?></td>
                             <td style="text-align:center;"><?= (int)$row['graded_exams'] ?></td>
+                            <td style="text-align:center;"><?= (int)($row['present_exams'] ?? 0) ?></td>
+                            <td style="text-align:center;"><?= (int)($row['absent_exams'] ?? 0) ?></td>
                             <td style="text-align:center;"><?= $e($fmt($row['avg_exam_score'])) ?></td>
                             <td style="text-align:center;"><?= $e($fmt($row['avg_attitude_score'])) ?></td>
                         </tr>

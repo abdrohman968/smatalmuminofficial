@@ -605,6 +605,56 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame('Tajwid baik.', (string)$graded['notes']);
     }
 
+    public function testAdminMarksAttendanceViaRoute(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$student['student_id'],
+            'juz' => 3,
+        ]);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/kehadiran', ['attendance' => 'present']);
+
+        $this->assertStringStartsWith('/admin/tasmi/jadwal/' . $scheduleId, (string)Response::$lastRedirect);
+        $row = $this->db->query('SELECT attendance FROM tasmi_registrations WHERE id = ' . $regId)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('present', (string)$row['attendance']);
+
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+        $this->assertStringContainsString('KEHADIRAN', $html);
+    }
+
+    public function testAttendanceAbsentFreesQuota(): void
+    {
+        $students = $this->activeStudents(2);
+        if (count($students) < 2) {
+            $this->markTestSkipped('Butuh minimal 2 siswa aktif.');
+        }
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 1);
+        $repo = new TasmiRepository($this->db);
+
+        $reg1 = $repo->registerStudent(['schedule_id' => $scheduleId, 'slot_id' => $slotId, 'student_id' => (int)$students[0]['student_id'], 'juz' => 1]);
+
+        try {
+            $repo->registerStudent(['schedule_id' => $scheduleId, 'slot_id' => $slotId, 'student_id' => (int)$students[1]['student_id'], 'juz' => 2]);
+            $this->fail('Kuota penuh seharusnya menolak pendaftaran kedua.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsStringIgnoringCase('penuh', $e->getMessage());
+        }
+
+        $repo->markAttendance($reg1, 'absent');
+        $reg2 = $repo->registerStudent(['schedule_id' => $scheduleId, 'slot_id' => $slotId, 'student_id' => (int)$students[1]['student_id'], 'juz' => 2]);
+        $this->assertGreaterThan(0, $reg2);
+    }
+
     public function testStudentCanRegisterExamPublishedWithoutExplicitDays(): void
     {
         $students = $this->activeStudents(1);
