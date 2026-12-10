@@ -532,6 +532,39 @@ final class TasmiRepository
     }
 
     /**
+     * Jadwal tasmi/ujian terbit yang belum lewat untuk kelas siswa (termasuk
+     * jadwal umum tanpa kelas). Dipakai pada dashboard siswa.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function upcomingForStudent(?int $classId, int $limit = 5): array
+    {
+        $limit = max(1, min($limit, 20));
+        $where = "sc.status = 'published' AND sc.scheduled_at >= NOW()";
+        $params = [];
+        if ($classId !== null && $classId > 0) {
+            $where .= ' AND (sc.class_id IS NULL OR sc.class_id = ?)';
+            $params[] = $classId;
+        } else {
+            $where .= ' AND sc.class_id IS NULL';
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name
+             FROM tasmi_schedules sc
+             LEFT JOIN classes c ON c.id = sc.class_id
+             LEFT JOIN teachers t ON t.id = sc.examiner_teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             WHERE {$where}
+             ORDER BY sc.scheduled_at ASC
+             LIMIT {$limit}"
+        );
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * @param array<string, mixed> $filters
      * @return array{0:array<int, string>, 1:array<int, mixed>}
      */

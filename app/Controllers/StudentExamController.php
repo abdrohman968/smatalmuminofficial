@@ -16,6 +16,7 @@ use App\Services\ProctorShotService;
 use App\Services\TokenAttemptLimiter;
 use App\Core\RateLimiter;
 use App\Repositories\PostRepository;
+use App\Repositories\TasmiRepository;
 use RuntimeException;
 
 final class StudentExamController
@@ -84,6 +85,14 @@ final class StudentExamController
         $profile = $this->profile($studentId);
         $exams = $this->examList($studentId);
 
+        $tasmiSchedules = [];
+        try {
+            $classId = isset($profile['class_id']) && $profile['class_id'] !== null ? (int)$profile['class_id'] : null;
+            $tasmiSchedules = (new TasmiRepository($this->db))->upcomingForStudent($classId, 5);
+        } catch (\Throwable) {
+            $tasmiSchedules = [];
+        }
+
         $completed = 0;
         $scoreSum = 0.0;
         $scoreCount = 0;
@@ -126,6 +135,7 @@ final class StudentExamController
             'profile' => $profile,
             'exams' => $exams,
             'announcements' => $announcements,
+            'tasmiSchedules' => $tasmiSchedules,
             'chartPoints' => array_slice($chartPoints, -6),
             'stats' => [
                 'available' => $available,
@@ -267,7 +277,7 @@ final class StudentExamController
     private function profile(int $studentId): array
     {
         $stmt = $this->db->prepare(
-            "SELECT st.id, st.student_number, st.nisn, st.gender,
+            "SELECT st.id, st.class_id, st.student_number, st.nisn, st.gender,
                     u.full_name, u.username, u.photo_path, u.bio,
                     c.name AS class_name, m.name AS major_name
              FROM students st

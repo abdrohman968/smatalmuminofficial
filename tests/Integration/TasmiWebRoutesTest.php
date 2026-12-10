@@ -230,6 +230,67 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertStringContainsString('student-bottom-item', $html);
     }
 
+    public function testUpcomingForStudentFiltersPublishedUpcomingAndClass(): void
+    {
+        $repo = new TasmiRepository($this->db);
+        $classIds = $this->db->query('SELECT id FROM classes ORDER BY id ASC LIMIT 2')->fetchAll(PDO::FETCH_COLUMN);
+        $classA = $classIds[0] ?? null;
+        $classB = $classIds[1] ?? null;
+
+        $future = date('Y-m-d H:i:s', strtotime('+2 days'));
+        $past = date('Y-m-d H:i:s', strtotime('-2 days'));
+
+        $shown = 'Tampil ' . bin2hex(random_bytes(2));
+        $global = 'Global ' . bin2hex(random_bytes(2));
+        $draft = 'Draf ' . bin2hex(random_bytes(2));
+        $pastTitle = 'Lewat ' . bin2hex(random_bytes(2));
+        $otherClass = 'Kelas Lain ' . bin2hex(random_bytes(2));
+
+        $this->createdSchedules[] = $repo->createSchedule(['title' => $shown, 'type' => 'ujian', 'scheduled_at' => $future, 'class_id' => $classA, 'status' => 'published', 'created_by' => 1]);
+        $this->createdSchedules[] = $repo->createSchedule(['title' => $global, 'type' => 'tasmi', 'scheduled_at' => $future, 'class_id' => null, 'status' => 'published', 'created_by' => 1]);
+        $this->createdSchedules[] = $repo->createSchedule(['title' => $draft, 'type' => 'tasmi', 'scheduled_at' => $future, 'class_id' => $classA, 'status' => 'draft', 'created_by' => 1]);
+        $this->createdSchedules[] = $repo->createSchedule(['title' => $pastTitle, 'type' => 'tasmi', 'scheduled_at' => $past, 'class_id' => $classA, 'status' => 'published', 'created_by' => 1]);
+        if ($classB !== null) {
+            $this->createdSchedules[] = $repo->createSchedule(['title' => $otherClass, 'type' => 'tasmi', 'scheduled_at' => $future, 'class_id' => $classB, 'status' => 'published', 'created_by' => 1]);
+        }
+
+        $result = $repo->upcomingForStudent($classA !== null ? (int)$classA : null, 20);
+        $titles = array_map(static fn (array $r): string => (string)$r['title'], $result);
+
+        $this->assertContains($shown, $titles, 'Jadwal terbit kelas sendiri harus tampil.');
+        $this->assertContains($global, $titles, 'Jadwal umum tanpa kelas harus tampil.');
+        $this->assertNotContains($draft, $titles, 'Jadwal draf tidak boleh tampil.');
+        $this->assertNotContains($pastTitle, $titles, 'Jadwal yang sudah lewat tidak boleh tampil.');
+        if ($classB !== null) {
+            $this->assertNotContains($otherClass, $titles, 'Jadwal kelas lain tidak boleh tampil.');
+        }
+    }
+
+    public function testStudentDashboardShowsPublishedTasmiSchedule(): void
+    {
+        $student = $this->firstActiveStudent();
+        $classId = (int)$this->db->query('SELECT class_id FROM students WHERE id = ' . (int)$student['student_id'])->fetchColumn();
+
+        $repo = new TasmiRepository($this->db);
+        $title = 'Jadwal Dashboard ' . bin2hex(random_bytes(2));
+        $this->createdSchedules[] = $repo->createSchedule([
+            'title' => $title,
+            'type' => 'ujian',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime('+1 day')),
+            'location' => 'Aula',
+            'class_id' => $classId > 0 ? $classId : null,
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => (int)$student['id'],
+        ]);
+
+        $this->login($student);
+        $html = $this->dispatch('GET', '/student/dashboard');
+
+        $this->assertStringContainsString('Jadwal Ujian Tasmi', $html);
+        $this->assertStringContainsString($title, $html);
+    }
+
     public function testStudentSubmissionStaysPendingUntilVerifiedByTeacher(): void
     {
         $student = $this->firstActiveStudent();

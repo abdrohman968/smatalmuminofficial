@@ -4,6 +4,7 @@ ob_start();
  * @var array $user
  * @var array $profile
  * @var array $exams
+ * @var array $tasmiSchedules
  * @var array $stats
  * @var string $csrf
  */
@@ -75,6 +76,16 @@ if ($majorName !== '') {
 .announce-item { padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; text-decoration: none; display: block; }
 .announce-item strong { display: block; font-size: 13.5px; color: #0f172a; margin-bottom: 2px; }
 .announce-item span { font-size: 12px; color: #475569; }
+.tasmi-dash-list { display: grid; gap: 10px; }
+.tasmi-dash-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fbfdfc; }
+.tasmi-dash-date { flex-shrink: 0; width: 52px; text-align: center; border-radius: 12px; background: linear-gradient(135deg,#047857,#10b981); color: #fff; padding: 8px 4px; }
+.tasmi-dash-date .d { display: block; font-size: 18px; font-weight: 800; line-height: 1; }
+.tasmi-dash-date .m { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+.tasmi-dash-body { min-width: 0; flex: 1; }
+.tasmi-dash-body strong { display: block; font-size: 13.5px; font-weight: 800; color: #0f172a; }
+.tasmi-dash-body span { display: block; font-size: 12px; color: #475569; margin-top: 2px; }
+.tasmi-dash-badge { flex-shrink: 0; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 4px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+@media (max-width: 520px) { .tasmi-dash-badge { display: none; } }
 </style>
 
 <section class="wallet-card">
@@ -235,6 +246,48 @@ if ($floatingExam === null && !empty($upcoming)) {
 })();
 </script>
 <?php endif; ?>
+
+<section class="dash-panel" style="margin-bottom:20px;">
+    <h3>Jadwal Ujian Tasmi</h3>
+    <p class="sub">Jadwal tasmi' dan ujian yang dipublikasikan untuk kelasmu. Buka <a href="/student/tasmi">Tasmi' Saya</a> untuk mengajukan setoran.</p>
+    <?php if (!empty($tasmiSchedules)): ?>
+        <div class="tasmi-dash-list">
+            <?php foreach ($tasmiSchedules as $sc): ?>
+                <?php $ts = strtotime((string)$sc['scheduled_at']); ?>
+                <div class="tasmi-dash-item">
+                    <div class="tasmi-dash-date" aria-hidden="true">
+                        <span class="d"><?= $ts !== false ? htmlspecialchars(date('d', $ts), ENT_QUOTES, 'UTF-8') : '-' ?></span>
+                        <span class="m"><?= $ts !== false ? htmlspecialchars(date('M', $ts), ENT_QUOTES, 'UTF-8') : '' ?></span>
+                    </div>
+                    <div class="tasmi-dash-body">
+                        <strong><?= htmlspecialchars((string)$sc['title'], ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span>
+                            <?= $ts !== false ? htmlspecialchars(date('l, d M Y', $ts), ENT_QUOTES, 'UTF-8') : '-' ?>
+                            &middot; <?= $ts !== false ? htmlspecialchars(date('H:i', $ts), ENT_QUOTES, 'UTF-8') : '-' ?> WIB
+                            <?php if (!empty($sc['location'])): ?>
+                                &middot; <?= htmlspecialchars((string)$sc['location'], ENT_QUOTES, 'UTF-8') ?>
+                            <?php endif; ?>
+                        </span>
+                        <span>
+                            <?= (string)$sc['type'] === 'ujian' ? 'Ujian tasmi' : "Tasmi'" ?>
+                            <?php if (!empty($sc['class_name'])): ?>
+                                &middot; <?= htmlspecialchars((string)$sc['class_name'], ENT_QUOTES, 'UTF-8') ?>
+                            <?php endif; ?>
+                            <?php if (!empty($sc['examiner_name'])): ?>
+                                &middot; Penilai: <?= htmlspecialchars((string)$sc['examiner_name'], ENT_QUOTES, 'UTF-8') ?>
+                            <?php endif; ?>
+                        </span>
+                    </div>
+                    <span class="tasmi-dash-badge"><?= (string)$sc['type'] === 'ujian' ? 'Ujian' : "Tasmi'" ?></span>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php else: ?>
+        <div style="padding:22px 12px;text-align:center;border-radius:12px;background:#f8fafc;color:#475569;font-size:13px;">
+            Belum ada jadwal tasmi' atau ujian yang dipublikasikan untuk kelasmu.
+        </div>
+    <?php endif; ?>
+</section>
 
 <div class="dash-widgets">
     <section class="dash-panel">
