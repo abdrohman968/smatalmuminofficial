@@ -10,6 +10,8 @@ ob_start();
  * @var string $csrf
  * @var array $examSlots
  * @var array $registrations
+ * @var int $registrationTotal
+ * @var array{q:string, attendance:string, graded:string} $participantFilters
  * @var array{total:int, data:array<int, array<string, mixed>>} $unregistered
  * @var string $unregisteredSearch
  * @var bool $unregisteredRestricted
@@ -80,7 +82,7 @@ foreach ($pagination['data'] as $row) {
         </span>
         <span class="stat-body">
             <span class="stat-label">Pendaftar ujian</span>
-            <span class="stat-value"><?= count($registrations) ?></span>
+            <span class="stat-value"><?= (int)$registrationTotal ?></span>
         </span>
     </div>
     <div class="stat-card">
@@ -242,9 +244,50 @@ foreach ($pagination['data'] as $row) {
 <div class="table-card" style="padding:16px;margin-bottom:18px;">
     <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Pendaftar &amp; Hasil Ujian</h3>
     <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Nilai angka, nilai sikap, dan catatan diisi guru/murrobi setelah ujian tasmi'.</p>
-    <?php if (empty($registrations)): ?>
+    <?php
+    $participantFiltered = $participantFilters['q'] !== ''
+        || $participantFilters['attendance'] !== ''
+        || $participantFilters['graded'] !== '';
+    $participantResetUrl = '/admin/tasmi/jadwal/' . (int)$schedule['id']
+        . ($unregisteredSearch !== '' ? '?q=' . urlencode($unregisteredSearch) : '');
+    ?>
+    <!-- pendaftar:start -->
+    <form method="get" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 14px;">
+        <?php if ($unregisteredSearch !== ''): ?>
+            <input type="hidden" name="q" value="<?= $e($unregisteredSearch) ?>">
+        <?php endif; ?>
+        <div class="form-group" style="margin:0;min-width:200px;flex:1 1 220px;">
+            <label class="form-label" for="participantQ">Cari peserta</label>
+            <input id="participantQ" type="search" name="f_q" value="<?= $e($participantFilters['q']) ?>" class="form-control" placeholder="Nama / NISN / no. induk" maxlength="100">
+        </div>
+        <div class="form-group" style="margin:0;">
+            <label class="form-label" for="participantAttendance">Kehadiran</label>
+            <select id="participantAttendance" name="f_attendance" class="form-control" style="min-width:150px;">
+                <option value="">Semua</option>
+                <?php foreach ($attendanceMeta as $value => $meta): ?>
+                    <option value="<?= $e($value) ?>" <?= $participantFilters['attendance'] === $value ? 'selected' : '' ?>><?= $e($meta[0]) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+            <label class="form-label" for="participantGraded">Status nilai</label>
+            <select id="participantGraded" name="f_graded" class="form-control" style="min-width:140px;">
+                <option value="">Semua</option>
+                <option value="1" <?= $participantFilters['graded'] === '1' ? 'selected' : '' ?>>Sudah dinilai</option>
+                <option value="0" <?= $participantFilters['graded'] === '0' ? 'selected' : '' ?>>Belum dinilai</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Terapkan</button>
+        <a class="btn btn-secondary btn-sm" href="<?= $e($participantResetUrl) ?>">Reset</a>
+    </form>
+    <?php if ($registrationTotal === 0): ?>
         <div class="cell-muted" style="font-size:13px;">Belum ada siswa yang mendaftar ujian ini.</div>
+    <?php elseif (empty($registrations)): ?>
+        <div class="cell-muted" style="font-size:13px;">Tidak ada peserta yang cocok dengan filter. <a href="<?= $e($participantResetUrl) ?>">Reset filter</a>.</div>
     <?php else: ?>
+        <?php if ($participantFiltered): ?>
+            <p class="cell-muted" style="margin:0 0 10px;font-size:12.5px;">Menampilkan <?= count($registrations) ?> dari <?= (int)$registrationTotal ?> peserta.</p>
+        <?php endif; ?>
         <div class="table-responsive">
             <table class="data-table">
                 <thead>
@@ -281,7 +324,7 @@ foreach ($pagination['data'] as $row) {
                             'notes' => (string)($reg['notes'] ?? ''),
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
-                        <tr>
+                        <tr data-registration-id="<?= (int)$reg['id'] ?>">
                             <td><span class="row-index"><?= $idx + 1 ?></span></td>
                             <td class="cell-muted"><?= $regTs !== false ? $e(date('d/m/Y H:i', $regTs)) : '-' ?></td>
                             <td>
@@ -323,6 +366,7 @@ foreach ($pagination['data'] as $row) {
             </table>
         </div>
     <?php endif; ?>
+    <!-- pendaftar:end -->
 </div>
 <?php endif; ?>
 
@@ -335,10 +379,19 @@ foreach ($pagination['data'] as $row) {
             <p class="cell-muted" style="margin:0;font-size:12.5px;">Siswa aktif pada lingkup jadwal ini yang belum mendaftar ujian tasmi'.</p>
         </div>
         <form method="get" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>" style="display:flex;gap:8px;align-items:center;margin:0;">
+            <?php if ($participantFilters['q'] !== ''): ?>
+                <input type="hidden" name="f_q" value="<?= $e($participantFilters['q']) ?>">
+            <?php endif; ?>
+            <?php if ($participantFilters['attendance'] !== ''): ?>
+                <input type="hidden" name="f_attendance" value="<?= $e($participantFilters['attendance']) ?>">
+            <?php endif; ?>
+            <?php if ($participantFilters['graded'] !== ''): ?>
+                <input type="hidden" name="f_graded" value="<?= $e($participantFilters['graded']) ?>">
+            <?php endif; ?>
             <input type="text" name="q" value="<?= $e($unregisteredSearch) ?>" class="form-control" placeholder="Cari nama / NISN" style="min-width:200px;" aria-label="Cari siswa belum mendaftar">
             <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
             <?php if ($unregisteredSearch !== ''): ?>
-                <a class="btn btn-sm btn-secondary" href="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>">Reset</a>
+                <a class="btn btn-sm btn-secondary" href="<?= $e($participantResetUrl) ?>">Reset</a>
             <?php endif; ?>
         </form>
     </div>

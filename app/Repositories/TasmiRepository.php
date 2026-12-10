@@ -735,9 +735,38 @@ final class TasmiRepository
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    /** @return array<int, array<string, mixed>> */
-    public function registrationsForSchedule(int $scheduleId): array
+    /**
+     * Peserta ujian pada sebuah jadwal, dengan filter opsional:
+     * q (nama/NISN/no. induk), attendance, graded ('1' sudah dinilai, '0' belum).
+     *
+     * @param array{q?:string, attendance?:string, graded?:string} $filters
+     * @return array<int, array<string, mixed>>
+     */
+    public function registrationsForSchedule(int $scheduleId, array $filters = []): array
     {
+        $where = ['r.schedule_id = ?'];
+        $params = [$scheduleId];
+
+        $search = trim((string)($filters['q'] ?? ''));
+        if ($search !== '') {
+            $term = '%' . $search . '%';
+            $where[] = '(u.full_name LIKE ? OR s.student_number LIKE ? OR s.nisn LIKE ?)';
+            array_push($params, $term, $term, $term);
+        }
+
+        $attendance = (string)($filters['attendance'] ?? '');
+        if (in_array($attendance, ['pending', 'present', 'absent', 'cancelled'], true)) {
+            $where[] = 'r.attendance = ?';
+            $params[] = $attendance;
+        }
+
+        $graded = (string)($filters['graded'] ?? '');
+        if ($graded === '1') {
+            $where[] = "r.status = 'graded'";
+        } elseif ($graded === '0') {
+            $where[] = "r.status <> 'graded'";
+        }
+
         $stmt = $this->db->prepare(
             "SELECT r.*, s.student_number, u.full_name AS student_name, c.name AS class_name,
                     sc.scheduled_at AS slot_at, sc.location AS slot_location, sc.quota AS slot_quota
@@ -746,12 +775,20 @@ final class TasmiRepository
              JOIN users u ON u.id = s.user_id
              LEFT JOIN classes c ON c.id = s.class_id
              LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
-             WHERE r.schedule_id = ?
+             WHERE " . implode(' AND ', $where) . "
              ORDER BY sc.scheduled_at ASC, u.full_name ASC"
         );
-        $stmt->execute([$scheduleId]);
+        $stmt->execute($params);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function registrationCountForSchedule(int $scheduleId): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tasmi_registrations WHERE schedule_id = ?');
+        $stmt->execute([$scheduleId]);
+
+        return (int)$stmt->fetchColumn();
     }
 
     /** @return array<int, array<string, mixed>> */

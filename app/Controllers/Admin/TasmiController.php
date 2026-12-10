@@ -309,6 +309,17 @@ final class TasmiController
 
         $isExam = (string)$schedule['type'] === 'ujian';
         $unregisteredSearch = trim((string)($request->input('q') ?? ''));
+        $participantFilters = [
+            'q' => trim((string)($request->input('f_q') ?? '')),
+            'attendance' => (string)($request->input('f_attendance') ?? ''),
+            'graded' => (string)($request->input('f_graded') ?? ''),
+        ];
+        if (!in_array($participantFilters['attendance'], ['', 'pending', 'present', 'absent', 'cancelled'], true)) {
+            $participantFilters['attendance'] = '';
+        }
+        if (!in_array($participantFilters['graded'], ['', '0', '1'], true)) {
+            $participantFilters['graded'] = '';
+        }
         $unregistered = ['total' => 0, 'data' => []];
         $unregisteredRestricted = false;
         if ($isExam) {
@@ -339,7 +350,9 @@ final class TasmiController
             'juzStarts' => Quran::juzStarts(),
             'csrf' => Csrf::token(),
             'examSlots' => $this->tasmi->examSlots($scheduleId),
-            'registrations' => $this->tasmi->registrationsForSchedule($scheduleId),
+            'registrations' => $this->tasmi->registrationsForSchedule($scheduleId, $participantFilters),
+            'registrationTotal' => $this->tasmi->registrationCountForSchedule($scheduleId),
+            'participantFilters' => $participantFilters,
             'unregistered' => $unregistered,
             'unregisteredSearch' => $unregisteredSearch,
             'unregisteredRestricted' => $unregisteredRestricted,

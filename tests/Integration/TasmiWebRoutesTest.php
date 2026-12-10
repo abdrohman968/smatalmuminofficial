@@ -221,6 +221,24 @@ final class TasmiWebRoutesTest extends TestCase
         return substr($html, (int)$start, (int)$end - (int)$start);
     }
 
+    private function participantSection(string $html): string
+    {
+        $start = strpos($html, '<!-- pendaftar:start -->');
+        $end = strpos($html, '<!-- pendaftar:end -->');
+        $this->assertNotFalse($start, 'Penanda awal daftar pendaftar tidak ditemukan.');
+        $this->assertNotFalse($end, 'Penanda akhir daftar pendaftar tidak ditemukan.');
+
+        return substr($html, (int)$start, (int)$end - (int)$start);
+    }
+
+    /** @return array<int, int> */
+    private function registrationIdsInSection(string $section): array
+    {
+        preg_match_all('/data-registration-id="(\d+)"/', $section, $matches);
+
+        return array_map('intval', $matches[1] ?? []);
+    }
+
     /** @return array{0:int, 1:int} */
     private function createExamSchedule(?int $classId, int $quota, string $when = '+2 days'): array
     {
@@ -1178,6 +1196,98 @@ final class TasmiWebRoutesTest extends TestCase
 
         $this->assertSame($classBefore + 1, $repo->pendingCount([$classId]));
         $this->assertSame($otherBefore, $repo->pendingCount([$otherClass]));
+    }
+
+    public function testParticipantSearchAndFiltersNarrowRegistrationRows(): void
+    {
+        $students = $this->activeStudents(2);
+        if (count($students) < 2) {
+            $this->markTestSkipped('Butuh minimal 2 siswa aktif.');
+        }
+
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 5);
+        $repo = new TasmiRepository($this->db);
+        $firstId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 1,
+        ]);
+        $secondId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[1]['student_id'],
+            'juz' => 2,
+        ]);
+        $this->assertGreaterThan(0, $firstId);
+        $this->assertGreaterThan(0, $secondId);
+
+        $section = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_q=' . urlencode((string)$students[0]['student_number']))
+        );
+        $this->assertSame([$firstId], $this->registrationIdsInSection($section), 'Pencarian harus menyisakan satu peserta.');
+        $this->assertStringContainsString('Menampilkan 1 dari 2 peserta', $section);
+
+        $repo->markAttendance($firstId, 'present');
+        $repo->markAttendance($secondId, 'absent');
+
+        $present = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_attendance=present')
+        );
+        $this->assertSame([$firstId], $this->registrationIdsInSection($present));
+
+        $absent = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_attendance=absent')
+        );
+        $this->assertSame([$secondId], $this->registrationIdsInSection($absent));
+
+        $repo->gradeRegistration($secondId, [
+            'score' => 80,
+            'attitude_score' => 85,
+            'predicate' => 'Jayyid Jiddan',
+            'notes' => 'Filter uji.',
+            'graded_by' => 1,
+        ]);
+
+        $graded = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_graded=1')
+        );
+        $this->assertSame([$secondId], $this->registrationIdsInSection($graded));
+
+        $ungraded = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_graded=0')
+        );
+        $this->assertSame([$firstId], $this->registrationIdsInSection($ungraded));
+
+        $empty = $this->participantSection(
+            $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_q=' . urlencode('TIDAK-ADA-PESERTA-INI'))
+        );
+        $this->assertSame([], $this->registrationIdsInSection($empty));
+        $this->assertStringContainsString('Tidak ada peserta yang cocok dengan filter', $empty);
+
+        $stats = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId . '?f_attendance=present');
+        $this->assertMatchesRegularExpression(
+            '/Pendaftar ujian<\/span>\s*<span class="stat-value">2<\/span>/',
+            $stats,
+            'Kartu statistik harus tetap menampilkan total peserta, bukan hasil filter.'
+        );
+    }
+
+    public function testParticipantFilterKeepsUnregisteredSearch(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+        [$scheduleId] = $this->createExamSchedule($classId, 5);
+
+        $html = $this->dispatch(
+            'GET',
+            '/admin/tasmi/jadwal/' . $scheduleId . '?q=' . urlencode((string)$students[0]['student_number']) . '&f_graded=0'
+        );
+
+        $this->assertStringContainsString('name="f_graded"', $html);
+        $participant = $this->participantSection($html);
+        $this->assertStringContainsString('name="q" value="' . $students[0]['student_number'] . '"', $participant);
+        $unregistered = $this->unregisteredSection($html);
+        $this->assertStringContainsString('name="f_graded" value="0"', $unregistered);
     }
 
     public function testAdminExamScheduleShowsSlotsAndRegistrants(): void
