@@ -160,7 +160,7 @@ final class TasmiController
 
         Response::redirect('/student/tasmi?success=' . urlencode(
             'Setoran #' . $id . ' dikirim dan menunggu verifikasi guru.'
-        ));
+        ) . '#riwayat');
     }
 
     public function delete(Request $request, string $id): never
@@ -178,7 +178,7 @@ final class TasmiController
         }
 
         $this->tasmi->deleteRecord((int)$id);
-        Response::redirect('/student/tasmi?success=' . urlencode('Pengajuan setoran dibatalkan.'));
+        Response::redirect('/student/tasmi?success=' . urlencode('Pengajuan setoran dibatalkan.') . '#riwayat');
     }
 
     public function examRegister(Request $request): never

@@ -263,6 +263,15 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertStringContainsString('Kirim Setoran', $html);
         $this->assertStringContainsString('Riwayat Setoran', $html);
         $this->assertStringContainsString('student-bottom-item', $html);
+
+        // Menu tab siswa.
+        $this->assertStringContainsString('role="tablist"', $html);
+        $this->assertStringContainsString('data-tasmi-tab="ujian"', $html);
+        $this->assertStringContainsString('data-tasmi-tab="setoran"', $html);
+        $this->assertStringContainsString('data-tasmi-tab="riwayat"', $html);
+        $this->assertStringContainsString('data-tasmi-panel="ujian"', $html);
+        $this->assertStringContainsString('data-tasmi-panel="setoran"', $html);
+        $this->assertStringContainsString('data-tasmi-panel="riwayat"', $html);
     }
 
     public function testUpcomingForStudentFiltersPublishedUpcomingAndClass(): void

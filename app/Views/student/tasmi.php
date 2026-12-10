@@ -23,6 +23,12 @@ foreach ($juzProgress as $count) {
         $verifiedJuz++;
     }
 }
+$pendingCount = 0;
+foreach ($records as $record) {
+    if ((string)$record['status'] === 'pending') {
+        $pendingCount++;
+    }
+}
 ?>
 <style>
 .tasmi-hero {
@@ -68,6 +74,20 @@ foreach ($juzProgress as $count) {
 .tasmi-exam-note { margin-top: 10px; font-size: 12.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; }
 @media (max-width: 560px) { .tasmi-exam-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .tasmi-juz-grid { grid-template-columns: repeat(5, 1fr); } }
+.tasmi-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 14px; padding: 6px; overflow-x: auto; }
+.tasmi-tab {
+    flex: 1 1 auto; white-space: nowrap; border: 0; background: transparent; color: #475569;
+    font-size: 13px; font-weight: 700; font-family: inherit; padding: 10px 14px; border-radius: 10px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px;
+}
+.tasmi-tab:hover { color: #0f172a; background: rgba(15,23,42,0.05); }
+.tasmi-tab[aria-selected="true"] { background: #fff; color: #047857; box-shadow: 0 2px 8px rgba(15,23,42,0.08); }
+.tasmi-tab:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+.tasmi-tab-count { background: #e2e8f0; color: #475569; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
+.tasmi-tab[aria-selected="true"] .tasmi-tab-count { background: #047857; color: #fff; }
+.tasmi-tab-count-warn { background: #fdecc0; color: #b45309; }
+.tasmi-tab[aria-selected="true"] .tasmi-tab-count-warn { background: #d97706; color: #fff; }
+.tasmi-tabpanel[hidden] { display: none; }
 </style>
 
 <section class="tasmi-hero">
@@ -89,7 +109,22 @@ foreach ($juzProgress as $count) {
     </div>
 </section>
 
-<section class="tasmi-panel" id="ujian" style="margin-bottom:18px;">
+<div class="tasmi-tabs" role="tablist" aria-label="Menu Tasmi">
+    <button type="button" class="tasmi-tab" id="tab-ujian" role="tab" aria-controls="panel-ujian" aria-selected="true" data-tasmi-tab="ujian">
+        Ujian Tasmi
+        <?php if (count($examSchedules) > 0): ?><span class="tasmi-tab-count"><?= count($examSchedules) ?></span><?php endif; ?>
+    </button>
+    <button type="button" class="tasmi-tab" id="tab-setoran" role="tab" aria-controls="panel-setoran" aria-selected="false" tabindex="-1" data-tasmi-tab="setoran">
+        Setoran
+    </button>
+    <button type="button" class="tasmi-tab" id="tab-riwayat" role="tab" aria-controls="panel-riwayat" aria-selected="false" tabindex="-1" data-tasmi-tab="riwayat">
+        Riwayat Setoran
+        <?php if ($pendingCount > 0): ?><span class="tasmi-tab-count tasmi-tab-count-warn"><?= $pendingCount ?></span><?php endif; ?>
+    </button>
+</div>
+
+<div class="tasmi-tabpanel" id="panel-ujian" role="tabpanel" aria-labelledby="tab-ujian" data-tasmi-panel="ujian">
+<section class="tasmi-panel">
     <h2>Ujian Tasmi</h2>
     <p class="sub">Pilih juz dan hari ujian sesuai kuota yang masih tersedia. Jadwal muncul otomatis setelah dipublikasikan.</p>
 
@@ -202,7 +237,9 @@ foreach ($juzProgress as $count) {
         </div>
     <?php endif; ?>
 </section>
+</div><!-- /panel-ujian -->
 
+<div class="tasmi-tabpanel" id="panel-setoran" role="tabpanel" aria-labelledby="tab-setoran" data-tasmi-panel="setoran" hidden>
 <div class="tasmi-layout">
     <section class="tasmi-panel">
         <h2>Ajukan Setoran</h2>
@@ -279,7 +316,9 @@ foreach ($juzProgress as $count) {
         </p>
     </section>
 </div>
+</div><!-- /panel-setoran -->
 
+<div class="tasmi-tabpanel" id="panel-riwayat" role="tabpanel" aria-labelledby="tab-riwayat" data-tasmi-panel="riwayat" hidden>
 <section class="tasmi-panel">
     <h2>Riwayat Setoran</h2>
     <p class="sub">Setoran yang dikirim akan berstatus menunggu sampai guru memverifikasi.</p>
@@ -334,6 +373,7 @@ foreach ($juzProgress as $count) {
         </div>
     <?php endif; ?>
 </section>
+</div><!-- /panel-riwayat -->
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
@@ -376,6 +416,52 @@ foreach ($juzProgress as $count) {
     });
     ayahStart.addEventListener('input', update);
     ayahEnd.addEventListener('input', update);
+})();
+
+(function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tasmi-tab]'));
+    var panels = Array.prototype.slice.call(document.querySelectorAll('[data-tasmi-panel]'));
+    if (!tabs.length) return;
+
+    function activate(name, focus) {
+        var found = false;
+        tabs.forEach(function (t) {
+            var on = t.getAttribute('data-tasmi-tab') === name;
+            if (on) found = true;
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            t.tabIndex = on ? 0 : -1;
+            if (on && focus) t.focus();
+        });
+        if (!found) return;
+        panels.forEach(function (p) {
+            p.hidden = p.getAttribute('data-tasmi-panel') !== name;
+        });
+        if (window.history && history.replaceState) {
+            history.replaceState(null, '', '#' + name);
+        } else {
+            window.location.hash = name;
+        }
+    }
+
+    tabs.forEach(function (t, i) {
+        t.addEventListener('click', function () {
+            activate(t.getAttribute('data-tasmi-tab'), false);
+        });
+        t.addEventListener('keydown', function (e) {
+            var k = e.key, idx;
+            if (k === 'ArrowRight') idx = (i + 1) % tabs.length;
+            else if (k === 'ArrowLeft') idx = (i - 1 + tabs.length) % tabs.length;
+            else if (k === 'Home') idx = 0;
+            else if (k === 'End') idx = tabs.length - 1;
+            else return;
+            e.preventDefault();
+            activate(tabs[idx].getAttribute('data-tasmi-tab'), true);
+        });
+    });
+
+    var initial = (window.location.hash || '').replace(/^#/, '');
+    var valid = tabs.some(function (t) { return t.getAttribute('data-tasmi-tab') === initial; });
+    activate(valid ? initial : tabs[0].getAttribute('data-tasmi-tab'), false);
 })();
 </script>
 
