@@ -118,7 +118,14 @@ foreach ($pagination['data'] as $row) {
     <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Hari Pelaksanaan &amp; Kuota</h3>
     <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Siswa memilih salah satu hari di bawah ini. Isi kuota 0 untuk tanpa batas.</p>
     <?php if (empty($examSlots)): ?>
-        <div class="cell-muted" style="font-size:13px;margin-bottom:12px;">Belum ada hari pelaksanaan yang dibuka.</div>
+        <div class="info-note" style="margin-bottom:12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <div>
+                Belum ada hari pelaksanaan khusus. Selama kosong, siswa memakai
+                <strong>tanggal jadwal (<?= $e(date('d/m/Y H:i', strtotime((string)$schedule['scheduled_at']))) ?> WIB)</strong>
+                sebagai hari ujian dengan kuota bebas. Tambah hari di bawah untuk mengatur beberapa hari beserta kuota per hari.
+            </div>
+        </div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="data-table">

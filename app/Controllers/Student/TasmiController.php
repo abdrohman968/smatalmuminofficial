@@ -33,24 +33,58 @@ final class TasmiController
         foreach ($registrations as $reg) {
             $registrationBySchedule[(int)$reg['schedule_id']] = $reg;
         }
-        foreach ($examSchedules as &$scheduleRow) {
+
+        $now = time();
+        $selectable = [];
+        foreach ($examSchedules as $scheduleRow) {
             $scheduleId = (int)$scheduleRow['id'];
-            $slots = $this->tasmi->examSlots($scheduleId);
-            $hasOpenSlot = false;
-            foreach ($slots as &$slot) {
+            $days = [];
+            foreach ($this->tasmi->examSlots($scheduleId) as $slot) {
+                $slotTs = strtotime((string)$slot['scheduled_at']);
+                if ($slotTs === false || $slotTs < $now) {
+                    continue;
+                }
                 $quota = (int)$slot['quota'];
                 $registered = (int)$slot['registered'];
-                $slot['remaining'] = $quota > 0 ? max(0, $quota - $registered) : null;
-                if ($slot['remaining'] === null || $slot['remaining'] > 0) {
-                    $hasOpenSlot = true;
+                $days[] = [
+                    'id' => (int)$slot['id'],
+                    'scheduled_at' => (string)$slot['scheduled_at'],
+                    'location' => $slot['location'] ?? null,
+                    'remaining' => $quota > 0 ? max(0, $quota - $registered) : null,
+                ];
+            }
+            if ($days === []) {
+                // Jadwal terbit tanpa hari khusus: tanggal jadwal menjadi hari default.
+                $schTs = strtotime((string)$scheduleRow['scheduled_at']);
+                if ($schTs !== false && $schTs >= $now) {
+                    $days[] = [
+                        'id' => 0,
+                        'scheduled_at' => (string)$scheduleRow['scheduled_at'],
+                        'location' => $scheduleRow['location'] ?? null,
+                        'remaining' => null,
+                    ];
                 }
             }
-            unset($slot);
-            $scheduleRow['slots'] = $slots;
+
+            $registration = $registrationBySchedule[$scheduleId] ?? null;
+            if ($days === [] && $registration === null) {
+                continue;
+            }
+
+            $hasOpenSlot = false;
+            foreach ($days as $day) {
+                if ($day['remaining'] === null || $day['remaining'] > 0) {
+                    $hasOpenSlot = true;
+                    break;
+                }
+            }
+
+            $scheduleRow['days'] = $days;
             $scheduleRow['has_open_slot'] = $hasOpenSlot;
-            $scheduleRow['registration'] = $registrationBySchedule[$scheduleId] ?? null;
+            $scheduleRow['registration'] = $registration;
+            $selectable[] = $scheduleRow;
         }
-        unset($scheduleRow);
+        $examSchedules = $selectable;
 
         Response::view('student/tasmi', [
             'title' => 'Tasmi Saya',

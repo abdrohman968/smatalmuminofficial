@@ -706,10 +706,6 @@ final class TasmiRepository
              LEFT JOIN teachers t ON t.id = sch.examiner_teacher_id
              LEFT JOIN users tu ON tu.id = t.user_id
              WHERE {$where}
-               AND EXISTS (
-                   SELECT 1 FROM tasmi_exam_slots sl
-                   WHERE sl.schedule_id = sch.id AND sl.scheduled_at >= NOW()
-               )
              ORDER BY sch.scheduled_at ASC
              LIMIT {$limit}"
         );
@@ -733,6 +729,30 @@ final class TasmiRepository
 
         $this->db->beginTransaction();
         try {
+            if ($slotId <= 0) {
+                // Jadwal terbit tanpa hari khusus: pakai tanggal jadwal sebagai hari default.
+                $schStmt = $this->db->prepare('SELECT * FROM tasmi_schedules WHERE id = ? FOR UPDATE');
+                $schStmt->execute([$scheduleId]);
+                $schedule = $schStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$schedule) {
+                    throw new \RuntimeException('Jadwal ujian tidak ditemukan.');
+                }
+                $find = $this->db->prepare(
+                    'SELECT id FROM tasmi_exam_slots WHERE schedule_id = ? AND scheduled_at = ? ORDER BY id ASC LIMIT 1'
+                );
+                $find->execute([$scheduleId, (string)$schedule['scheduled_at']]);
+                $existingSlot = $find->fetchColumn();
+                if ($existingSlot) {
+                    $slotId = (int)$existingSlot;
+                } else {
+                    $ins = $this->db->prepare(
+                        'INSERT INTO tasmi_exam_slots (schedule_id, scheduled_at, quota, location) VALUES (?, ?, 0, ?)'
+                    );
+                    $ins->execute([$scheduleId, (string)$schedule['scheduled_at'], $schedule['location'] ?? null]);
+                    $slotId = (int)$this->db->lastInsertId();
+                }
+            }
+
             $slotStmt = $this->db->prepare(
                 'SELECT * FROM tasmi_exam_slots WHERE id = ? AND schedule_id = ? FOR UPDATE'
             );

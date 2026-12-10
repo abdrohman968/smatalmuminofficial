@@ -574,6 +574,51 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame('Tajwid baik.', (string)$graded['notes']);
     }
 
+    public function testStudentCanRegisterExamPublishedWithoutExplicitDays(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $repo = new TasmiRepository($this->db);
+        $title = 'Ujian Tanpa Hari ' . bin2hex(random_bytes(2));
+        $when = date('Y-m-d H:i:s', strtotime('+2 days'));
+        $scheduleId = $repo->createSchedule([
+            'title' => $title,
+            'type' => 'ujian',
+            'scheduled_at' => $when,
+            'class_id' => null,
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => 1,
+        ]);
+        $this->createdSchedules[] = $scheduleId;
+        // Sengaja tanpa slot: harus tetap tampil dan memakai tanggal jadwal.
+
+        $this->login($student);
+        $html = $this->dispatch('GET', '/student/tasmi');
+        $this->assertStringContainsString($title, $html);
+        $this->assertStringContainsString('Daftar Ujian', $html);
+        $this->assertStringContainsString('name="slot_id"', $html);
+        $this->assertStringContainsString('value="0"', $html);
+
+        $this->dispatch('POST', '/student/tasmi/daftar', [
+            'schedule_id' => $scheduleId,
+            'slot_id' => 0,
+            'juz' => 7,
+        ]);
+        $this->assertStringStartsWith('/student/tasmi', (string)Response::$lastRedirect);
+
+        $reg = $this->db->query(
+            'SELECT * FROM tasmi_registrations WHERE schedule_id = ' . $scheduleId . ' AND student_id = ' . (int)$student['student_id']
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($reg);
+        $this->assertSame(7, (int)$reg['juz']);
+
+        $slot = $this->db->query('SELECT * FROM tasmi_exam_slots WHERE id = ' . (int)$reg['slot_id'])->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($slot);
+        $this->assertSame($when, (string)$slot['scheduled_at']);
+        $this->assertSame(0, (int)$slot['quota']);
+    }
+
     public function testAdminExamScheduleShowsSlotsAndRegistrants(): void
     {
         [$scheduleId] = $this->createExamSchedule(null, 2);

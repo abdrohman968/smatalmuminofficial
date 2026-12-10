@@ -103,7 +103,7 @@ foreach ($juzProgress as $count) {
             <?php foreach ($examSchedules as $sch): ?>
                 <?php
                 $reg = $sch['registration'] ?? null;
-                $slots = $sch['slots'] ?? [];
+                $days = $sch['days'] ?? [];
                 $isGraded = $reg && (string)$reg['status'] === 'graded';
                 $schTs = strtotime((string)$sch['scheduled_at']);
                 ?>
@@ -157,7 +157,7 @@ foreach ($juzProgress as $count) {
                                 </form>
                             <?php endif; ?>
                         </div>
-                    <?php elseif (!empty($slots)): ?>
+                    <?php elseif (!empty($days)): ?>
                         <form method="post" action="/student/tasmi/daftar" class="tasmi-exam-form">
                             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
                             <input type="hidden" name="schedule_id" value="<?= (int)$sch['id'] ?>">
@@ -173,15 +173,15 @@ foreach ($juzProgress as $count) {
                                 <div class="field" style="margin-bottom:0;">
                                     <label class="field-label" for="examSlot<?= (int)$sch['id'] ?>">Hari &amp; waktu</label>
                                     <select id="examSlot<?= (int)$sch['id'] ?>" name="slot_id" class="form-control" required>
-                                        <?php foreach ($slots as $slot): ?>
+                                        <?php foreach ($days as $day): ?>
                                             <?php
-                                            $slotTs = strtotime((string)$slot['scheduled_at']);
-                                            $remaining = $slot['remaining'];
+                                            $dayTs = strtotime((string)$day['scheduled_at']);
+                                            $remaining = $day['remaining'];
                                             $isFull = $remaining !== null && $remaining <= 0;
                                             ?>
-                                            <option value="<?= (int)$slot['id'] ?>" <?= $isFull ? 'disabled' : '' ?>>
-                                                <?= $slotTs !== false ? $e(date('d M Y H:i', $slotTs)) : '-' ?> WIB
-                                                <?php if (!empty($slot['location'])): ?> — <?= $e($slot['location']) ?><?php endif; ?>
+                                            <option value="<?= (int)$day['id'] ?>" <?= $isFull ? 'disabled' : '' ?>>
+                                                <?= $dayTs !== false ? $e(date('d M Y H:i', $dayTs)) : '-' ?> WIB
+                                                <?php if (!empty($day['location'])): ?> — <?= $e($day['location']) ?><?php endif; ?>
                                                 (<?= $remaining === null ? 'kuota bebas' : ($isFull ? 'kuota penuh' : 'sisa ' . $remaining . ' kursi') ?>)
                                             </option>
                                         <?php endforeach; ?>
