@@ -97,6 +97,27 @@ $contentActive = in_array($activeMenu, [
 
 $logoPath = trim((string)($settings['logo_path'] ?? ''));
 $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favicon.svg';
+
+/* Badge setoran tasmi' yang menunggu verifikasi. Dihitung sesuai lingkup
+   pengguna (guru hanya kelas yang diampu); kegagalan query tidak boleh
+   menggagalkan render halaman. */
+$pendingTasmiCount = 0;
+try {
+    $tasmiBadgeRepo = new \App\Repositories\TasmiRepository(\App\Core\Database::connection());
+    $badgeScope = null;
+    if ($role !== 'admin') {
+        $badgeTeacherId = $tasmiBadgeRepo->findTeacherIdByUserId((int)($user['id'] ?? 0));
+        if ($badgeTeacherId !== null) {
+            $badgeClasses = $tasmiBadgeRepo->homeroomClassIds($badgeTeacherId);
+            if ($badgeClasses !== []) {
+                $badgeScope = $badgeClasses;
+            }
+        }
+    }
+    $pendingTasmiCount = $tasmiBadgeRepo->pendingCount($badgeScope);
+} catch (\Throwable $e) {
+    $pendingTasmiCount = 0;
+}
 ?>
 <!doctype html>
 <html lang="id">
@@ -117,7 +138,7 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261210a">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261210b">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -291,6 +312,9 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
                 <button type="button" class="nav-item nav-toggle">
                     <svg class="nav-icon" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
                     Tasmi'
+                    <?php if ($pendingTasmiCount > 0): ?>
+                        <span class="nav-badge" aria-label="<?= (int)$pendingTasmiCount ?> setoran menunggu verifikasi" title="<?= (int)$pendingTasmiCount ?> setoran menunggu verifikasi"><?= (int)$pendingTasmiCount ?></span>
+                    <?php endif; ?>
                     <svg class="nav-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <div class="nav-sub">
@@ -399,7 +423,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210b"></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

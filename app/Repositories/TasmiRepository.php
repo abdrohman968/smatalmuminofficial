@@ -383,6 +383,32 @@ final class TasmiRepository
     }
 
     /**
+     * Jumlah setoran berstatus pending (menunggu verifikasi), opsional
+     * dibatasi ke kelas tertentu agar cocok dengan lingkup guru.
+     *
+     * @param array<int,int>|null $classIds
+     */
+    public function pendingCount(?array $classIds = null): int
+    {
+        $where = ["r.status = 'pending'"];
+        if ($classIds !== null) {
+            $ids = array_values(array_filter(array_map('intval', $classIds)));
+            if ($ids === []) {
+                return 0;
+            }
+            $where[] = 's.class_id IN (' . implode(',', $ids) . ')';
+        }
+
+        $stmt = $this->db->query(
+            'SELECT COUNT(*) FROM tasmi_records r
+             JOIN students s ON s.id = r.student_id
+             WHERE ' . implode(' AND ', $where)
+        );
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
      * Jumlah setoran terverifikasi per juz (1-30) untuk siswa.
      *
      * @return array<int, int>

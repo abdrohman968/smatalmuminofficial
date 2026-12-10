@@ -541,6 +541,20 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     color: var(--ink-400);
     transition: transform .2s ease;
 }
+.nav-toggle .nav-badge { margin-left: auto; }
+.nav-toggle .nav-badge + .nav-chevron { margin-left: 6px; }
+.nav-badge {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--warning);
+    color: #1f2937;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
 .nav-group.open > .nav-toggle .nav-chevron { transform: rotate(180deg); }
 .nav-group.current > .nav-toggle { color: var(--brand-900); background: #f6f9f7; }
 .nav-group.current > .nav-toggle .nav-icon { color: var(--brand-900); }

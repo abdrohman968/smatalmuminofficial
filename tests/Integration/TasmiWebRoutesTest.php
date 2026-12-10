@@ -1097,6 +1097,89 @@ final class TasmiWebRoutesTest extends TestCase
         }
     }
 
+    public function testAdminSidebarShowsPendingTasmiBadge(): void
+    {
+        $student = $this->activeStudents(1)[0];
+        $repo = new TasmiRepository($this->db);
+        $baseline = $repo->pendingCount();
+
+        $id = $repo->createRecord([
+            'student_id' => (int)$student['student_id'],
+            'schedule_id' => null,
+            'teacher_id' => null,
+            'created_by' => 1,
+            'source' => 'siswa',
+            'type' => 'setoran',
+            'surah_number' => 1,
+            'surah_name' => 'Al-Fatihah',
+            'ayah_start' => 1,
+            'ayah_end' => 7,
+            'juz' => 1,
+            'score' => null,
+            'predicate' => null,
+            'notes' => null,
+            'status' => 'pending',
+            'submitted_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->createdRecords[] = $id;
+
+        $this->assertSame($baseline + 1, $repo->pendingCount());
+        $this->assertSame(0, $repo->pendingCount([]), 'Lingkup kelas kosong tidak boleh menghitung setoran mana pun.');
+
+        $html = $this->dispatch('GET', '/admin/tasmi');
+        $this->assertStringContainsString(
+            ($baseline + 1) . ' setoran menunggu verifikasi',
+            $html,
+            'Sidebar harus menampilkan jumlah setoran yang menunggu verifikasi.'
+        );
+
+        $this->db->exec("UPDATE tasmi_records SET status = 'verified' WHERE id = " . $id);
+        $this->assertSame($baseline, $repo->pendingCount());
+        $this->assertStringNotContainsString(($baseline + 1) . ' setoran menunggu verifikasi', $this->dispatch('GET', '/admin/tasmi'));
+    }
+
+    public function testPendingCountHonoursClassScope(): void
+    {
+        $student = $this->activeStudents(1)[0];
+        $classId = (int)$student['class_id'];
+        if ($classId < 1) {
+            $this->markTestSkipped('Siswa pertama tidak memiliki kelas.');
+        }
+        $otherClass = (int)$this->db->query(
+            'SELECT id FROM classes WHERE id <> ' . $classId . ' ORDER BY id LIMIT 1'
+        )->fetchColumn();
+        if ($otherClass < 1) {
+            $this->markTestSkipped('Butuh kelas lain untuk uji lingkup.');
+        }
+
+        $repo = new TasmiRepository($this->db);
+        $classBefore = $repo->pendingCount([$classId]);
+        $otherBefore = $repo->pendingCount([$otherClass]);
+
+        $id = $repo->createRecord([
+            'student_id' => (int)$student['student_id'],
+            'schedule_id' => null,
+            'teacher_id' => null,
+            'created_by' => 1,
+            'source' => 'siswa',
+            'type' => 'setoran',
+            'surah_number' => 1,
+            'surah_name' => 'Al-Fatihah',
+            'ayah_start' => 1,
+            'ayah_end' => 7,
+            'juz' => 2,
+            'score' => null,
+            'predicate' => null,
+            'notes' => null,
+            'status' => 'pending',
+            'submitted_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->createdRecords[] = $id;
+
+        $this->assertSame($classBefore + 1, $repo->pendingCount([$classId]));
+        $this->assertSame($otherBefore, $repo->pendingCount([$otherClass]));
+    }
+
     public function testAdminExamScheduleShowsSlotsAndRegistrants(): void
     {
         [$scheduleId] = $this->createExamSchedule(null, 2);
