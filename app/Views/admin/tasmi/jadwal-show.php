@@ -64,6 +64,26 @@ foreach ($pagination['data'] as $row) {
 </div>
 
 <div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px;">
+    <?php if ($isExam): ?>
+    <div class="stat-card">
+        <span class="stat-icon tone-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
+        </span>
+        <span class="stat-body">
+            <span class="stat-label">Pendaftar ujian</span>
+            <span class="stat-value"><?= count($registrations) ?></span>
+        </span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-icon tone-amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </span>
+        <span class="stat-body">
+            <span class="stat-label">Hari pelaksanaan</span>
+            <span class="stat-value"><?= count($examSlots) ?></span>
+        </span>
+    </div>
+    <?php else: ?>
     <div class="stat-card">
         <span class="stat-icon tone-green">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
@@ -82,6 +102,7 @@ foreach ($pagination['data'] as $row) {
             <span class="stat-value"><?= $pendingCount ?></span>
         </span>
     </div>
+    <?php endif; ?>
     <div class="stat-card">
         <span class="stat-icon tone-blue">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
@@ -256,6 +277,7 @@ foreach ($pagination['data'] as $row) {
 </div>
 <?php endif; ?>
 
+<?php if (!$isExam): ?>
 <div class="table-card">
     <div class="table-responsive">
         <table class="data-table">
@@ -333,6 +355,7 @@ foreach ($pagination['data'] as $row) {
         </table>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- Modal Catat Hasil -->
 <div id="modalCreateTasmi" class="modal-backdrop">

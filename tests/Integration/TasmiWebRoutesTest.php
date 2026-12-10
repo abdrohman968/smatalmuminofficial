@@ -661,6 +661,32 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertStringContainsString('Hari Pelaksanaan', $html);
         $this->assertStringContainsString('Pendaftar', $html);
         $this->assertStringContainsString('Tambah Hari', $html);
+        // Tabel "Hasil" lama (tasmi_records) tidak relevan untuk jadwal ujian.
+        $this->assertStringContainsString('Pendaftar ujian', $html);
+        $this->assertStringNotContainsString('Belum Ada Hasil', $html);
+    }
+
+    public function testAdminNonExamScheduleKeepsCatatHasilTable(): void
+    {
+        $repo = new TasmiRepository($this->db);
+        $scheduleId = $repo->createSchedule([
+            'title' => 'Tasmi Umum ' . bin2hex(random_bytes(2)),
+            'type' => 'tasmi',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime('+1 day')),
+            'class_id' => null,
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => 1,
+        ]);
+        $this->createdSchedules[] = $scheduleId;
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+
+        $this->assertStringContainsString('Catat Hasil', $html);
+        $this->assertStringContainsString('Belum Ada Hasil', $html);
+        $this->assertStringNotContainsString('Hari Pelaksanaan', $html);
     }
 
     private function lastScheduleId(): int
