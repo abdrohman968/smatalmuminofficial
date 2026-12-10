@@ -12,6 +12,7 @@ final class Response
     public static ?int $lastStatusCode = null;
     public static ?array $lastJsonData = null;
     public static ?string $lastRedirect = null;
+    public static ?array $lastDownload = null;
 
     public static function json(array $data, int $status = 200): never
     {
@@ -54,6 +55,28 @@ final class Response
     public static function view(string $view, array $data = []): void
     {
         echo self::renderView($view, $data);
+    }
+
+    /**
+     * Kirim berkas (mis. ekspor CSV) sebagai unduhan.
+     */
+    public static function download(string $filename, string $content, string $contentType = 'text/csv; charset=utf-8'): never
+    {
+        self::$lastStatusCode = 200;
+        self::$lastDownload = ['filename' => $filename, 'content' => $content, 'content_type' => $contentType];
+
+        if (!headers_sent()) {
+            header('Content-Type: ' . $contentType);
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Cache-Control: no-store, private');
+        }
+
+        echo $content;
+
+        if (self::$exitOnSend) {
+            exit;
+        }
+        throw new \Exception('EXIT_SIMULATED');
     }
 
     public static function renderView(string $view, array $data = []): string

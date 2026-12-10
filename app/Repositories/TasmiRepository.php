@@ -833,6 +833,217 @@ final class TasmiRepository
         ]);
     }
 
+    // ---------------------------------------------------------------------
+    // Laporan / rekap Tasmi'
+    // ---------------------------------------------------------------------
+
+    /**
+     * Rekap per siswa (dengan paginasi).
+     *
+     * @param array{class_id?:int|null, from?:string, to?:string} $filters
+     * @return array{data:array<int, array<string, mixed>>, total:int, page:int, per_page:int, total_pages:int}
+     */
+    public function reportStudents(array $filters, int $page = 1, int $perPage = 25): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min($perPage, 100));
+        $offset = ($page - 1) * $perPage;
+
+        [$where, $params] = $this->reportStudentWhere($filters);
+
+        $countStmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM students s JOIN users u ON u.id = s.user_id {$where}"
+        );
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+
+        $stmt = $this->db->prepare(
+            "SELECT s.id AS student_id, s.student_number, s.class_id,
+                    u.full_name AS student_name, c.name AS class_name
+             FROM students s
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             {$where}
+             ORDER BY c.name ASC, u.full_name ASC, s.id ASC
+             LIMIT {$perPage} OFFSET {$offset}"
+        );
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->attachReportAggregates($rows, $filters);
+
+        return [
+            'data' => $rows,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => (int)ceil($total / $perPage),
+        ];
+    }
+
+    /**
+     * Seluruh baris rekap (tanpa paginasi) untuk ekspor.
+     *
+     * @param array{class_id?:int|null, from?:string, to?:string} $filters
+     * @return array<int, array<string, mixed>>
+     */
+    public function reportStudentsAll(array $filters, int $limit = 5000): array
+    {
+        $limit = max(1, min($limit, 20000));
+        [$where, $params] = $this->reportStudentWhere($filters);
+
+        $stmt = $this->db->prepare(
+            "SELECT s.id AS student_id, s.student_number, s.class_id,
+                    u.full_name AS student_name, c.name AS class_name
+             FROM students s
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             {$where}
+             ORDER BY c.name ASC, u.full_name ASC, s.id ASC
+             LIMIT {$limit}"
+        );
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->attachReportAggregates($rows, $filters);
+
+        return $rows;
+    }
+
+    /** @return array{students:int, verified:int, pending:int, rejected:int, juz:int, graded:int} */
+    public function reportSummary(array $filters): array
+    {
+        [$where, $params] = $this->reportStudentWhere($filters);
+
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM students s JOIN users u ON u.id = s.user_id {$where}");
+        $stmt->execute($params);
+        $students = (int)$stmt->fetchColumn();
+
+        $dateSql = '';
+        $recordParams = $params;
+        if (!empty($filters['from'])) {
+            $dateSql .= ' AND r.submitted_at >= ?';
+            $recordParams[] = (string)$filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $dateSql .= ' AND r.submitted_at <= ?';
+            $recordParams[] = (string)$filters['to'];
+        }
+
+        $aggStmt = $this->db->prepare(
+            "SELECT SUM(r.status = 'verified') AS verified,
+                    SUM(r.status = 'pending') AS pending,
+                    SUM(r.status = 'rejected') AS rejected,
+                    COUNT(DISTINCT CASE WHEN r.status = 'verified' THEN r.juz END) AS juz
+             FROM tasmi_records r
+             JOIN students s ON s.id = r.student_id
+             JOIN users u ON u.id = s.user_id
+             {$where}{$dateSql}"
+        );
+        $aggStmt->execute($recordParams);
+        $agg = $aggStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $gradeStmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM tasmi_registrations reg
+             JOIN students s ON s.id = reg.student_id
+             JOIN users u ON u.id = s.user_id
+             {$where} AND reg.status = 'graded'"
+        );
+        $gradeStmt->execute($params);
+        $graded = (int)$gradeStmt->fetchColumn();
+
+        return [
+            'students' => $students,
+            'verified' => (int)($agg['verified'] ?? 0),
+            'pending' => (int)($agg['pending'] ?? 0),
+            'rejected' => (int)($agg['rejected'] ?? 0),
+            'juz' => (int)($agg['juz'] ?? 0),
+            'graded' => $graded,
+        ];
+    }
+
+    /** @return array{0:array<int, string>, 1:array<int, mixed>} */
+    private function reportStudentWhere(array $filters): array
+    {
+        $where = ["u.role = 'student'", 'u.is_active = 1'];
+        $params = [];
+        if (!empty($filters['class_id'])) {
+            $where[] = 's.class_id = ?';
+            $params[] = (int)$filters['class_id'];
+        }
+
+        return ['WHERE ' . implode(' AND ', $where), $params];
+    }
+
+    /**
+     * Lampirkan agregat setoran & ujian ke tiap baris siswa (berdasarkan id siswa).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, mixed> $filters
+     */
+    private function attachReportAggregates(array &$rows, array $filters): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        $ids = array_map(static fn (array $r): int => (int)$r['student_id'], $rows);
+        $in = implode(',', array_fill(0, count($ids), '?'));
+
+        $recordSql = "SELECT r.student_id,
+                             SUM(r.status = 'verified') AS verified_setoran,
+                             SUM(r.status = 'pending') AS pending_setoran,
+                             SUM(r.status = 'rejected') AS rejected_setoran,
+                             COUNT(DISTINCT CASE WHEN r.status = 'verified' THEN r.juz END) AS juz_count,
+                             AVG(CASE WHEN r.status = 'verified' THEN r.score END) AS avg_setoran_score
+                      FROM tasmi_records r
+                      WHERE r.student_id IN ({$in})";
+        $recordParams = $ids;
+        if (!empty($filters['from'])) {
+            $recordSql .= ' AND r.submitted_at >= ?';
+            $recordParams[] = (string)$filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $recordSql .= ' AND r.submitted_at <= ?';
+            $recordParams[] = (string)$filters['to'];
+        }
+        $recordSql .= ' GROUP BY r.student_id';
+        $recordStmt = $this->db->prepare($recordSql);
+        $recordStmt->execute($recordParams);
+        $setoran = [];
+        foreach ($recordStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $setoran[(int)$row['student_id']] = $row;
+        }
+
+        $gradeStmt = $this->db->prepare(
+            "SELECT reg.student_id,
+                    SUM(reg.status = 'graded') AS graded_exams,
+                    AVG(CASE WHEN reg.status = 'graded' THEN reg.score END) AS avg_exam_score,
+                    AVG(CASE WHEN reg.status = 'graded' THEN reg.attitude_score END) AS avg_attitude_score
+             FROM tasmi_registrations reg
+             WHERE reg.student_id IN ({$in})
+             GROUP BY reg.student_id"
+        );
+        $gradeStmt->execute($ids);
+        $exams = [];
+        foreach ($gradeStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $exams[(int)$row['student_id']] = $row;
+        }
+
+        foreach ($rows as &$row) {
+            $id = (int)$row['student_id'];
+            $s = $setoran[$id] ?? [];
+            $e = $exams[$id] ?? [];
+            $row['verified_setoran'] = (int)($s['verified_setoran'] ?? 0);
+            $row['pending_setoran'] = (int)($s['pending_setoran'] ?? 0);
+            $row['rejected_setoran'] = (int)($s['rejected_setoran'] ?? 0);
+            $row['juz_count'] = (int)($s['juz_count'] ?? 0);
+            $row['avg_setoran_score'] = ($s['avg_setoran_score'] ?? null) !== null ? round((float)$s['avg_setoran_score'], 1) : null;
+            $row['graded_exams'] = (int)($e['graded_exams'] ?? 0);
+            $row['avg_exam_score'] = ($e['avg_exam_score'] ?? null) !== null ? round((float)$e['avg_exam_score'], 1) : null;
+            $row['avg_attitude_score'] = ($e['avg_attitude_score'] ?? null) !== null ? round((float)$e['avg_attitude_score'], 1) : null;
+        }
+        unset($row);
+    }
+
     /**
      * @param array<string, mixed> $filters
      * @return array{0:array<int, string>, 1:array<int, mixed>}

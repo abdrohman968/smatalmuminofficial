@@ -298,6 +298,8 @@ $router->post('/admin/tasmi', [AdminTasmiController::class, 'store'], ['auth', '
 $router->post('/admin/tasmi/{id}/verify', [AdminTasmiController::class, 'verify'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/{id}/reject', [AdminTasmiController::class, 'reject'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/{id}/delete', [AdminTasmiController::class, 'delete'], ['auth', 'role:admin,teacher']);
+$router->get('/admin/tasmi/laporan', [AdminTasmiController::class, 'report'], ['auth', 'role:admin,teacher']);
+$router->get('/admin/tasmi/laporan/ekspor', [AdminTasmiController::class, 'reportExport'], ['auth', 'role:admin,teacher']);
 $router->get('/admin/tasmi/jadwal', [AdminTasmiController::class, 'schedules'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/jadwal', [AdminTasmiController::class, 'scheduleStore'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/{id}', [AdminTasmiController::class, 'update'], ['auth', 'role:admin,teacher']);

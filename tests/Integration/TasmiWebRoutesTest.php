@@ -689,6 +689,56 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertStringNotContainsString('Hari Pelaksanaan', $html);
     }
 
+    public function testAdminReportPageRenders(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        $html = $this->dispatch('GET', '/admin/tasmi/laporan');
+
+        $this->assertStringContainsString('Laporan Tasmi', $html);
+        $this->assertStringContainsString('Ekspor CSV', $html);
+        $this->assertStringContainsString('RATA2 SIKAP', $html);
+    }
+
+    public function testAdminReportExportReturnsCsv(): void
+    {
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        $csv = $this->dispatch('GET', '/admin/tasmi/laporan/ekspor');
+
+        $this->assertStringContainsString('Kelas,NIS,Nama', $csv);
+        $this->assertStringContainsString('Rata-rata Sikap', $csv);
+    }
+
+    public function testReportAggregatesReflectVerifiedRecord(): void
+    {
+        $student = $this->firstActiveStudent();
+        $this->insertRecord(['student_id' => (int)$student['student_id']]); // status verified, juz 30
+
+        $repo = new TasmiRepository($this->db);
+        $classId = (int)$this->db->query('SELECT class_id FROM students WHERE id = ' . (int)$student['student_id'])->fetchColumn();
+        $filters = ['class_id' => $classId > 0 ? $classId : null, 'from' => '', 'to' => ''];
+
+        $summary = $repo->reportSummary($filters);
+        $this->assertGreaterThanOrEqual(1, $summary['verified']);
+        $this->assertGreaterThanOrEqual(1, $summary['juz']);
+
+        $rows = $repo->reportStudentsAll($filters);
+        $found = null;
+        foreach ($rows as $row) {
+            if ((int)$row['student_id'] === (int)$student['student_id']) {
+                $found = $row;
+                break;
+            }
+        }
+        $this->assertNotNull($found, 'Baris rekap siswa dengan setoran terverifikasi harus ada.');
+        $this->assertGreaterThanOrEqual(1, $found['verified_setoran']);
+        $this->assertGreaterThanOrEqual(1, $found['juz_count']);
+        $this->assertGreaterThan(0, (float)$found['avg_setoran_score']);
+    }
+
     private function lastScheduleId(): int
     {
         return (int)end($this->createdSchedules);

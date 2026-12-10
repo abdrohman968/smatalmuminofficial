@@ -88,7 +88,7 @@ $cbtActive = in_array($activeMenu, [
     'questions', 'exams', 'monitoring',
     'results', 'leger',
 ], true);
-$tasmiActive = in_array($activeMenu, ['tasmi', 'tasmi_jadwal'], true);
+$tasmiActive = in_array($activeMenu, ['tasmi', 'tasmi_jadwal', 'tasmi_laporan'], true);
 $sistemActive = in_array($activeMenu, ['settings', 'audit_log'], true);
 $contentActive = in_array($activeMenu, [
     'content', 'content_pages', 'content_posts', 'content_categories',
@@ -301,6 +301,10 @@ $faviconPath = trim((string)($settings['favicon_path'] ?? '')) ?: '/assets/favic
                     <a href="/admin/tasmi/jadwal" class="nav-subitem <?= $activeMenu === 'tasmi_jadwal' ? 'active' : '' ?>">
                         <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                         Jadwal &amp; Ujian
+                    </a>
+                    <a href="/admin/tasmi/laporan" class="nav-subitem <?= $activeMenu === 'tasmi_laporan' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 4-5"/></svg>
+                        Laporan Tasmi
                     </a>
                 </div>
             </div>

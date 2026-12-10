@@ -482,6 +482,83 @@ final class TasmiController
     }
 
     // -----------------------------------------------------------------
+    // Laporan / rekap Tasmi'
+    // -----------------------------------------------------------------
+
+    public function report(Request $request): void
+    {
+        Auth::requireRole('admin', 'teacher');
+
+        $filters = $this->reportFilters($request);
+        $page = max(1, (int)$request->input('page', 1));
+
+        Response::view('admin/tasmi/laporan', [
+            'title' => 'Laporan Tasmi',
+            'activeMenu' => 'tasmi_laporan',
+            'pagination' => $this->tasmi->reportStudents($filters, $page, 25),
+            'summary' => $this->tasmi->reportSummary($filters),
+            'filters' => $filters,
+            'classes' => $this->tasmi->classes(),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    public function reportExport(Request $request): never
+    {
+        Auth::requireRole('admin', 'teacher');
+
+        $filters = $this->reportFilters($request);
+        $rows = $this->tasmi->reportStudentsAll($filters);
+
+        $handle = fopen('php://temp', 'r+');
+        fputcsv($handle, [
+            'Kelas', 'NIS', 'Nama', 'Setoran Terverifikasi', 'Menunggu', 'Ditolak',
+            'Juz Tercatat', 'Rata-rata Setoran', 'Ujian Dinilai', 'Rata-rata Nilai Ujian', 'Rata-rata Sikap',
+        ]);
+        foreach ($rows as $row) {
+            fputcsv($handle, [
+                (string)($row['class_name'] ?? '-'),
+                (string)$row['student_number'],
+                (string)$row['student_name'],
+                (int)$row['verified_setoran'],
+                (int)$row['pending_setoran'],
+                (int)$row['rejected_setoran'],
+                (int)$row['juz_count'],
+                $row['avg_setoran_score'] ?? '',
+                (int)$row['graded_exams'],
+                $row['avg_exam_score'] ?? '',
+                $row['avg_attitude_score'] ?? '',
+            ]);
+        }
+        rewind($handle);
+        $csv = (string)stream_get_contents($handle);
+        fclose($handle);
+
+        $this->audit->log('export_tasmi_report', 'tasmi_records', 0, ['class_id' => $filters['class_id']]);
+
+        Response::download('laporan-tasmi-' . date('Ymd-His') . '.csv', "\xEF\xBB\xBF" . $csv);
+    }
+
+    /**
+     * @return array{class_id:int|null, from:string, to:string}
+     */
+    private function reportFilters(Request $request): array
+    {
+        $filters = [
+            'class_id' => $request->input('class_id') !== null && $request->input('class_id') !== ''
+                ? (int)$request->input('class_id')
+                : null,
+            'from' => (string)($request->input('from') ?? ''),
+            'to' => (string)($request->input('to') ?? ''),
+        ];
+        if ($filters['from'] !== '' && $filters['to'] !== '' && $filters['from'] > $filters['to']) {
+            [$filters['from'], $filters['to']] = [$filters['to'], $filters['from']];
+        }
+
+        return $filters;
+    }
+
+    // -----------------------------------------------------------------
     // Validasi bersama
     // -----------------------------------------------------------------
 
