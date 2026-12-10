@@ -279,6 +279,9 @@ if ($floatingExam === null && !empty($upcoming)) {
                         </span>
                     </div>
                     <span class="tasmi-dash-badge"><?= (string)$sc['type'] === 'ujian' ? 'Ujian' : "Tasmi'" ?></span>
+                    <?php if ((string)$sc['type'] === 'ujian'): ?>
+                        <a href="/student/tasmi#ujian" class="btn btn-sm btn-primary" style="flex-shrink:0;">Pilih Juz &amp; Hari</a>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>

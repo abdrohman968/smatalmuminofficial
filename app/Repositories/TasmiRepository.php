@@ -564,6 +564,251 @@ final class TasmiRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // ---------------------------------------------------------------------
+    // Ujian Tasmi': hari pelaksanaan (slot berkuota) & pendaftaran siswa
+    // ---------------------------------------------------------------------
+
+    /** @return array<int, array<string, mixed>> */
+    public function examSlots(int $scheduleId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT sc.*,
+                    (SELECT COUNT(*) FROM tasmi_registrations r WHERE r.slot_id = sc.id) AS registered
+             FROM tasmi_exam_slots sc
+             WHERE sc.schedule_id = ?
+             ORDER BY sc.scheduled_at ASC'
+        );
+        $stmt->execute([$scheduleId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findSlot(int $slotId): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM tasmi_exam_slots WHERE id = ? LIMIT 1');
+        $stmt->execute([$slotId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /** @param array{scheduled_at:string, quota:int, location:?string} $data */
+    public function createSlot(int $scheduleId, array $data): int
+    {
+        $stmt = $this->db->prepare(
+            'INSERT INTO tasmi_exam_slots (schedule_id, scheduled_at, quota, location) VALUES (?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $scheduleId,
+            (string)$data['scheduled_at'],
+            max(0, (int)$data['quota']),
+            $data['location'] ?? null,
+        ]);
+
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function deleteSlot(int $slotId): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM tasmi_exam_slots WHERE id = ?');
+
+        return $stmt->execute([$slotId]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function registrationsForSchedule(int $scheduleId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT r.*, s.student_number, u.full_name AS student_name, c.name AS class_name,
+                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sc.quota AS slot_quota
+             FROM tasmi_registrations r
+             JOIN students s ON s.id = r.student_id
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
+             WHERE r.schedule_id = ?
+             ORDER BY sc.scheduled_at ASC, u.full_name ASC"
+        );
+        $stmt->execute([$scheduleId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function registrationsForStudent(int $studentId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT r.*, sc.scheduled_at AS slot_at, sc.location AS slot_location,
+                    sch.title AS schedule_title
+             FROM tasmi_registrations r
+             JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
+             JOIN tasmi_schedules sch ON sch.id = r.schedule_id
+             WHERE r.student_id = ?
+             ORDER BY sc.scheduled_at DESC, r.id DESC"
+        );
+        $stmt->execute([$studentId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findRegistration(int $scheduleId, int $studentId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT * FROM tasmi_registrations WHERE schedule_id = ? AND student_id = ? LIMIT 1'
+        );
+        $stmt->execute([$scheduleId, $studentId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    public function findRegistrationById(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT r.*, u.full_name AS student_name, s.student_number, c.name AS class_name,
+                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title
+             FROM tasmi_registrations r
+             JOIN students s ON s.id = r.student_id
+             JOIN users u ON u.id = s.user_id
+             LEFT JOIN classes c ON c.id = s.class_id
+             LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
+             JOIN tasmi_schedules sch ON sch.id = r.schedule_id
+             WHERE r.id = ? LIMIT 1"
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /**
+     * Jadwal ujian Tasmi' terbit yang punya hari pelaksanaan mendatang, untuk
+     * kelas siswa (termasuk jadwal umum tanpa kelas).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function examSchedulesForStudent(?int $classId, int $limit = 10): array
+    {
+        $limit = max(1, min($limit, 30));
+        $where = "sch.type = 'ujian' AND sch.status = 'published'";
+        $params = [];
+        if ($classId !== null && $classId > 0) {
+            $where .= ' AND (sch.class_id IS NULL OR sch.class_id = ?)';
+            $params[] = $classId;
+        } else {
+            $where .= ' AND sch.class_id IS NULL';
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT sch.*, c.name AS class_name, tu.full_name AS examiner_name
+             FROM tasmi_schedules sch
+             LEFT JOIN classes c ON c.id = sch.class_id
+             LEFT JOIN teachers t ON t.id = sch.examiner_teacher_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             WHERE {$where}
+               AND EXISTS (
+                   SELECT 1 FROM tasmi_exam_slots sl
+                   WHERE sl.schedule_id = sch.id AND sl.scheduled_at >= NOW()
+               )
+             ORDER BY sch.scheduled_at ASC
+             LIMIT {$limit}"
+        );
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Daftarkan siswa pada satu hari ujian dengan pemeriksaan kuota atomik.
+     * Melempar RuntimeException dengan pesan ramah bila tidak memenuhi syarat.
+     *
+     * @param array{schedule_id:int, slot_id:int, student_id:int, juz:int} $data
+     */
+    public function registerStudent(array $data): int
+    {
+        $scheduleId = (int)$data['schedule_id'];
+        $slotId = (int)$data['slot_id'];
+        $studentId = (int)$data['student_id'];
+        $juz = (int)$data['juz'];
+
+        $this->db->beginTransaction();
+        try {
+            $slotStmt = $this->db->prepare(
+                'SELECT * FROM tasmi_exam_slots WHERE id = ? AND schedule_id = ? FOR UPDATE'
+            );
+            $slotStmt->execute([$slotId, $scheduleId]);
+            $slot = $slotStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$slot) {
+                throw new \RuntimeException('Hari ujian tidak ditemukan pada jadwal ini.');
+            }
+            if (strtotime((string)$slot['scheduled_at']) < time()) {
+                throw new \RuntimeException('Hari ujian yang dipilih sudah lewat.');
+            }
+
+            $existing = $this->db->prepare(
+                'SELECT id FROM tasmi_registrations WHERE schedule_id = ? AND student_id = ? LIMIT 1'
+            );
+            $existing->execute([$scheduleId, $studentId]);
+            if ($existing->fetchColumn()) {
+                throw new \RuntimeException('Anda sudah terdaftar pada jadwal ujian ini.');
+            }
+
+            $countStmt = $this->db->prepare('SELECT COUNT(*) FROM tasmi_registrations WHERE slot_id = ?');
+            $countStmt->execute([$slotId]);
+            $count = (int)$countStmt->fetchColumn();
+            $quota = (int)$slot['quota'];
+            if ($quota > 0 && $count >= $quota) {
+                throw new \RuntimeException('Kuota hari yang dipilih sudah penuh. Silakan pilih hari lain.');
+            }
+
+            $ins = $this->db->prepare(
+                "INSERT INTO tasmi_registrations (schedule_id, slot_id, student_id, juz, status)
+                 VALUES (?, ?, ?, ?, 'registered')"
+            );
+            $ins->execute([$scheduleId, $slotId, $studentId, $juz]);
+            $id = (int)$this->db->lastInsertId();
+
+            $this->db->commit();
+
+            return $id;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function cancelRegistration(int $id, int $studentId): bool
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM tasmi_registrations WHERE id = ? AND student_id = ? AND status = 'registered'"
+        );
+        $stmt->execute([$id, $studentId]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /** @param array{score:float, attitude_score:?float, predicate:?string, notes:?string, graded_by:int} $data */
+    public function gradeRegistration(int $id, array $data): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE tasmi_registrations
+             SET status = 'graded', score = ?, attitude_score = ?, predicate = ?, notes = ?,
+                 graded_by = ?, graded_at = NOW()
+             WHERE id = ?"
+        );
+
+        return $stmt->execute([
+            (float)$data['score'],
+            $data['attitude_score'] !== null && $data['attitude_score'] !== '' ? (float)$data['attitude_score'] : null,
+            $data['predicate'] ?? null,
+            $data['notes'] ?? null,
+            (int)$data['graded_by'],
+            $id,
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $filters
      * @return array{0:array<int, string>, 1:array<int, mixed>}

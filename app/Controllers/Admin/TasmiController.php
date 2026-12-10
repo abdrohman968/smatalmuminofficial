@@ -287,6 +287,8 @@ final class TasmiController
             'surahs' => Quran::surahs(),
             'juzStarts' => Quran::juzStarts(),
             'csrf' => Csrf::token(),
+            'examSlots' => $this->tasmi->examSlots($scheduleId),
+            'registrations' => $this->tasmi->registrationsForSchedule($scheduleId),
         ]);
     }
 
@@ -374,6 +376,109 @@ final class TasmiController
         $this->audit->log('delete_tasmi_schedule', 'tasmi_schedules', $scheduleId);
 
         Response::redirect('/admin/tasmi/jadwal?success=' . urlencode('Jadwal tasmi dihapus.'));
+    }
+
+    // -----------------------------------------------------------------
+    // Hari pelaksanaan (slot berkuota) & hasil pendaftaran ujian
+    // -----------------------------------------------------------------
+
+    public function slotStore(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)$id;
+        $schedule = $this->tasmi->findSchedule($scheduleId);
+        if ($schedule === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+        if ((string)$schedule['type'] !== 'ujian') {
+            throw new HttpException(422, 'Hari pelaksanaan hanya untuk jadwal ujian tasmi.');
+        }
+
+        $raw = trim((string)($request->input('scheduled_at') ?? ''));
+        $date = \DateTime::createFromFormat('Y-m-d\TH:i', $raw)
+            ?: \DateTime::createFromFormat('Y-m-d H:i:s', $raw)
+            ?: \DateTime::createFromFormat('Y-m-d H:i', $raw);
+        if (!$date) {
+            throw new HttpException(422, 'Tanggal dan waktu hari ujian tidak valid.');
+        }
+
+        $quota = (int)($request->input('quota') ?? 0);
+        if ($quota < 0) {
+            throw new HttpException(422, 'Kuota tidak boleh negatif.');
+        }
+
+        $location = trim((string)($request->input('location') ?? ''));
+        $slotId = $this->tasmi->createSlot($scheduleId, [
+            'scheduled_at' => $date->format('Y-m-d H:i:s'),
+            'quota' => $quota,
+            'location' => $location !== '' ? mb_substr($location, 0, 160) : null,
+        ]);
+
+        $this->audit->log('create_tasmi_slot', 'tasmi_exam_slots', $slotId, ['schedule_id' => $scheduleId]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . $scheduleId . '?success=' . urlencode('Hari pelaksanaan ditambahkan.'));
+    }
+
+    public function slotDelete(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $slotId = (int)$id;
+        $slot = $this->tasmi->findSlot($slotId);
+        if ($slot === null) {
+            throw new HttpException(404, 'Hari pelaksanaan tidak ditemukan.');
+        }
+
+        $this->tasmi->deleteSlot($slotId);
+        $this->audit->log('delete_tasmi_slot', 'tasmi_exam_slots', $slotId, ['schedule_id' => (int)$slot['schedule_id']]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . (int)$slot['schedule_id'] . '?success=' . urlencode('Hari pelaksanaan dihapus.'));
+    }
+
+    public function gradeRegistration(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $regId = (int)$id;
+        $registration = $this->tasmi->findRegistrationById($regId);
+        if ($registration === null) {
+            throw new HttpException(404, 'Pendaftaran ujian tidak ditemukan.');
+        }
+
+        $score = $request->input('score');
+        if ($score === null || $score === '' || !is_numeric($score)) {
+            throw new HttpException(422, 'Nilai angka wajib diisi.');
+        }
+        $score = (float)$score;
+        if ($score < 0 || $score > 100) {
+            throw new HttpException(422, 'Nilai angka harus berada di antara 0 dan 100.');
+        }
+
+        $attitude = $request->input('attitude_score');
+        $attitude = ($attitude === null || $attitude === '') ? null : (float)$attitude;
+        if ($attitude !== null && ($attitude < 0 || $attitude > 100)) {
+            throw new HttpException(422, 'Nilai sikap harus berada di antara 0 dan 100.');
+        }
+
+        $notes = trim((string)($request->input('notes') ?? ''));
+        $this->tasmi->gradeRegistration($regId, [
+            'score' => $score,
+            'attitude_score' => $attitude,
+            'predicate' => Quran::predicate($score),
+            'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
+            'graded_by' => (int)$user['id'],
+        ]);
+
+        $this->audit->log('grade_tasmi_registration', 'tasmi_registrations', $regId, [
+            'score' => $score,
+            'attitude_score' => $attitude,
+        ]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode('Hasil ujian tasmi disimpan.'));
     }
 
     // -----------------------------------------------------------------

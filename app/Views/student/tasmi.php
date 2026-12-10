@@ -6,6 +6,8 @@ ob_start();
  * @var array $juzProgress
  * @var array $records
  * @var array $surahs
+ * @var array $examSchedules
+ * @var array $registrations
  * @var string $csrf
  */
 $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -50,6 +52,21 @@ foreach ($juzProgress as $count) {
 .tasmi-record-side { text-align: right; flex-shrink: 0; }
 .tasmi-record-side .score { font-size: 17px; font-weight: 800; color: #0f172a; }
 .tasmi-note { margin-top: 6px; font-size: 12px; color: #b45309; background: #fffbeb; border: 1px solid #fdecc0; border-radius: 8px; padding: 6px 8px; }
+.tasmi-exam-list { display: grid; gap: 12px; }
+.tasmi-exam-card { border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 16px; background: #fbfdfc; }
+.tasmi-exam-card > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tasmi-exam-card header strong { display: block; font-size: 14px; font-weight: 800; color: #0f172a; }
+.tasmi-exam-card header span { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.tasmi-exam-form { margin-top: 12px; display: grid; gap: 10px; }
+.tasmi-exam-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.tasmi-exam-reg { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #ecfdf5; border: 1px solid #c7f0dc; }
+.tasmi-exam-reg p { margin: 0 0 4px; font-size: 13px; color: #065f46; }
+.tasmi-exam-result { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.tasmi-exam-result div { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; text-align: center; }
+.tasmi-exam-result span { display: block; font-size: 11px; color: #64748b; }
+.tasmi-exam-result strong { font-size: 17px; font-weight: 800; color: #0f172a; }
+.tasmi-exam-note { margin-top: 10px; font-size: 12.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; }
+@media (max-width: 560px) { .tasmi-exam-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .tasmi-juz-grid { grid-template-columns: repeat(5, 1fr); } }
 </style>
 
@@ -70,6 +87,120 @@ foreach ($juzProgress as $count) {
             <strong><?= $verifiedJuz ?>/30</strong>
         </div>
     </div>
+</section>
+
+<section class="tasmi-panel" id="ujian" style="margin-bottom:18px;">
+    <h2>Ujian Tasmi</h2>
+    <p class="sub">Pilih juz dan hari ujian sesuai kuota yang masih tersedia. Jadwal muncul otomatis setelah dipublikasikan.</p>
+
+    <?php if (empty($examSchedules)): ?>
+        <div class="empty-state" style="padding:26px 16px;">
+            <h3>Belum Ada Ujian Tasmi</h3>
+            <p>Jadwal ujian tasmi' akan tampil di sini setelah dipublikasikan admin/guru.</p>
+        </div>
+    <?php else: ?>
+        <div class="tasmi-exam-list">
+            <?php foreach ($examSchedules as $sch): ?>
+                <?php
+                $reg = $sch['registration'] ?? null;
+                $slots = $sch['slots'] ?? [];
+                $isGraded = $reg && (string)$reg['status'] === 'graded';
+                $schTs = strtotime((string)$sch['scheduled_at']);
+                ?>
+                <article class="tasmi-exam-card">
+                    <header>
+                        <div>
+                            <strong><?= $e($sch['title']) ?></strong>
+                            <span>
+                                <?= $schTs !== false ? $e(date('d M Y', $schTs)) : '-' ?>
+                                <?php if (!empty($sch['location'])): ?> &middot; <?= $e($sch['location']) ?><?php endif; ?>
+                                <?php if (!empty($sch['examiner_name'])): ?> &middot; Penilai: <?= $e($sch['examiner_name']) ?><?php endif; ?>
+                                <?php if (!empty($sch['class_name'])): ?> &middot; <?= $e($sch['class_name']) ?><?php endif; ?>
+                            </span>
+                        </div>
+                        <span class="badge" style="background:#eff6ff;color:#1d4ed8;border-color:#dbeafe;">Ujian</span>
+                    </header>
+
+                    <?php if ($reg): ?>
+                        <?php $slotTs = strtotime((string)$reg['slot_at']); ?>
+                        <div class="tasmi-exam-reg">
+                            <p>
+                                Terdaftar: <strong>Juz <?= (int)$reg['juz'] ?></strong>
+                                &middot; <?= $slotTs !== false ? $e(date('l, d M Y H:i', $slotTs)) : '-' ?> WIB
+                                <?php if (!empty($reg['slot_location'])): ?> &middot; <?= $e($reg['slot_location']) ?><?php endif; ?>
+                            </p>
+                            <?php if ($isGraded): ?>
+                                <div class="tasmi-exam-result">
+                                    <div>
+                                        <span>Nilai Angka</span>
+                                        <strong><?= $reg['score'] !== null ? $e(number_format((float)$reg['score'], 0)) : '-' ?></strong>
+                                    </div>
+                                    <div>
+                                        <span>Nilai Sikap</span>
+                                        <strong><?= $reg['attitude_score'] !== null ? $e(number_format((float)$reg['attitude_score'], 0)) : '-' ?></strong>
+                                    </div>
+                                    <div>
+                                        <span>Predikat</span>
+                                        <strong style="font-size:13px;"><?= $e($reg['predicate'] ?? '-') ?></strong>
+                                    </div>
+                                </div>
+                                <?php if (!empty($reg['notes'])): ?>
+                                    <div class="tasmi-exam-note">Catatan guru/murrobi: <?= $e($reg['notes']) ?></div>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <p style="margin-top:6px;">
+                                    <span class="badge" style="background:#fffbeb;color:#b45309;border-color:#fdecc0;">Menunggu dinilai</span>
+                                </p>
+                                <form method="post" action="/student/tasmi/daftar/<?= (int)$reg['id'] ?>/batal" data-confirm="Batalkan pendaftaran ujian ini?" data-confirm-title="Batalkan Pendaftaran?" data-confirm-ok="Batalkan" style="margin-top:8px;">
+                                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                    <button type="submit" class="btn btn-sm btn-soft-danger">Batalkan Pendaftaran</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    <?php elseif (!empty($slots)): ?>
+                        <form method="post" action="/student/tasmi/daftar" class="tasmi-exam-form">
+                            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                            <input type="hidden" name="schedule_id" value="<?= (int)$sch['id'] ?>">
+                            <div class="tasmi-exam-grid">
+                                <div class="field" style="margin-bottom:0;">
+                                    <label class="field-label" for="examJuz<?= (int)$sch['id'] ?>">Juz yang diujikan</label>
+                                    <select id="examJuz<?= (int)$sch['id'] ?>" name="juz" class="form-control" required>
+                                        <?php for ($j = 1; $j <= 30; $j++): ?>
+                                            <option value="<?= $j ?>">Juz <?= $j ?></option>
+                                        <?php endfor; ?>
+                                    </select>
+                                </div>
+                                <div class="field" style="margin-bottom:0;">
+                                    <label class="field-label" for="examSlot<?= (int)$sch['id'] ?>">Hari &amp; waktu</label>
+                                    <select id="examSlot<?= (int)$sch['id'] ?>" name="slot_id" class="form-control" required>
+                                        <?php foreach ($slots as $slot): ?>
+                                            <?php
+                                            $slotTs = strtotime((string)$slot['scheduled_at']);
+                                            $remaining = $slot['remaining'];
+                                            $isFull = $remaining !== null && $remaining <= 0;
+                                            ?>
+                                            <option value="<?= (int)$slot['id'] ?>" <?= $isFull ? 'disabled' : '' ?>>
+                                                <?= $slotTs !== false ? $e(date('d M Y H:i', $slotTs)) : '-' ?> WIB
+                                                <?php if (!empty($slot['location'])): ?> — <?= $e($slot['location']) ?><?php endif; ?>
+                                                (<?= $remaining === null ? 'kuota bebas' : ($isFull ? 'kuota penuh' : 'sisa ' . $remaining . ' kursi') ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-primary" <?= empty($sch['has_open_slot']) ? 'disabled' : '' ?>>
+                                    <?= empty($sch['has_open_slot']) ? 'Kuota penuh' : 'Daftar Ujian' ?>
+                                </button>
+                            </div>
+                        </form>
+                    <?php else: ?>
+                        <p class="field-help" style="margin-top:10px;">Belum ada hari pelaksanaan yang dibuka untuk jadwal ini.</p>
+                    <?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 </section>
 
 <div class="tasmi-layout">

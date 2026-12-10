@@ -8,6 +8,8 @@ ob_start();
  * @var array $surahs
  * @var array $juzStarts
  * @var string $csrf
+ * @var array $examSlots
+ * @var array $registrations
  */
 $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 $typeLabels = ['setoran' => 'Setoran', 'murojaah' => "Muroja'ah", 'ujian' => 'Ujian'];
@@ -23,6 +25,7 @@ $recordStatus = [
     'rejected' => ['Ditolak', 'background:#fef2f2;color:#b91c1c;border-color:#fbd5d5;'],
 ];
 [$scheduleStatusLabel, $scheduleStatusStyle] = $statusLabels[(string)$schedule['status']] ?? [(string)$schedule['status'], ''];
+$isExam = (string)$schedule['type'] === 'ujian';
 $verifiedCount = 0;
 $pendingCount = 0;
 foreach ($pagination['data'] as $row) {
@@ -51,10 +54,12 @@ foreach ($pagination['data'] as $row) {
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             Kembali
         </a>
+        <?php if (!$isExam): ?>
         <button type="button" class="btn btn-primary" data-modal-open="modalCreateTasmi">
             <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             Catat Hasil
         </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -107,6 +112,142 @@ foreach ($pagination['data'] as $row) {
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($isExam): ?>
+<div class="table-card" style="padding:16px;margin-bottom:18px;">
+    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Hari Pelaksanaan &amp; Kuota</h3>
+    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Siswa memilih salah satu hari di bawah ini. Isi kuota 0 untuk tanpa batas.</p>
+    <?php if (empty($examSlots)): ?>
+        <div class="cell-muted" style="font-size:13px;margin-bottom:12px;">Belum ada hari pelaksanaan yang dibuka.</div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>HARI &amp; WAKTU</th>
+                        <th>LOKASI</th>
+                        <th style="text-align:center;">KUOTA</th>
+                        <th style="text-align:center;">TERISI</th>
+                        <th style="text-align:center;">SISA</th>
+                        <th style="text-align:center;">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($examSlots as $slot): ?>
+                        <?php
+                        $quota = (int)$slot['quota'];
+                        $filled = (int)$slot['registered'];
+                        $remaining = $quota > 0 ? max(0, $quota - $filled) : null;
+                        $slotTs = strtotime((string)$slot['scheduled_at']);
+                        ?>
+                        <tr>
+                            <td>
+                                <span class="cell-title"><?= $slotTs !== false ? $e(date('d/m/Y', $slotTs)) : '-' ?></span>
+                                <span class="cell-muted" style="display:block;font-size:12px;"><?= $slotTs !== false ? $e(date('H:i', $slotTs)) : '-' ?> WIB</span>
+                            </td>
+                            <td class="cell-muted"><?= $e($slot['location'] ?? '-') ?></td>
+                            <td style="text-align:center;"><?= $quota > 0 ? $quota : '∞' ?></td>
+                            <td style="text-align:center;"><?= $filled ?></td>
+                            <td style="text-align:center;"><?= $remaining === null ? '∞' : $remaining ?></td>
+                            <td style="text-align:center;">
+                                <form method="post" action="/admin/tasmi/slot/<?= (int)$slot['id'] ?>/delete" data-confirm="Hapus hari ini? Pendaftaran pada hari ini ikut terhapus." data-confirm-title="Hapus Hari Ujian?" data-confirm-ok="Hapus" style="margin:0;">
+                                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                    <button type="submit" class="btn btn-sm btn-soft-danger">Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+    <form method="post" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>/slot" style="margin-top:14px;">
+        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+        <div class="filter-grid" style="grid-template-columns:1.4fr 1fr 1.4fr auto;align-items:end;gap:10px;">
+            <div class="form-group" style="margin:0;">
+                <label class="form-label" for="slotDate">Hari &amp; waktu</label>
+                <input id="slotDate" type="datetime-local" name="scheduled_at" class="form-control" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label" for="slotQuota">Kuota (0 = bebas)</label>
+                <input id="slotQuota" type="number" name="quota" class="form-control" min="0" value="0">
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label" for="slotLocation">Lokasi (opsional)</label>
+                <input id="slotLocation" type="text" name="location" class="form-control" maxlength="160">
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary">Tambah Hari</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="table-card" style="padding:16px;margin-bottom:18px;">
+    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Pendaftar &amp; Hasil Ujian</h3>
+    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Nilai angka, nilai sikap, dan catatan diisi guru/murrobi setelah ujian tasmi'.</p>
+    <?php if (empty($registrations)): ?>
+        <div class="cell-muted" style="font-size:13px;">Belum ada siswa yang mendaftar ujian ini.</div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width:48px;">NO</th>
+                        <th style="width:140px;">HARI UJIAN</th>
+                        <th>SISWA</th>
+                        <th style="width:60px;text-align:center;">JUZ</th>
+                        <th style="width:80px;text-align:center;">NILAI</th>
+                        <th style="width:80px;text-align:center;">SIKAP</th>
+                        <th>CATATAN</th>
+                        <th style="width:110px;text-align:center;">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($registrations as $idx => $reg): ?>
+                        <?php
+                        $graded = (string)$reg['status'] === 'graded';
+                        $regTs = strtotime((string)$reg['slot_at']);
+                        $regJson = htmlspecialchars(json_encode([
+                            'id' => (int)$reg['id'],
+                            'student' => (string)$reg['student_name'],
+                            'juz' => (int)$reg['juz'],
+                            'slot' => $regTs !== false ? date('d/m/Y H:i', $regTs) : '-',
+                            'score' => $reg['score'] !== null ? (float)$reg['score'] : '',
+                            'attitude_score' => $reg['attitude_score'] !== null ? (float)$reg['attitude_score'] : '',
+                            'notes' => (string)($reg['notes'] ?? ''),
+                        ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                        ?>
+                        <tr>
+                            <td><span class="row-index"><?= $idx + 1 ?></span></td>
+                            <td class="cell-muted"><?= $regTs !== false ? $e(date('d/m/Y H:i', $regTs)) : '-' ?></td>
+                            <td>
+                                <span class="cell-title"><?= $e($reg['student_name']) ?></span>
+                                <span class="cell-muted" style="display:block;font-size:12px;"><?= $e($reg['class_name'] ?? '-') ?> &middot; <?= $e($reg['student_number']) ?></span>
+                            </td>
+                            <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$reg['juz'] ?></span></td>
+                            <td style="text-align:center;">
+                                <?php if ($reg['score'] !== null): ?>
+                                    <strong><?= $e(number_format((float)$reg['score'], 0)) ?></strong>
+                                    <span class="cell-muted" style="display:block;font-size:11.5px;"><?= $e($reg['predicate'] ?? '-') ?></span>
+                                <?php else: ?><span class="cell-muted">-</span><?php endif; ?>
+                            </td>
+                            <td style="text-align:center;"><?= $reg['attitude_score'] !== null ? $e(number_format((float)$reg['attitude_score'], 0)) : '-' ?></td>
+                            <td class="cell-muted" style="max-width:240px;"><?= $reg['notes'] !== null ? $e(mb_strimwidth((string)$reg['notes'], 0, 90, '…')) : '-' ?></td>
+                            <td style="text-align:center;">
+                                <button type="button" class="btn btn-sm <?= $graded ? 'btn-secondary' : 'btn-primary' ?>" data-record="<?= $regJson ?>" data-action="prepareGrade" data-modal-open="modalGradeTasmi">
+                                    <?= $graded ? 'Ubah Nilai' : 'Beri Nilai' ?>
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div class="table-card">
     <div class="table-responsive">
@@ -294,6 +435,43 @@ foreach ($pagination['data'] as $row) {
     </div>
 </div>
 
+<!-- Modal Nilai Hasil Ujian -->
+<div id="modalGradeTasmi" class="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Nilai Hasil Ujian Tasmi</h3>
+            <button type="button" class="modal-close" data-modal-close="modalGradeTasmi" aria-label="Tutup">&times;</button>
+        </div>
+        <form method="post" id="formGradeTasmi" action="#">
+            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+            <div class="modal-body">
+                <div class="info-note" style="margin-bottom:16px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <div id="gradeTasmiInfo">-</div>
+                </div>
+                <div class="filter-grid" style="grid-template-columns:repeat(2,minmax(160px,1fr));">
+                    <div class="form-group">
+                        <label class="form-label" for="gradeTasmiScore">Nilai Angka (0–100)</label>
+                        <input id="gradeTasmiScore" type="number" name="score" class="form-control" min="0" max="100" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="gradeTasmiAttitude">Nilai Sikap (0–100, opsional)</label>
+                        <input id="gradeTasmiAttitude" type="number" name="attitude_score" class="form-control" min="0" max="100" step="0.01">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="gradeTasmiNotes">Catatan Guru/Murrobi (opsional)</label>
+                    <textarea id="gradeTasmiNotes" name="notes" class="form-control" rows="3" maxlength="2000"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-modal-close="modalGradeTasmi">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script nonce="<?= \App\Core\Csp::nonce() ?>">
 (function () {
     var juzStarts = <?= json_encode($juzStarts, JSON_UNESCAPED_UNICODE) ?>;
@@ -338,6 +516,18 @@ foreach ($pagination['data'] as $row) {
         ayahStart.addEventListener('input', updateAyahState);
         ayahEnd.addEventListener('input', updateAyahState);
     }
+
+    window.prepareGrade = function (btn) {
+        var d = JSON.parse(btn.dataset.record);
+        var form = document.getElementById('formGradeTasmi');
+        if (!form) return;
+        form.action = (window.__APP_BASE || '') + '/admin/tasmi/registrasi/' + d.id + '/nilai';
+        document.getElementById('gradeTasmiInfo').textContent =
+            d.student + ' — Juz ' + d.juz + ' (' + d.slot + ')';
+        document.getElementById('gradeTasmiScore').value = d.score !== '' ? d.score : '';
+        document.getElementById('gradeTasmiAttitude').value = d.attitude_score !== '' ? d.attitude_score : '';
+        document.getElementById('gradeTasmiNotes').value = d.notes || '';
+    };
 
     window.prepareVerify = function (btn) {
         var data = JSON.parse(btn.dataset.record);

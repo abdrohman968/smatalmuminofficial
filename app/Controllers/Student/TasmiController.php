@@ -25,6 +25,33 @@ final class TasmiController
         $user = Auth::requireRole('student');
         $student = $this->student($user);
 
+        $classId = isset($student['class_id']) && $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        $examSchedules = $this->tasmi->examSchedulesForStudent($classId, 10);
+        $registrations = $this->tasmi->registrationsForStudent((int)$student['id']);
+
+        $registrationBySchedule = [];
+        foreach ($registrations as $reg) {
+            $registrationBySchedule[(int)$reg['schedule_id']] = $reg;
+        }
+        foreach ($examSchedules as &$scheduleRow) {
+            $scheduleId = (int)$scheduleRow['id'];
+            $slots = $this->tasmi->examSlots($scheduleId);
+            $hasOpenSlot = false;
+            foreach ($slots as &$slot) {
+                $quota = (int)$slot['quota'];
+                $registered = (int)$slot['registered'];
+                $slot['remaining'] = $quota > 0 ? max(0, $quota - $registered) : null;
+                if ($slot['remaining'] === null || $slot['remaining'] > 0) {
+                    $hasOpenSlot = true;
+                }
+            }
+            unset($slot);
+            $scheduleRow['slots'] = $slots;
+            $scheduleRow['has_open_slot'] = $hasOpenSlot;
+            $scheduleRow['registration'] = $registrationBySchedule[$scheduleId] ?? null;
+        }
+        unset($scheduleRow);
+
         Response::view('student/tasmi', [
             'title' => 'Tasmi Saya',
             'activeMenu' => 'tasmi',
@@ -33,6 +60,8 @@ final class TasmiController
             'juzProgress' => $this->tasmi->juzProgressForStudent((int)$student['id']),
             'records' => $this->tasmi->recentForStudent((int)$student['id'], 50),
             'surahs' => Quran::surahs(),
+            'examSchedules' => $examSchedules,
+            'registrations' => $registrations,
             'csrf' => Csrf::token(),
         ]);
     }
@@ -116,6 +145,59 @@ final class TasmiController
 
         $this->tasmi->deleteRecord((int)$id);
         Response::redirect('/student/tasmi?success=' . urlencode('Pengajuan setoran dibatalkan.'));
+    }
+
+    public function examRegister(Request $request): never
+    {
+        $user = Auth::requireRole('student');
+        $student = $this->student($user);
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)($request->input('schedule_id') ?? 0);
+        $slotId = (int)($request->input('slot_id') ?? 0);
+        $juz = (int)($request->input('juz') ?? 0);
+
+        $schedule = $this->tasmi->findSchedule($scheduleId);
+        if ($schedule === null || (string)$schedule['status'] !== 'published' || (string)$schedule['type'] !== 'ujian') {
+            throw new HttpException(422, 'Jadwal ujian tidak tersedia untuk didaftarkan.');
+        }
+
+        $classId = isset($student['class_id']) && $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        $scheduleClass = $schedule['class_id'] !== null ? (int)$schedule['class_id'] : null;
+        if ($scheduleClass !== null && $scheduleClass !== $classId) {
+            throw new HttpException(403, 'Jadwal ujian ini bukan untuk kelas Anda.');
+        }
+
+        if ($juz < 1 || $juz > 30) {
+            throw new HttpException(422, 'Pilih juz antara 1 dan 30.');
+        }
+
+        try {
+            $this->tasmi->registerStudent([
+                'schedule_id' => $scheduleId,
+                'slot_id' => $slotId,
+                'student_id' => (int)$student['id'],
+                'juz' => $juz,
+            ]);
+        } catch (\RuntimeException $e) {
+            throw new HttpException(422, $e->getMessage());
+        }
+
+        Response::redirect('/student/tasmi?success=' . urlencode('Pendaftaran ujian tasmi berhasil (Juz ' . $juz . ').') . '#ujian');
+    }
+
+    public function examCancel(Request $request, string $id): never
+    {
+        $user = Auth::requireRole('student');
+        $student = $this->student($user);
+        Csrf::verify($request->csrfToken());
+
+        $ok = $this->tasmi->cancelRegistration((int)$id, (int)$student['id']);
+        if (!$ok) {
+            throw new HttpException(422, 'Pendaftaran tidak dapat dibatalkan karena sudah dinilai atau tidak ditemukan.');
+        }
+
+        Response::redirect('/student/tasmi?success=' . urlencode('Pendaftaran ujian dibatalkan.') . '#ujian');
     }
 
     /** @param array<string, mixed> $user */

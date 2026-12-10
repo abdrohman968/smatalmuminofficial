@@ -191,6 +191,8 @@ $router->get('/student/exams', [StudentExamController::class, 'exams'], ['auth',
 $router->get('/student/history', [StudentExamController::class, 'history'], ['auth', 'role:student']);
 $router->get('/student/tasmi', [StudentTasmiController::class, 'index'], ['auth', 'role:student']);
 $router->post('/student/tasmi', [StudentTasmiController::class, 'store'], ['auth', 'role:student']);
+$router->post('/student/tasmi/daftar', [StudentTasmiController::class, 'examRegister'], ['auth', 'role:student']);
+$router->post('/student/tasmi/daftar/{id}/batal', [StudentTasmiController::class, 'examCancel'], ['auth', 'role:student']);
 $router->post('/student/tasmi/{id}/delete', [StudentTasmiController::class, 'delete'], ['auth', 'role:student']);
 $router->get('/student/profile', [StudentExamController::class, 'profilePage'], ['auth', 'role:student']);
 $router->post('/student/profile/photo', [StudentExamController::class, 'updateProfilePhoto'], ['auth', 'role:student']);
@@ -303,6 +305,9 @@ $router->get('/admin/tasmi/jadwal/{id}', [AdminTasmiController::class, 'schedule
 $router->post('/admin/tasmi/jadwal/{id}', [AdminTasmiController::class, 'scheduleUpdate'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/jadwal/{id}/publish', [AdminTasmiController::class, 'schedulePublish'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/jadwal/{id}/delete', [AdminTasmiController::class, 'scheduleDelete'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal/{id}/slot', [AdminTasmiController::class, 'slotStore'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/slot/{id}/delete', [AdminTasmiController::class, 'slotDelete'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/registrasi/{id}/nilai', [AdminTasmiController::class, 'gradeRegistration'], ['auth', 'role:admin,teacher']);
 
 // Bank Soal: CRUD & Two-Stage Excel Import
 $router->get('/admin/questions', [QuestionController::class, 'index'], ['auth', 'role:admin,teacher']);

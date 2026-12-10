@@ -171,6 +171,41 @@ final class TasmiWebRoutesTest extends TestCase
         return $id;
     }
 
+    /** @return array<int, array<string, mixed>> */
+    private function activeStudents(int $limit = 3): array
+    {
+        return $this->db->query(
+            "SELECT u.*, s.id AS student_id, s.class_id
+             FROM students s JOIN users u ON u.id = s.user_id
+             WHERE u.role = 'student' AND u.is_active = 1
+             ORDER BY s.id ASC LIMIT " . max(1, $limit)
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array{0:int, 1:int} */
+    private function createExamSchedule(?int $classId, int $quota, string $when = '+2 days'): array
+    {
+        $repo = new TasmiRepository($this->db);
+        $scheduleId = $repo->createSchedule([
+            'title' => 'Ujian Tasmi ' . bin2hex(random_bytes(2)),
+            'type' => 'ujian',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime($when)),
+            'class_id' => $classId,
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => 1,
+        ]);
+        $this->createdSchedules[] = $scheduleId;
+
+        $slotId = $repo->createSlot($scheduleId, [
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime($when)),
+            'quota' => $quota,
+            'location' => 'Aula',
+        ]);
+
+        return [$scheduleId, $slotId];
+    }
+
     public function testAdminTasmiPageRenders(): void
     {
         $html = $this->dispatch('GET', '/admin/tasmi');
@@ -454,5 +489,106 @@ final class TasmiWebRoutesTest extends TestCase
 
         $this->assertStringContainsString($publishedTitle, $html);
         $this->assertStringNotContainsString($draftTitle, $html);
+    }
+
+    public function testExamQuotaBlocksWhenFull(): void
+    {
+        $students = $this->activeStudents(3);
+        if (count($students) < 3) {
+            $this->markTestSkipped('Butuh minimal 3 siswa aktif.');
+        }
+        [, $slotId] = $this->createExamSchedule(null, 2);
+        $repo = new TasmiRepository($this->db);
+
+        $repo->registerStudent(['schedule_id' => $this->lastScheduleId(), 'slot_id' => $slotId, 'student_id' => (int)$students[0]['student_id'], 'juz' => 1]);
+        $repo->registerStudent(['schedule_id' => $this->lastScheduleId(), 'slot_id' => $slotId, 'student_id' => (int)$students[1]['student_id'], 'juz' => 2]);
+
+        $this->expectException(\RuntimeException::class);
+        $repo->registerStudent(['schedule_id' => $this->lastScheduleId(), 'slot_id' => $slotId, 'student_id' => (int)$students[2]['student_id'], 'juz' => 3]);
+    }
+
+    public function testExamRegistrationIsSinglePerStudent(): void
+    {
+        $students = $this->activeStudents(1);
+        [, $slotId] = $this->createExamSchedule(null, 5);
+        $repo = new TasmiRepository($this->db);
+
+        $repo->registerStudent(['schedule_id' => $this->lastScheduleId(), 'slot_id' => $slotId, 'student_id' => (int)$students[0]['student_id'], 'juz' => 1]);
+
+        $this->expectException(\RuntimeException::class);
+        $repo->registerStudent(['schedule_id' => $this->lastScheduleId(), 'slot_id' => $slotId, 'student_id' => (int)$students[0]['student_id'], 'juz' => 2]);
+    }
+
+    public function testStudentTasmiPageShowsExamRegistrationForm(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        $this->createExamSchedule($classId, 3);
+
+        $this->login($student);
+        $html = $this->dispatch('GET', '/student/tasmi');
+
+        $this->assertStringContainsString('Ujian Tasmi', $html);
+        $this->assertStringContainsString('Daftar Ujian', $html);
+        $this->assertStringContainsString('name="slot_id"', $html);
+        $this->assertStringContainsString('name="juz"', $html);
+    }
+
+    public function testStudentRegistersForExamAndAdminGrades(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 3);
+
+        $this->login($student);
+        $this->dispatch('POST', '/student/tasmi/daftar', [
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'juz' => 30,
+        ]);
+        $this->assertStringStartsWith('/student/tasmi', (string)Response::$lastRedirect);
+
+        $reg = $this->db->query(
+            'SELECT * FROM tasmi_registrations WHERE schedule_id = ' . $scheduleId . ' AND student_id = ' . (int)$student['student_id']
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($reg);
+        $this->assertSame('registered', (string)$reg['status']);
+        $this->assertSame(30, (int)$reg['juz']);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $this->dispatch('POST', '/admin/tasmi/registrasi/' . (int)$reg['id'] . '/nilai', [
+            'score' => '88',
+            'attitude_score' => '90',
+            'notes' => 'Tajwid baik.',
+        ]);
+        $this->assertStringStartsWith('/admin/tasmi/jadwal/' . $scheduleId, (string)Response::$lastRedirect);
+
+        $graded = $this->db->query('SELECT * FROM tasmi_registrations WHERE id = ' . (int)$reg['id'])->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('graded', (string)$graded['status']);
+        $this->assertEquals(88, (float)$graded['score']);
+        $this->assertEquals(90, (float)$graded['attitude_score']);
+        $this->assertSame('Jayyid Jiddan', (string)$graded['predicate']);
+        $this->assertSame('Tajwid baik.', (string)$graded['notes']);
+    }
+
+    public function testAdminExamScheduleShowsSlotsAndRegistrants(): void
+    {
+        [$scheduleId] = $this->createExamSchedule(null, 2);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+
+        $this->assertStringContainsString('Hari Pelaksanaan', $html);
+        $this->assertStringContainsString('Pendaftar', $html);
+        $this->assertStringContainsString('Tambah Hari', $html);
+    }
+
+    private function lastScheduleId(): int
+    {
+        return (int)end($this->createdSchedules);
     }
 }
