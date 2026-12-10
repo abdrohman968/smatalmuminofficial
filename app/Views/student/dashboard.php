@@ -249,7 +249,7 @@ if ($floatingExam === null && !empty($upcoming)) {
 
 <section class="dash-panel" style="margin-bottom:20px;">
     <h3>Jadwal Ujian Tasmi</h3>
-    <p class="sub">Jadwal tasmi' dan ujian yang dipublikasikan untuk kelasmu. Buka <a href="/student/tasmi">Tasmi' Saya</a> untuk mengajukan setoran.</p>
+    <p class="sub">Jadwal ujian tasmi' yang dipublikasikan untuk kelasmu. Buka <a href="/student/tasmi">Tasmi' Saya</a> untuk memilih juz &amp; hari.</p>
     <?php if (!empty($tasmiSchedules)): ?>
         <div class="tasmi-dash-list">
             <?php foreach ($tasmiSchedules as $sc): ?>
@@ -287,7 +287,7 @@ if ($floatingExam === null && !empty($upcoming)) {
         </div>
     <?php else: ?>
         <div style="padding:22px 12px;text-align:center;border-radius:12px;background:#f8fafc;color:#475569;font-size:13px;">
-            Belum ada jadwal tasmi' atau ujian yang dipublikasikan untuk kelasmu.
+            Belum ada jadwal ujian tasmi' yang dipublikasikan untuk kelasmu.
         </div>
     <?php endif; ?>
 </section>

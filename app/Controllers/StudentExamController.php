@@ -88,7 +88,7 @@ final class StudentExamController
         $tasmiSchedules = [];
         try {
             $classId = isset($profile['class_id']) && $profile['class_id'] !== null ? (int)$profile['class_id'] : null;
-            $tasmiSchedules = (new TasmiRepository($this->db))->upcomingForStudent($classId, 5);
+            $tasmiSchedules = (new TasmiRepository($this->db))->upcomingForStudent($classId, 5, 'ujian');
         } catch (\Throwable) {
             $tasmiSchedules = [];
         }

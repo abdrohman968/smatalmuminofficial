@@ -74,19 +74,18 @@ foreach ($records as $record) {
 .tasmi-exam-note { margin-top: 10px; font-size: 12.5px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; }
 @media (max-width: 560px) { .tasmi-exam-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .tasmi-juz-grid { grid-template-columns: repeat(5, 1fr); } }
-.tasmi-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 14px; padding: 6px; overflow-x: auto; }
+.tasmi-tabs { display: flex; gap: 3px; width: 100%; margin-bottom: 16px; background: #f2f4f7; border: 0; border-radius: 999px; padding: 4px; overflow-x: auto; }
 .tasmi-tab {
-    flex: 1 1 auto; white-space: nowrap; border: 0; background: transparent; color: #475569;
-    font-size: 13px; font-weight: 700; font-family: inherit; padding: 10px 14px; border-radius: 10px;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px;
+    flex: 1 1 auto; white-space: nowrap; border: 0; background: transparent; color: #667085;
+    font-size: 13px; font-weight: 600; font-family: inherit; padding: 10px 14px; border-radius: 999px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px;
 }
-.tasmi-tab:hover { color: #0f172a; background: rgba(15,23,42,0.05); }
-.tasmi-tab[aria-selected="true"] { background: #fff; color: #047857; box-shadow: 0 2px 8px rgba(15,23,42,0.08); }
-.tasmi-tab:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
-.tasmi-tab-count { background: #e2e8f0; color: #475569; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
-.tasmi-tab[aria-selected="true"] .tasmi-tab-count { background: #047857; color: #fff; }
+.tasmi-tab:hover { color: #1f5c43; }
+.tasmi-tab.active, .tasmi-tab[aria-selected="true"] { background: #fff; color: #1f5c43; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.tasmi-tab-count { background: rgba(102, 112, 133, .18); color: #475569; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
+.tasmi-tab.active .tasmi-tab-count, .tasmi-tab[aria-selected="true"] .tasmi-tab-count { background: #1f5c43; color: #fff; }
 .tasmi-tab-count-warn { background: #fdecc0; color: #b45309; }
-.tasmi-tab[aria-selected="true"] .tasmi-tab-count-warn { background: #d97706; color: #fff; }
+.tasmi-tab.active .tasmi-tab-count-warn, .tasmi-tab[aria-selected="true"] .tasmi-tab-count-warn { background: #d97706; color: #fff; }
 .tasmi-tabpanel[hidden] { display: none; }
 </style>
 
@@ -110,7 +109,7 @@ foreach ($records as $record) {
 </section>
 
 <div class="tasmi-tabs" role="tablist" aria-label="Menu Tasmi">
-    <button type="button" class="tasmi-tab" id="tab-ujian" role="tab" aria-controls="panel-ujian" aria-selected="true" data-tasmi-tab="ujian">
+    <button type="button" class="tasmi-tab active" id="tab-ujian" role="tab" aria-controls="panel-ujian" aria-selected="true" data-tasmi-tab="ujian">
         Ujian Tasmi
         <?php if (count($examSchedules) > 0): ?><span class="tasmi-tab-count"><?= count($examSchedules) ?></span><?php endif; ?>
     </button>
@@ -428,6 +427,7 @@ foreach ($records as $record) {
         tabs.forEach(function (t) {
             var on = t.getAttribute('data-tasmi-tab') === name;
             if (on) found = true;
+            t.classList.toggle('active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
             t.tabIndex = on ? 0 : -1;
             if (on && focus) t.focus();

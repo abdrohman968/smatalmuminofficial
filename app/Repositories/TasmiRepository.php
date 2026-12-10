@@ -537,11 +537,15 @@ final class TasmiRepository
      *
      * @return array<int, array<string, mixed>>
      */
-    public function upcomingForStudent(?int $classId, int $limit = 5): array
+    public function upcomingForStudent(?int $classId, int $limit = 5, ?string $type = null): array
     {
         $limit = max(1, min($limit, 20));
         $where = "sc.status = 'published' AND sc.scheduled_at >= NOW()";
         $params = [];
+        if ($type !== null && $type !== '') {
+            $where .= ' AND sc.type = ?';
+            $params[] = $type;
+        }
         if ($classId !== null && $classId > 0) {
             $where .= ' AND (sc.class_id IS NULL OR sc.class_id = ?)';
             $params[] = $classId;

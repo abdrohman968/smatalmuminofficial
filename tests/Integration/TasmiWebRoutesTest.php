@@ -335,6 +335,28 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertStringContainsString($title, $html);
     }
 
+    public function testStudentDashboardHidesNonExamTasmiSchedule(): void
+    {
+        $student = $this->firstActiveStudent();
+        $repo = new TasmiRepository($this->db);
+        $title = 'Jadwal Tasmi Non-Ujian ' . bin2hex(random_bytes(2));
+        $this->createdSchedules[] = $repo->createSchedule([
+            'title' => $title,
+            'type' => 'tasmi',
+            'scheduled_at' => date('Y-m-d H:i:s', strtotime('+1 day')),
+            'class_id' => null,
+            'is_public' => 1,
+            'status' => 'published',
+            'created_by' => (int)$student['id'],
+        ]);
+
+        $this->login($student);
+        $html = $this->dispatch('GET', '/student/dashboard');
+
+        $this->assertStringContainsString('Jadwal Ujian Tasmi', $html);
+        $this->assertStringNotContainsString($title, $html);
+    }
+
     public function testStudentSubmissionStaysPendingUntilVerifiedByTeacher(): void
     {
         $student = $this->firstActiveStudent();
