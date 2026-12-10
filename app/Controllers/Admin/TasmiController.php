@@ -46,13 +46,22 @@ final class TasmiController
             'to' => (string)($request->input('to') ?? ''),
         ];
 
+        $scope = $this->scopeClassIds($user);
+        if ($scope !== null) {
+            $filters['class_ids'] = $scope;
+        }
+        $classes = $this->tasmi->classes();
+        if ($scope !== null) {
+            $classes = array_values(array_filter($classes, static fn (array $class): bool => in_array((int)$class['id'], $scope, true)));
+        }
+
         Response::view('admin/tasmi/index', [
             'title' => 'Setoran Tasmi',
             'activeMenu' => 'tasmi',
             'userRole' => (string)($user['role'] ?? 'teacher'),
             'pagination' => $this->tasmi->paginateRecords($page, 15, $filters),
             'filters' => $filters,
-            'classes' => $this->tasmi->classes(),
+            'classes' => $classes,
             'students' => $this->tasmi->activeStudents(),
             'schedules' => $this->tasmi->paginateSchedules(1, 50, ['status' => 'published'])['data'],
             'typeOptions' => self::TYPES,
@@ -156,6 +165,7 @@ final class TasmiController
         if ($record === null) {
             throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
         }
+        $this->assertRecordInScope($user, $record);
         if ((string)$record['status'] !== 'pending') {
             throw new HttpException(422, 'Setoran ini sudah diverifikasi sebelumnya.');
         }
@@ -192,6 +202,7 @@ final class TasmiController
         if ($record === null) {
             throw new HttpException(404, 'Setoran tasmi tidak ditemukan.');
         }
+        $this->assertRecordInScope($user, $record);
         if ((string)$record['status'] !== 'pending') {
             throw new HttpException(422, 'Hanya setoran yang menunggu verifikasi yang dapat ditolak.');
         }
@@ -448,6 +459,7 @@ final class TasmiController
         if ($registration === null) {
             throw new HttpException(404, 'Pendaftaran ujian tidak ditemukan.');
         }
+        $this->assertRegistrationInScope($user, $registration);
 
         $score = $request->input('score');
         if ($score === null || $score === '' || !is_numeric($score)) {
@@ -483,7 +495,7 @@ final class TasmiController
 
     public function registrationAttendance(Request $request, string $id): never
     {
-        Auth::requireRole('admin', 'teacher');
+        $user = Auth::requireRole('admin', 'teacher');
         Csrf::verify($request->csrfToken());
 
         $regId = (int)$id;
@@ -491,6 +503,7 @@ final class TasmiController
         if ($registration === null) {
             throw new HttpException(404, 'Pendaftaran ujian tidak ditemukan.');
         }
+        $this->assertRegistrationInScope($user, $registration);
 
         $attendance = (string)($request->input('attendance') ?? '');
         if (!in_array($attendance, ['pending', 'present', 'absent', 'cancelled'], true)) {
@@ -509,9 +522,17 @@ final class TasmiController
 
     public function report(Request $request): void
     {
-        Auth::requireRole('admin', 'teacher');
+        $user = Auth::requireRole('admin', 'teacher');
 
         $filters = $this->reportFilters($request);
+        $scope = $this->scopeClassIds($user);
+        if ($scope !== null) {
+            $filters['class_ids'] = $scope;
+        }
+        $classes = $this->tasmi->classes();
+        if ($scope !== null) {
+            $classes = array_values(array_filter($classes, static fn (array $class): bool => in_array((int)$class['id'], $scope, true)));
+        }
         $page = max(1, (int)$request->input('page', 1));
 
         Response::view('admin/tasmi/laporan', [
@@ -520,22 +541,26 @@ final class TasmiController
             'pagination' => $this->tasmi->reportStudents($filters, $page, 25),
             'summary' => $this->tasmi->reportSummary($filters),
             'filters' => $filters,
-            'classes' => $this->tasmi->classes(),
+            'classes' => $classes,
             'csrf' => Csrf::token(),
         ]);
     }
 
     public function reportExport(Request $request): never
     {
-        Auth::requireRole('admin', 'teacher');
+        $user = Auth::requireRole('admin', 'teacher');
 
         $filters = $this->reportFilters($request);
+        $scope = $this->scopeClassIds($user);
+        if ($scope !== null) {
+            $filters['class_ids'] = $scope;
+        }
         $rows = $this->tasmi->reportStudentsAll($filters);
 
         $handle = fopen('php://temp', 'r+');
         fputcsv($handle, [
             'Kelas', 'NIS', 'Nama', 'Setoran Terverifikasi', 'Menunggu', 'Ditolak',
-            'Juz Tercatat', 'Rata-rata Setoran', 'Ujian Dinilai', 'Rata-rata Nilai Ujian', 'Rata-rata Sikap',
+            'Juz Tercatat', 'Rata-rata Setoran', 'Ujian Dinilai', 'Hadir', 'Tidak Hadir', 'Rata-rata Nilai Ujian', 'Rata-rata Sikap',
         ]);
         foreach ($rows as $row) {
             fputcsv($handle, [
@@ -548,6 +573,8 @@ final class TasmiController
                 (int)$row['juz_count'],
                 $row['avg_setoran_score'] ?? '',
                 (int)$row['graded_exams'],
+                (int)($row['present_exams'] ?? 0),
+                (int)($row['absent_exams'] ?? 0),
                 $row['avg_exam_score'] ?? '',
                 $row['avg_attitude_score'] ?? '',
             ]);
@@ -752,5 +779,45 @@ final class TasmiController
     private function teacherExists(int $id): bool
     {
         return $this->tasmi->teacherExists($id);
+    }
+
+    /**
+     * Batas kelas yang boleh diakses. null = tanpa batas.
+     * Guru dibatasi ke kelas homeroom-nya; bila belum punya kelas homeroom,
+     * tidak dibatasi agar tidak mengunci akses (dapat diatur lewat admin).
+     *
+     * @param array<string,mixed> $user
+     * @return array<int,int>|null
+     */
+    private function scopeClassIds(array $user): ?array
+    {
+        if ((string)($user['role'] ?? '') === 'admin') {
+            return null;
+        }
+        $teacherId = $this->tasmi->findTeacherIdByUserId((int)($user['id'] ?? 0));
+        if ($teacherId === null) {
+            return null;
+        }
+        $classIds = $this->tasmi->homeroomClassIds($teacherId);
+
+        return $classIds === [] ? null : $classIds;
+    }
+
+    /** @param array<string,mixed> $user @param array<string,mixed> $record */
+    private function assertRecordInScope(array $user, array $record): void
+    {
+        $scope = $this->scopeClassIds($user);
+        if ($scope !== null && !in_array((int)($record['class_id'] ?? 0), $scope, true)) {
+            throw new HttpException(403, 'Anda hanya dapat mengelola setoran kelas yang Anda ampu.');
+        }
+    }
+
+    /** @param array<string,mixed> $user @param array<string,mixed> $registration */
+    private function assertRegistrationInScope(array $user, array $registration): void
+    {
+        $scope = $this->scopeClassIds($user);
+        if ($scope !== null && !in_array((int)($registration['class_id'] ?? 0), $scope, true)) {
+            throw new HttpException(403, 'Anda hanya dapat menilai peserta ujian kelas yang Anda ampu.');
+        }
     }
 }

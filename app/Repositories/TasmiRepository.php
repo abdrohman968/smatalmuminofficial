@@ -114,6 +114,15 @@ final class TasmiRepository
         return (bool)$stmt->fetchColumn();
     }
 
+    /** @return array<int, int> */
+    public function homeroomClassIds(int $teacherId): array
+    {
+        $stmt = $this->db->prepare('SELECT id FROM classes WHERE homeroom_teacher_id = ? ORDER BY id');
+        $stmt->execute([$teacherId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     public function teacherExists(int $id): bool
     {
         $stmt = $this->db->prepare('SELECT 1 FROM teachers WHERE id = ? LIMIT 1');
@@ -670,7 +679,7 @@ final class TasmiRepository
     public function findRegistrationById(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT r.*, u.full_name AS student_name, s.student_number, c.name AS class_name,
+            "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id, c.name AS class_name,
                     sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id
@@ -985,6 +994,15 @@ final class TasmiRepository
             $where[] = 's.class_id = ?';
             $params[] = (int)$filters['class_id'];
         }
+        if (!empty($filters['class_ids']) && is_array($filters['class_ids'])) {
+            $ids = array_values(array_filter(array_map('intval', $filters['class_ids'])));
+            if ($ids !== []) {
+                $where[] = 's.class_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+                foreach ($ids as $id) {
+                    $params[] = $id;
+                }
+            }
+        }
 
         return ['WHERE ' . implode(' AND ', $where), $params];
     }
@@ -1080,6 +1098,15 @@ final class TasmiRepository
         if (!empty($filters['class_id'])) {
             $where[] = 's.class_id = ?';
             $params[] = (int)$filters['class_id'];
+        }
+        if (!empty($filters['class_ids']) && is_array($filters['class_ids'])) {
+            $ids = array_values(array_filter(array_map('intval', $filters['class_ids'])));
+            if ($ids !== []) {
+                $where[] = 's.class_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+                foreach ($ids as $id) {
+                    $params[] = $id;
+                }
+            }
         }
         if (!empty($filters['status'])) {
             $where[] = 'r.status = ?';

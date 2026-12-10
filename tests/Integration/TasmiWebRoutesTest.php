@@ -655,6 +655,46 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertGreaterThan(0, $reg2);
     }
 
+    public function testTeacherScopedToHomeroomClass(): void
+    {
+        $teacherUser = $this->firstActiveTeacher();
+        $teacherId = (int)$this->db->query('SELECT id FROM teachers WHERE user_id = ' . (int)$teacherUser['id'])->fetchColumn();
+        $classes = $this->db->query('SELECT id FROM classes ORDER BY id LIMIT 2')->fetchAll(PDO::FETCH_COLUMN);
+        if ($teacherId < 1 || count($classes) < 2) {
+            $this->markTestSkipped('Butuh data guru dan minimal 2 kelas.');
+        }
+        $hrClass = (int)$classes[0];
+        $otherClass = (int)$classes[1];
+        $stIn = (int)$this->db->query('SELECT id FROM students WHERE class_id = ' . $hrClass . ' LIMIT 1')->fetchColumn();
+        $stOut = (int)$this->db->query('SELECT id FROM students WHERE class_id = ' . $otherClass . ' LIMIT 1')->fetchColumn();
+        if ($stIn < 1 || $stOut < 1) {
+            $this->markTestSkipped('Butuh siswa di kedua kelas.');
+        }
+
+        $orig = $this->db->query('SELECT homeroom_teacher_id FROM classes WHERE id = ' . $hrClass)->fetchColumn();
+        $this->db->prepare('UPDATE classes SET homeroom_teacher_id = ? WHERE id = ?')->execute([$teacherId, $hrClass]);
+
+        try {
+            $recIn = $this->insertRecord(['student_id' => $stIn, 'status' => 'pending', 'score' => null, 'predicate' => null, 'verified_by' => null, 'verified_at' => null]);
+            $recOut = $this->insertRecord(['student_id' => $stOut, 'status' => 'pending', 'score' => null, 'predicate' => null, 'verified_by' => null, 'verified_at' => null]);
+
+            $this->login($teacherUser);
+
+            $this->dispatch('POST', '/admin/tasmi/' . $recIn . '/verify', ['score' => '80']);
+            $this->assertStringStartsWith('/admin/tasmi', (string)Response::$lastRedirect);
+
+            try {
+                $this->dispatch('POST', '/admin/tasmi/' . $recOut . '/verify', ['score' => '80']);
+                $this->fail('Guru tidak boleh memverifikasi setoran kelas lain.');
+            } catch (\App\Core\HttpException $e) {
+                $this->assertSame(403, $e->statusCode);
+            }
+        } finally {
+            $this->db->prepare('UPDATE classes SET homeroom_teacher_id = ? WHERE id = ?')
+                ->execute([$orig === false || $orig === null || (int)$orig === 0 ? null : (int)$orig, $hrClass]);
+        }
+    }
+
     public function testStudentCanRegisterExamPublishedWithoutExplicitDays(): void
     {
         $students = $this->activeStudents(1);
