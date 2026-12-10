@@ -353,6 +353,7 @@ final class TasmiController
             'registrations' => $this->tasmi->registrationsForSchedule($scheduleId, $participantFilters),
             'registrationTotal' => $this->tasmi->registrationCountForSchedule($scheduleId),
             'participantFilters' => $participantFilters,
+            'viewerRole' => (string)($user['role'] ?? ''),
             'unregistered' => $unregistered,
             'unregisteredSearch' => $unregisteredSearch,
             'unregisteredRestricted' => $unregisteredRestricted,
@@ -542,6 +543,27 @@ final class TasmiController
         }
         $this->assertRegistrationInScope($user, $registration);
 
+        if ((string)($registration['attendance'] ?? 'pending') === 'cancelled') {
+            throw new HttpException(422, 'Peserta berstatus batal tidak dapat dinilai.');
+        }
+
+        /* Hasil yang sudah final hanya boleh diubah admin; guru tetap boleh
+           memberi nilai pertama kali. */
+        $isRegrade = (string)($registration['status'] ?? '') === 'graded';
+        if ($isRegrade && (string)($user['role'] ?? '') !== 'admin') {
+            throw new HttpException(403, 'Hasil yang sudah dinilai hanya dapat diubah oleh admin.');
+        }
+
+        $oldSnapshot = [
+            'score' => $registration['score'] !== null ? round((float)$registration['score'], 2) : null,
+            'attitude_score' => $registration['attitude_score'] !== null ? round((float)$registration['attitude_score'], 2) : null,
+            'notes' => $registration['notes'] !== null ? trim((string)$registration['notes']) : null,
+            'rubric' => [],
+        ];
+        foreach (TasmiRubric::columns() as $key => $column) {
+            $oldSnapshot['rubric'][$key] = $registration[$column] !== null ? round((float)$registration[$column], 2) : null;
+        }
+
         $scoreRaw = $request->input('score');
         $scoreInput = null;
         if ($scoreRaw !== null && $scoreRaw !== '') {
@@ -591,31 +613,82 @@ final class TasmiController
         }
 
         $notes = trim((string)($request->input('notes') ?? ''));
+        $notes = $notes !== '' ? mb_substr($notes, 0, 2000) : null;
         $this->tasmi->gradeRegistration($regId, [
             'score' => $score,
             'attitude_score' => $attitude,
             'predicate' => Quran::predicate($score),
-            'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
+            'notes' => $notes,
             'graded_by' => (int)$user['id'],
             'rubric' => $rubric,
         ]);
 
-        $this->audit->log('grade_tasmi_registration', 'tasmi_registrations', $regId, [
-            'score' => $score,
-            'attitude_score' => $attitude,
-            'rubric' => $rubric,
-        ]);
+        $newSnapshot = [
+            'score' => round($score, 2),
+            'attitude_score' => $attitude !== null ? round($attitude, 2) : null,
+            'notes' => $notes,
+            'rubric' => array_map(
+                static fn($value): ?float => $value !== null && $value !== '' ? round((float)$value, 2) : null,
+                array_merge(array_fill_keys(array_keys(TasmiRubric::ASPECTS), null), $rubric)
+            ),
+        ];
+        $sameValue = static function ($a, $b): bool {
+            if ($a === null || $b === null) {
+                return $a === null && $b === null;
+            }
+            if (is_numeric($a) && is_numeric($b)) {
+                return abs((float)$a - (float)$b) < 0.005;
+            }
 
-        Notify::push(
-            (int)($registration['student_user_id'] ?? 0),
-            'tasmi_ujian',
-            "Hasil ujian tasmi' keluar",
-            "Hasil ujian tasmi' Juz " . (int)$registration['juz'] . ': nilai ' . number_format($score, 0, ',', '.')
-                . ($attitude !== null ? ', sikap ' . number_format($attitude, 0, ',', '.') : '') . '.',
-            '/student/tasmi#ujian'
+            return (string)$a === (string)$b;
+        };
+        $changed = !$sameValue($oldSnapshot['score'], $newSnapshot['score'])
+            || !$sameValue($oldSnapshot['attitude_score'], $newSnapshot['attitude_score'])
+            || !$sameValue($oldSnapshot['notes'], $newSnapshot['notes']);
+        foreach ($oldSnapshot['rubric'] as $aspectKey => $oldValue) {
+            if (!$sameValue($oldValue, $newSnapshot['rubric'][$aspectKey] ?? null)) {
+                $changed = true;
+                break;
+            }
+        }
+
+        $this->audit->log(
+            $isRegrade ? 'update_tasmi_registration' : 'grade_tasmi_registration',
+            'tasmi_registrations',
+            $regId,
+            $isRegrade
+                ? ['old' => $oldSnapshot, 'new' => $newSnapshot, 'changed' => $changed]
+                : $newSnapshot
         );
 
-        Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode('Hasil ujian tasmi disimpan.'));
+        $studentUserId = (int)($registration['student_user_id'] ?? 0);
+        $juz = (int)$registration['juz'];
+        if (!$isRegrade) {
+            Notify::push(
+                $studentUserId,
+                'tasmi_ujian',
+                "Hasil ujian tasmi' keluar",
+                "Hasil ujian tasmi' Juz " . $juz . ': nilai ' . number_format($score, 0, ',', '.')
+                    . ($attitude !== null ? ', sikap ' . number_format($attitude, 0, ',', '.') : '') . '.',
+                '/student/tasmi#ujian'
+            );
+        } elseif ($changed) {
+            $oldScore = $oldSnapshot['score'];
+            $scoreChange = $oldScore !== null
+                ? number_format($oldScore, 0, ',', '.') . ' → ' . number_format($score, 0, ',', '.')
+                : number_format($score, 0, ',', '.');
+            Notify::push(
+                $studentUserId,
+                'tasmi_ujian',
+                "Nilai ujian tasmi' diperbarui",
+                "Nilai ujian tasmi' Juz " . $juz . ' diperbarui: ' . $scoreChange
+                    . ($attitude !== null ? ', sikap ' . number_format($attitude, 0, ',', '.') : '') . '.',
+                '/student/tasmi#ujian'
+            );
+        }
+
+        $success = $isRegrade ? 'Hasil ujian tasmi diperbarui.' : 'Hasil ujian tasmi disimpan.';
+        Response::redirect('/admin/tasmi/jadwal/' . (int)$registration['schedule_id'] . '?success=' . urlencode($success));
     }
 
     public function registrationAttendance(Request $request, string $id): never

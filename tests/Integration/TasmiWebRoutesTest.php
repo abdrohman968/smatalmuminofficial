@@ -662,6 +662,151 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame('Tajwid baik.', (string)$graded['notes']);
     }
 
+    public function testTeacherCannotChangeFinalExamGrade(): void
+    {
+        $teacher = $this->firstActiveTeacher();
+        [$classId, $students] = $this->studentPairInSameClass();
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 1,
+        ]);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '80', 'attitude_score' => '85']);
+
+        $this->login($teacher);
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '95']);
+            $this->fail('Guru tidak boleh mengubah nilai ujian yang sudah final.');
+        } catch (\App\Core\HttpException $e) {
+            $this->assertSame(403, $e->statusCode);
+        }
+
+        $score = (float)$this->db->query('SELECT score FROM tasmi_registrations WHERE id = ' . $regId)->fetchColumn();
+        $this->assertEquals(80, $score, 'Nilai tidak boleh berubah saat guru mencoba mengubahnya.');
+    }
+
+    public function testAdminRegradeLogsOldAndNewAndNotifiesStudent(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 3,
+        ]);
+        $studentUserId = (int)$students[0]['id'];
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '80', 'attitude_score' => '85']);
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . $studentUserId . " AND category = 'tasmi_ujian'");
+
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '92', 'attitude_score' => '90']);
+            $this->assertStringStartsWith(
+                '/admin/tasmi/jadwal/' . $scheduleId,
+                (string)Response::$lastRedirect
+            );
+
+            $row = $this->db->query('SELECT score FROM tasmi_registrations WHERE id = ' . $regId)->fetch(PDO::FETCH_ASSOC);
+            $this->assertEquals(92, (float)$row['score']);
+
+            $audit = $this->db->query(
+                "SELECT details FROM activity_logs
+                 WHERE action = 'update_tasmi_registration' AND entity_type = 'tasmi_registrations' AND entity_id = " . $regId . '
+                 ORDER BY id DESC LIMIT 1'
+            )->fetchColumn();
+            $this->assertNotFalse($audit, 'Perubahan nilai harus tercatat di audit.');
+            $details = json_decode((string)$audit, true);
+            $this->assertEquals(80, (float)$details['old']['score']);
+            $this->assertEquals(92, (float)$details['new']['score']);
+            $this->assertTrue((bool)$details['changed']);
+
+            $notified = (int)$this->db->query(
+                'SELECT COUNT(*) FROM user_notifications WHERE user_id = ' . $studentUserId
+                . " AND category = 'tasmi_ujian' AND title LIKE '%diperbarui%'"
+            )->fetchColumn();
+            $this->assertSame(1, $notified, 'Siswa harus menerima notifikasi nilai diperbarui.');
+        } finally {
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . $studentUserId . " AND category = 'tasmi_ujian'");
+        }
+    }
+
+    public function testAdminRegradeWithoutChangeSkipsNotification(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[1]['student_id'],
+            'juz' => 4,
+        ]);
+        $studentUserId = (int)$students[1]['id'];
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '75', 'notes' => 'Tetap.']);
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . $studentUserId . " AND category = 'tasmi_ujian'");
+
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '75', 'notes' => 'Tetap.']);
+
+            $notified = (int)$this->db->query(
+                'SELECT COUNT(*) FROM user_notifications WHERE user_id = ' . $studentUserId . " AND category = 'tasmi_ujian'"
+            )->fetchColumn();
+            $this->assertSame(0, $notified, 'Penyimpanan tanpa perubahan tidak boleh mengirim notifikasi.');
+
+            $audit = $this->db->query(
+                "SELECT details FROM activity_logs
+                 WHERE action = 'update_tasmi_registration' AND entity_id = " . $regId . '
+                 ORDER BY id DESC LIMIT 1'
+            )->fetchColumn();
+            $details = json_decode((string)$audit, true);
+            $this->assertFalse((bool)$details['changed']);
+        } finally {
+            $this->db->exec('DELETE FROM user_notifications WHERE user_id = ' . $studentUserId . " AND category = 'tasmi_ujian'");
+        }
+    }
+
+    public function testCancelledParticipantCannotBeGraded(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 5,
+        ]);
+        $repo->markAttendance($regId, 'cancelled');
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', ['score' => '90']);
+            $this->fail('Peserta batal tidak boleh dinilai.');
+        } catch (\App\Core\HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+        }
+
+        $status = (string)$this->db->query('SELECT status FROM tasmi_registrations WHERE id = ' . $regId)->fetchColumn();
+        $this->assertSame('registered', $status);
+    }
+
     public function testGradeExamRubricComputesWeightedScoreAndStoresAspects(): void
     {
         $students = $this->activeStudents(1);

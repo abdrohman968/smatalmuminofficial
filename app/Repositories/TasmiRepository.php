@@ -769,12 +769,14 @@ final class TasmiRepository
 
         $stmt = $this->db->prepare(
             "SELECT r.*, s.student_number, u.full_name AS student_name, c.name AS class_name,
-                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sc.quota AS slot_quota
+                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sc.quota AS slot_quota,
+                    gu.full_name AS grader_name
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id
              JOIN users u ON u.id = s.user_id
              LEFT JOIN classes c ON c.id = s.class_id
              LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
+             LEFT JOIN users gu ON gu.id = r.graded_by
              WHERE " . implode(' AND ', $where) . "
              ORDER BY sc.scheduled_at ASC, u.full_name ASC"
         );
@@ -823,13 +825,15 @@ final class TasmiRepository
     {
         $stmt = $this->db->prepare(
             "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id, s.user_id AS student_user_id, c.name AS class_name,
-                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title
+                    sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title,
+                    gu.full_name AS grader_name
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id
              JOIN users u ON u.id = s.user_id
              LEFT JOIN classes c ON c.id = s.class_id
              LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
              JOIN tasmi_schedules sch ON sch.id = r.schedule_id
+             LEFT JOIN users gu ON gu.id = r.graded_by
              WHERE r.id = ? LIMIT 1"
         );
         $stmt->execute([$id]);

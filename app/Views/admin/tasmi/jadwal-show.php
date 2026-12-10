@@ -12,6 +12,7 @@ ob_start();
  * @var array $registrations
  * @var int $registrationTotal
  * @var array{q:string, attendance:string, graded:string} $participantFilters
+ * @var string $viewerRole
  * @var array{total:int, data:array<int, array<string, mixed>>} $unregistered
  * @var string $unregisteredSearch
  * @var bool $unregisteredRestricted
@@ -322,7 +323,10 @@ foreach ($pagination['data'] as $row) {
                                 'adab' => $reg['rubric_adab'] !== null ? (float)$reg['rubric_adab'] : '',
                             ],
                             'notes' => (string)($reg['notes'] ?? ''),
+                            'graded' => $graded,
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                        $canEditGrade = !$graded || $viewerRole === 'admin';
+                        $gradedAtTs = !empty($reg['graded_at']) ? strtotime((string)$reg['graded_at']) : false;
                         ?>
                         <tr data-registration-id="<?= (int)$reg['id'] ?>">
                             <td><span class="row-index"><?= $idx + 1 ?></span></td>
@@ -351,14 +355,21 @@ foreach ($pagination['data'] as $row) {
                                     <?php if (\App\Support\TasmiRubric::complete($regRubric)): ?>
                                         <span class="cell-muted" style="display:block;font-size:11px;" title="Kelancaran · Tajwid · Makhraj · Adab"><?= $e(\App\Support\TasmiRubric::summary($regRubric)) ?></span>
                                     <?php endif; ?>
+                                    <?php if ($graded && !empty($reg['grader_name'])): ?>
+                                        <span class="cell-muted" style="display:block;font-size:11px;">oleh <?= $e($reg['grader_name']) ?><?= $gradedAtTs !== false ? ' · ' . $e(date('d/m/Y', $gradedAtTs)) : '' ?></span>
+                                    <?php endif; ?>
                                 <?php else: ?><span class="cell-muted">-</span><?php endif; ?>
                             </td>
                             <td style="text-align:center;"><?= $reg['attitude_score'] !== null ? $e(number_format((float)$reg['attitude_score'], 0)) : '-' ?></td>
                             <td class="cell-muted" style="max-width:240px;"><?= $reg['notes'] !== null ? $e(mb_strimwidth((string)$reg['notes'], 0, 90, '…')) : '-' ?></td>
                             <td style="text-align:center;">
-                                <button type="button" class="btn btn-sm <?= $graded ? 'btn-secondary' : 'btn-primary' ?>" data-record="<?= $regJson ?>" data-action="prepareGrade" data-modal-open="modalGradeTasmi">
-                                    <?= $graded ? 'Ubah Nilai' : 'Beri Nilai' ?>
-                                </button>
+                                <?php if (!$canEditGrade): ?>
+                                    <span class="cell-muted" style="font-size:11.5px;">Hanya admin dapat mengubah</span>
+                                <?php else: ?>
+                                    <button type="button" class="btn btn-sm <?= $graded ? 'btn-secondary' : 'btn-primary' ?>" data-record="<?= $regJson ?>" data-action="prepareGrade" data-modal-open="modalGradeTasmi">
+                                        <?= $graded ? 'Ubah Nilai' : 'Beri Nilai' ?>
+                                    </button>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -631,6 +642,7 @@ foreach ($pagination['data'] as $row) {
                 <div class="info-note" style="margin-bottom:16px;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                     <div id="gradeTasmiInfo">-</div>
+                    <p class="cell-muted" id="gradeTasmiRegradeNote" style="display:none;margin:8px 0 0;font-size:12px;">Mengubah hasil yang sudah final. Nilai lama dan baru tercatat di audit, dan siswa menerima notifikasi bila nilainya berubah.</p>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Rubrik Penilaian (bobot tetap)</label>
@@ -753,7 +765,11 @@ foreach ($pagination['data'] as $row) {
         if (!form) return;
         form.action = (window.__APP_BASE || '') + '/admin/tasmi/registrasi/' + d.id + '/nilai';
         document.getElementById('gradeTasmiInfo').textContent =
-            d.student + ' — Juz ' + d.juz + ' (' + d.slot + ')';
+            d.student + ' — Juz ' + d.juz + ' (' + d.slot + ')' + (d.graded ? ' · sudah dinilai' : '');
+        var regradeNote = document.getElementById('gradeTasmiRegradeNote');
+        if (regradeNote) {
+            regradeNote.style.display = d.graded ? 'block' : 'none';
+        }
         var rubric = d.rubric || {};
         rubricInputs.forEach(function (input) {
             var key = input.getAttribute('data-rubric-key');
