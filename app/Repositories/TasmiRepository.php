@@ -45,6 +45,63 @@ final class TasmiRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Siswa aktif yang belum memiliki pendaftaran pada sebuah jadwal ujian.
+     * Bila jadwal punya kelas, daftar dibatasi ke kelas itu; bila tidak,
+     * dipakai $classIds (null = semua kelas).
+     *
+     * @param array<int,int>|null $classIds
+     * @return array{total:int, data:array<int, array<string, mixed>>}
+     */
+    public function unregisteredStudentsForSchedule(
+        int $scheduleId,
+        ?int $scheduleClassId,
+        ?array $classIds,
+        string $search = '',
+        int $limit = 100
+    ): array {
+        $where = ["u.role = 'student'", 'u.is_active = 1', 'r.id IS NULL'];
+        $params = [$scheduleId];
+
+        if ($scheduleClassId !== null) {
+            $where[] = 's.class_id = ?';
+            $params[] = $scheduleClassId;
+        } elseif ($classIds !== null) {
+            $ids = array_values(array_filter(array_map('intval', $classIds)));
+            if ($ids === []) {
+                return ['total' => 0, 'data' => []];
+            }
+            $where[] = 's.class_id IN (' . implode(',', $ids) . ')';
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $term = '%' . $search . '%';
+            $where[] = '(u.full_name LIKE ? OR s.student_number LIKE ? OR s.nisn LIKE ?)';
+            array_push($params, $term, $term, $term);
+        }
+
+        $from = "FROM students s
+                 JOIN users u ON u.id = s.user_id
+                 LEFT JOIN classes c ON c.id = s.class_id
+                 LEFT JOIN tasmi_registrations r ON r.schedule_id = ? AND r.student_id = s.id
+                 WHERE " . implode(' AND ', $where);
+
+        $countStmt = $this->db->prepare('SELECT COUNT(*) ' . $from);
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+
+        $limit = max(1, min($limit, 500));
+        $stmt = $this->db->prepare(
+            'SELECT s.id, s.student_number, s.nisn, s.class_id, u.full_name, c.name AS class_name '
+            . $from
+            . ' ORDER BY c.name ASC, u.full_name ASC LIMIT ' . $limit
+        );
+        $stmt->execute($params);
+
+        return ['total' => $total, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)];
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function classes(): array
     {

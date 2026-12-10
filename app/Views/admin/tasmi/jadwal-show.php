@@ -10,6 +10,9 @@ ob_start();
  * @var string $csrf
  * @var array $examSlots
  * @var array $registrations
+ * @var array{total:int, data:array<int, array<string, mixed>>} $unregistered
+ * @var string $unregisteredSearch
+ * @var bool $unregisteredRestricted
  */
 $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 $typeLabels = ['setoran' => 'Setoran', 'murojaah' => "Muroja'ah", 'ujian' => 'Ujian'];
@@ -87,6 +90,15 @@ foreach ($pagination['data'] as $row) {
         <span class="stat-body">
             <span class="stat-label">Hari pelaksanaan</span>
             <span class="stat-value"><?= count($examSlots) ?></span>
+        </span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-icon tone-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+        </span>
+        <span class="stat-body">
+            <span class="stat-label">Belum mendaftar</span>
+            <span class="stat-value"><?= (int)$unregistered['total'] ?></span>
         </span>
     </div>
     <?php else: ?>
@@ -303,6 +315,57 @@ foreach ($pagination['data'] as $row) {
     <?php endif; ?>
 </div>
 <?php endif; ?>
+
+<!-- belum-mendaftar:start -->
+<?php if ($isExam): ?>
+<div class="table-card" style="padding:16px;margin-bottom:18px;" id="belum-mendaftar">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+            <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Siswa Belum Mendaftar</h3>
+            <p class="cell-muted" style="margin:0;font-size:12.5px;">Siswa aktif pada lingkup jadwal ini yang belum mendaftar ujian tasmi'.</p>
+        </div>
+        <form method="get" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>" style="display:flex;gap:8px;align-items:center;margin:0;">
+            <input type="text" name="q" value="<?= $e($unregisteredSearch) ?>" class="form-control" placeholder="Cari nama / NISN" style="min-width:200px;" aria-label="Cari siswa belum mendaftar">
+            <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+            <?php if ($unregisteredSearch !== ''): ?>
+                <a class="btn btn-sm btn-secondary" href="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>">Reset</a>
+            <?php endif; ?>
+        </form>
+    </div>
+    <?php if ($unregisteredRestricted): ?>
+        <div class="cell-muted" style="font-size:13px;">Jadwal ini berada di luar kelas yang Anda ampu, sehingga daftar siswa disembunyikan.</div>
+    <?php elseif ($unregistered['total'] === 0): ?>
+        <div class="cell-muted" style="font-size:13px;"><?= $unregisteredSearch !== '' ? 'Tidak ada siswa yang cocok dengan pencarian.' : 'Semua siswa pada lingkup ini sudah mendaftar.' ?></div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width:48px;">NO</th>
+                        <th>SISWA</th>
+                        <th style="width:180px;">KELAS</th>
+                        <th style="width:180px;">NISN / NO. INDUK</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($unregistered['data'] as $idx => $candidate): ?>
+                        <tr data-student-id="<?= (int)$candidate['id'] ?>">
+                            <td><span class="row-index"><?= $idx + 1 ?></span></td>
+                            <td><span class="cell-title"><?= $e($candidate['full_name']) ?></span></td>
+                            <td class="cell-muted"><?= $e($candidate['class_name'] ?? '-') ?></td>
+                            <td class="cell-muted"><?= $e((string)($candidate['nisn'] ?? '') !== '' ? $candidate['nisn'] : $candidate['student_number']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php if ((int)$unregistered['total'] > count($unregistered['data'])): ?>
+            <p class="cell-muted" style="margin:10px 0 0;font-size:12px;">Menampilkan <?= count($unregistered['data']) ?> dari <?= (int)$unregistered['total'] ?> siswa. Persempit dengan pencarian.</p>
+        <?php endif; ?>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+<!-- belum-mendaftar:end -->
 
 <?php if (!$isExam): ?>
 <div class="table-card">

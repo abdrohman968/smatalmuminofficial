@@ -91,6 +91,12 @@ final class TasmiWebRoutesTest extends TestCase
             $post['_csrf'] = $this->csrf;
         }
 
+        $query = [];
+        $queryString = parse_url($path, PHP_URL_QUERY);
+        if (is_string($queryString) && $queryString !== '') {
+            parse_str($queryString, $query);
+        }
+
         $request = new Request(
             [
                 'REQUEST_METHOD' => $method,
@@ -98,7 +104,7 @@ final class TasmiWebRoutesTest extends TestCase
                 'SCRIPT_NAME' => '/index.php',
                 'HTTP_HOST' => 'localhost',
             ],
-            [],
+            $query,
             $post
         );
 
@@ -175,11 +181,44 @@ final class TasmiWebRoutesTest extends TestCase
     private function activeStudents(int $limit = 3): array
     {
         return $this->db->query(
-            "SELECT u.*, s.id AS student_id, s.class_id
+            "SELECT u.*, s.id AS student_id, s.class_id, s.student_number
              FROM students s JOIN users u ON u.id = s.user_id
              WHERE u.role = 'student' AND u.is_active = 1
              ORDER BY s.id ASC LIMIT " . max(1, $limit)
         )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array{0:int, 1:array<int, array<string, mixed>>} */
+    private function studentPairInSameClass(): array
+    {
+        $classId = (int)$this->db->query(
+            "SELECT s.class_id
+             FROM students s JOIN users u ON u.id = s.user_id
+             WHERE u.role = 'student' AND u.is_active = 1 AND s.class_id IS NOT NULL
+             GROUP BY s.class_id HAVING COUNT(*) >= 2
+             ORDER BY s.class_id ASC LIMIT 1"
+        )->fetchColumn();
+        $this->assertGreaterThan(0, $classId, 'Butuh kelas dengan minimal 2 siswa aktif.');
+
+        $students = $this->db->query(
+            "SELECT u.*, s.id AS student_id, s.class_id, s.student_number
+             FROM students s JOIN users u ON u.id = s.user_id
+             WHERE u.role = 'student' AND u.is_active = 1 AND s.class_id = " . $classId . "
+             ORDER BY s.id ASC LIMIT 2"
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(2, $students, 'Butuh 2 siswa aktif pada kelas yang sama.');
+
+        return [$classId, $students];
+    }
+
+    private function unregisteredSection(string $html): string
+    {
+        $start = strpos($html, '<!-- belum-mendaftar:start -->');
+        $end = strpos($html, '<!-- belum-mendaftar:end -->');
+        $this->assertNotFalse($start, 'Penanda awal daftar belum mendaftar tidak ditemukan.');
+        $this->assertNotFalse($end, 'Penanda akhir daftar belum mendaftar tidak ditemukan.');
+
+        return substr($html, (int)$start, (int)$end - (int)$start);
     }
 
     /** @return array{0:int, 1:int} */
@@ -905,6 +944,86 @@ final class TasmiWebRoutesTest extends TestCase
             0,
             (int)$this->db->query('SELECT COUNT(*) FROM tasmi_exam_slots WHERE id = ' . $slotId)->fetchColumn()
         );
+    }
+
+    public function testExamScheduleListsStudentsWhoHaveNotRegistered(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+
+        [$scheduleId] = $this->createExamSchedule($classId, 5);
+        $repo = new TasmiRepository($this->db);
+        $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => 0,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 1,
+        ]);
+
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+        $section = $this->unregisteredSection($html);
+
+        $this->assertStringContainsString('Belum mendaftar', $html);
+        $this->assertStringContainsString('data-student-id="' . (int)$students[1]['student_id'] . '"', $section);
+        $this->assertStringNotContainsString(
+            'data-student-id="' . (int)$students[0]['student_id'] . '"',
+            $section,
+            'Siswa yang sudah mendaftar tidak boleh muncul di daftar belum mendaftar.'
+        );
+    }
+
+    public function testUnregisteredListSearchFiltersStudents(): void
+    {
+        [$classId, $students] = $this->studentPairInSameClass();
+
+        [$scheduleId] = $this->createExamSchedule($classId, 5);
+
+        $html = $this->dispatch(
+            'GET',
+            '/admin/tasmi/jadwal/' . $scheduleId . '?q=' . urlencode((string)$students[0]['student_number'])
+        );
+        $section = $this->unregisteredSection($html);
+
+        $this->assertStringContainsString('data-student-id="' . (int)$students[0]['student_id'] . '"', $section);
+        $this->assertStringNotContainsString('data-student-id="' . (int)$students[1]['student_id'] . '"', $section);
+    }
+
+    public function testTeacherCannotSeeUnregisteredStudentsOutsideHomeroomClass(): void
+    {
+        $teacherUser = $this->firstActiveTeacher();
+        $teacherId = (int)$this->db->query('SELECT id FROM teachers WHERE user_id = ' . (int)$teacherUser['id'])->fetchColumn();
+        $classes = $this->db->query('SELECT id FROM classes ORDER BY id LIMIT 2')->fetchAll(PDO::FETCH_COLUMN);
+        if ($teacherId < 1 || count($classes) < 2) {
+            $this->markTestSkipped('Butuh data guru dan minimal 2 kelas.');
+        }
+
+        $hrClass = (int)$classes[0];
+        $otherClass = (int)$classes[1];
+        $stOut = (int)$this->db->query('SELECT id FROM students WHERE class_id = ' . $otherClass . ' LIMIT 1')->fetchColumn();
+        if ($stOut < 1) {
+            $this->markTestSkipped('Butuh siswa pada kelas lain.');
+        }
+
+        $origHr = $this->db->query('SELECT homeroom_teacher_id FROM classes WHERE id = ' . $hrClass)->fetchColumn();
+        $origOther = $this->db->query('SELECT homeroom_teacher_id FROM classes WHERE id = ' . $otherClass)->fetchColumn();
+        $this->db->prepare('UPDATE classes SET homeroom_teacher_id = ? WHERE id = ?')->execute([$teacherId, $hrClass]);
+        $this->db->prepare('UPDATE classes SET homeroom_teacher_id = NULL WHERE id = ?')->execute([$otherClass]);
+
+        try {
+            $this->login($teacherUser);
+            [$scheduleId] = $this->createExamSchedule($otherClass, 5);
+
+            $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+            $section = $this->unregisteredSection($html);
+
+            $this->assertStringContainsString('di luar kelas yang Anda ampu', $section);
+            $this->assertStringNotContainsString('data-student-id="' . $stOut . '"', $section);
+        } finally {
+            $restore = static function ($value): ?int {
+                return $value === false || $value === null || (int)$value === 0 ? null : (int)$value;
+            };
+            $this->db->prepare('UPDATE classes SET homeroom_teacher_id = ? WHERE id = ?')->execute([$restore($origHr), $hrClass]);
+            $this->db->prepare('UPDATE classes SET homeroom_teacher_id = ? WHERE id = ?')->execute([$restore($origOther), $otherClass]);
+        }
     }
 
     public function testAdminExamScheduleShowsSlotsAndRegistrants(): void

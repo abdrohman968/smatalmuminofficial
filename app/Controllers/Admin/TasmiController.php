@@ -298,12 +298,33 @@ final class TasmiController
 
     public function scheduleShow(Request $request, string $id): void
     {
-        Auth::requireRole('admin', 'teacher');
+        $user = Auth::requireRole('admin', 'teacher');
 
         $scheduleId = (int)$id;
         $schedule = $this->tasmi->findSchedule($scheduleId);
         if ($schedule === null) {
             throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+
+        $isExam = (string)$schedule['type'] === 'ujian';
+        $unregisteredSearch = trim((string)($request->input('q') ?? ''));
+        $unregistered = ['total' => 0, 'data' => []];
+        $unregisteredRestricted = false;
+        if ($isExam) {
+            $scope = $this->scopeClassIds($user);
+            $scheduleClassId = $schedule['class_id'] !== null && (int)$schedule['class_id'] > 0
+                ? (int)$schedule['class_id']
+                : null;
+            if ($scope !== null && $scheduleClassId !== null && !in_array($scheduleClassId, $scope, true)) {
+                $unregisteredRestricted = true;
+            } else {
+                $unregistered = $this->tasmi->unregisteredStudentsForSchedule(
+                    $scheduleId,
+                    $scheduleClassId,
+                    $scheduleClassId === null ? $scope : null,
+                    $unregisteredSearch
+                );
+            }
         }
 
         Response::view('admin/tasmi/jadwal-show', [
@@ -318,6 +339,9 @@ final class TasmiController
             'csrf' => Csrf::token(),
             'examSlots' => $this->tasmi->examSlots($scheduleId),
             'registrations' => $this->tasmi->registrationsForSchedule($scheduleId),
+            'unregistered' => $unregistered,
+            'unregisteredSearch' => $unregisteredSearch,
+            'unregisteredRestricted' => $unregisteredRestricted,
         ]);
     }
 
