@@ -918,24 +918,36 @@ final class TasmiRepository
         return $stmt->execute([$attendance, $id]);
     }
 
-    /** @param array{score:float, attitude_score:?float, predicate:?string, notes:?string, graded_by:int} $data */
+    /**
+     * @param array{score:float, attitude_score:?float, predicate:?string, notes:?string, graded_by:int, rubric?:array<string, float|null>} $data
+     */
     public function gradeRegistration(int $id, array $data): bool
     {
+        $rubric = $data['rubric'] ?? [];
+        $columns = '';
+        $params = [];
+        foreach (\App\Support\TasmiRubric::columns() as $key => $column) {
+            $columns .= ', ' . $column . ' = ?';
+            $value = $rubric[$key] ?? null;
+            $params[] = $value !== null && $value !== '' ? (float)$value : null;
+        }
+
         $stmt = $this->db->prepare(
             "UPDATE tasmi_registrations
              SET status = 'graded', score = ?, attitude_score = ?, predicate = ?, notes = ?,
-                 graded_by = ?, graded_at = NOW()
-             WHERE id = ?"
+                 graded_by = ?, graded_at = NOW()" . $columns . '
+             WHERE id = ?'
         );
 
-        return $stmt->execute([
+        $params = array_merge([
             (float)$data['score'],
             $data['attitude_score'] !== null && $data['attitude_score'] !== '' ? (float)$data['attitude_score'] : null,
             $data['predicate'] ?? null,
             $data['notes'] ?? null,
             (int)$data['graded_by'],
-            $id,
-        ]);
+        ], $params, [$id]);
+
+        return $stmt->execute($params);
     }
 
     // ---------------------------------------------------------------------

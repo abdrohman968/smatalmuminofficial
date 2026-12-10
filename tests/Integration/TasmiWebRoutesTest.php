@@ -644,6 +644,77 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame('Tajwid baik.', (string)$graded['notes']);
     }
 
+    public function testGradeExamRubricComputesWeightedScoreAndStoresAspects(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        [$scheduleId, $slotId] = $this->createExamSchedule($student['class_id'] !== null ? (int)$student['class_id'] : null, 3);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$student['student_id'],
+            'juz' => 30,
+        ]);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+        $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', [
+            'rubric_fluency' => '90',
+            'rubric_tajwid' => '80',
+            'rubric_makhraj' => '70',
+            'rubric_adab' => '60',
+            'attitude_score' => '85',
+        ]);
+
+        $this->assertStringStartsWith('/admin/tasmi/jadwal/' . $scheduleId, (string)Response::$lastRedirect);
+        $graded = $this->db->query('SELECT * FROM tasmi_registrations WHERE id = ' . $regId)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('graded', (string)$graded['status']);
+        $this->assertEqualsWithDelta(77.5, (float)$graded['score'], 0.001);
+        $this->assertSame('Jayyid', (string)$graded['predicate']);
+        $this->assertEqualsWithDelta(90, (float)$graded['rubric_fluency'], 0.001);
+        $this->assertEqualsWithDelta(80, (float)$graded['rubric_tajwid'], 0.001);
+        $this->assertEqualsWithDelta(70, (float)$graded['rubric_makhraj'], 0.001);
+        $this->assertEqualsWithDelta(60, (float)$graded['rubric_adab'], 0.001);
+
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+        $this->assertStringContainsString('name="rubric_fluency"', $html);
+        $this->assertStringContainsString('Kelancaran', $html);
+        $this->assertStringContainsString('K 90', $html);
+    }
+
+    public function testGradeExamWithIncompleteRubricIsRejected(): void
+    {
+        $students = $this->activeStudents(1);
+        $student = $students[0];
+        [$scheduleId, $slotId] = $this->createExamSchedule($student['class_id'] !== null ? (int)$student['class_id'] : null, 3);
+        $repo = new TasmiRepository($this->db);
+        $regId = $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$student['student_id'],
+            'juz' => 30,
+        ]);
+
+        $admin = $this->db->query("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->login($admin);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/registrasi/' . $regId . '/nilai', [
+                'rubric_fluency' => '90',
+                'rubric_tajwid' => '80',
+                'score' => '88',
+            ]);
+            $this->fail('Rubrik tidak lengkap seharusnya ditolak.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+        }
+
+        $row = $this->db->query('SELECT status, score FROM tasmi_registrations WHERE id = ' . $regId)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('registered', (string)$row['status']);
+        $this->assertNull($row['score']);
+    }
+
     public function testAdminMarksAttendanceViaRoute(): void
     {
         $students = $this->activeStudents(1);

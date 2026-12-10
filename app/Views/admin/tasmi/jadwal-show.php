@@ -272,6 +272,12 @@ foreach ($pagination['data'] as $row) {
                             'slot' => $regTs !== false ? date('d/m/Y H:i', $regTs) : '-',
                             'score' => $reg['score'] !== null ? (float)$reg['score'] : '',
                             'attitude_score' => $reg['attitude_score'] !== null ? (float)$reg['attitude_score'] : '',
+                            'rubric' => [
+                                'fluency' => $reg['rubric_fluency'] !== null ? (float)$reg['rubric_fluency'] : '',
+                                'tajwid' => $reg['rubric_tajwid'] !== null ? (float)$reg['rubric_tajwid'] : '',
+                                'makhraj' => $reg['rubric_makhraj'] !== null ? (float)$reg['rubric_makhraj'] : '',
+                                'adab' => $reg['rubric_adab'] !== null ? (float)$reg['rubric_adab'] : '',
+                            ],
                             'notes' => (string)($reg['notes'] ?? ''),
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
@@ -298,6 +304,10 @@ foreach ($pagination['data'] as $row) {
                                 <?php if ($reg['score'] !== null): ?>
                                     <strong><?= $e(number_format((float)$reg['score'], 0)) ?></strong>
                                     <span class="cell-muted" style="display:block;font-size:11.5px;"><?= $e($reg['predicate'] ?? '-') ?></span>
+                                    <?php $regRubric = []; foreach (\App\Support\TasmiRubric::columns() as $rKey => $rCol) { $regRubric[$rKey] = $reg[$rCol] !== null ? (float)$reg[$rCol] : null; } ?>
+                                    <?php if (\App\Support\TasmiRubric::complete($regRubric)): ?>
+                                        <span class="cell-muted" style="display:block;font-size:11px;" title="Kelancaran · Tajwid · Makhraj · Adab"><?= $e(\App\Support\TasmiRubric::summary($regRubric)) ?></span>
+                                    <?php endif; ?>
                                 <?php else: ?><span class="cell-muted">-</span><?php endif; ?>
                             </td>
                             <td style="text-align:center;"><?= $reg['attitude_score'] !== null ? $e(number_format((float)$reg['attitude_score'], 0)) : '-' ?></td>
@@ -569,10 +579,25 @@ foreach ($pagination['data'] as $row) {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                     <div id="gradeTasmiInfo">-</div>
                 </div>
+                <div class="form-group">
+                    <label class="form-label">Rubrik Penilaian (bobot tetap)</label>
+                    <div class="filter-grid" style="grid-template-columns:repeat(4,minmax(110px,1fr));gap:10px;">
+                        <?php foreach (\App\Support\TasmiRubric::ASPECTS as $rKey => $rAspect): ?>
+                            <div class="form-group" style="margin:0;">
+                                <label class="form-label" for="gradeTasmiRubric<?= ucfirst($rKey) ?>" style="font-weight:600;font-size:12px;">
+                                    <?= $e($rAspect['label']) ?> <span class="cell-muted">(<?= (int)$rAspect['weight'] ?>%)</span>
+                                </label>
+                                <input id="gradeTasmiRubric<?= ucfirst($rKey) ?>" type="number" name="rubric_<?= $e($rKey) ?>" class="form-control" min="0" max="100" step="0.01" data-rubric-key="<?= $e($rKey) ?>">
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="cell-muted" style="margin:6px 0 0;font-size:12px;">Isi keempat aspek agar nilai akhir dihitung otomatis. Kosongkan semua bila ingin mengisi nilai angka manual.</p>
+                </div>
                 <div class="filter-grid" style="grid-template-columns:repeat(2,minmax(160px,1fr));">
                     <div class="form-group">
                         <label class="form-label" for="gradeTasmiScore">Nilai Angka (0–100)</label>
-                        <input id="gradeTasmiScore" type="number" name="score" class="form-control" min="0" max="100" step="0.01" required>
+                        <input id="gradeTasmiScore" type="number" name="score" class="form-control" min="0" max="100" step="0.01">
+                        <p class="cell-muted" id="gradeTasmiScoreHint" style="margin:4px 0 0;font-size:12px;">Wajib bila rubrik dikosongkan.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="gradeTasmiAttitude">Nilai Sikap (0–100, opsional)</label>
@@ -637,6 +662,38 @@ foreach ($pagination['data'] as $row) {
         ayahEnd.addEventListener('input', updateAyahState);
     }
 
+    var rubricWeights = <?= json_encode(array_map(static fn(array $a): int => (int)$a['weight'], \App\Support\TasmiRubric::ASPECTS), JSON_UNESCAPED_UNICODE) ?>;
+    var rubricInputs = Array.prototype.slice.call(document.querySelectorAll('#formGradeTasmi [data-rubric-key]'));
+    var gradeScoreInput = document.getElementById('gradeTasmiScore');
+    var gradeScoreHint = document.getElementById('gradeTasmiScoreHint');
+
+    function recomputeRubric() {
+        if (!gradeScoreInput) return;
+        var total = 0;
+        var weight = 0;
+        var filled = 0;
+        rubricInputs.forEach(function (input) {
+            var w = rubricWeights[input.getAttribute('data-rubric-key')] || 0;
+            if (input.value !== '') {
+                total += parseFloat(input.value || '0') * w;
+                weight += w;
+                filled++;
+            }
+        });
+        if (filled === rubricInputs.length && rubricInputs.length > 0) {
+            gradeScoreInput.value = String(Math.round((total / weight) * 100) / 100);
+            gradeScoreInput.readOnly = true;
+            if (gradeScoreHint) gradeScoreHint.textContent = 'Dihitung otomatis dari rubrik.';
+        } else {
+            gradeScoreInput.readOnly = false;
+            if (gradeScoreHint) gradeScoreHint.textContent = filled > 0 ? 'Lengkapi 4 aspek rubrik atau kosongkan semuanya.' : 'Wajib bila rubrik dikosongkan.';
+        }
+    }
+
+    rubricInputs.forEach(function (input) {
+        input.addEventListener('input', recomputeRubric);
+    });
+
     window.prepareGrade = function (btn) {
         var d = JSON.parse(btn.dataset.record);
         var form = document.getElementById('formGradeTasmi');
@@ -644,7 +701,13 @@ foreach ($pagination['data'] as $row) {
         form.action = (window.__APP_BASE || '') + '/admin/tasmi/registrasi/' + d.id + '/nilai';
         document.getElementById('gradeTasmiInfo').textContent =
             d.student + ' — Juz ' + d.juz + ' (' + d.slot + ')';
-        document.getElementById('gradeTasmiScore').value = d.score !== '' ? d.score : '';
+        var rubric = d.rubric || {};
+        rubricInputs.forEach(function (input) {
+            var key = input.getAttribute('data-rubric-key');
+            input.value = rubric[key] !== undefined && rubric[key] !== '' ? rubric[key] : '';
+        });
+        gradeScoreInput.value = d.score !== '' ? d.score : '';
+        recomputeRubric();
         document.getElementById('gradeTasmiAttitude').value = d.attitude_score !== '' ? d.attitude_score : '';
         document.getElementById('gradeTasmiNotes').value = d.notes || '';
     };

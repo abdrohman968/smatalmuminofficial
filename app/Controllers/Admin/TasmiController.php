@@ -13,6 +13,7 @@ use App\Repositories\TasmiRepository;
 use App\Services\AuditService;
 use App\Support\Notify;
 use App\Support\Quran;
+use App\Support\TasmiRubric;
 
 /**
  * Modul Tasmi' untuk admin dan guru.
@@ -528,11 +529,44 @@ final class TasmiController
         }
         $this->assertRegistrationInScope($user, $registration);
 
-        $score = $request->input('score');
-        if ($score === null || $score === '' || !is_numeric($score)) {
-            throw new HttpException(422, 'Nilai angka wajib diisi.');
+        $scoreRaw = $request->input('score');
+        $scoreInput = null;
+        if ($scoreRaw !== null && $scoreRaw !== '') {
+            if (!is_numeric($scoreRaw)) {
+                throw new HttpException(422, 'Nilai angka harus berupa angka.');
+            }
+            $scoreInput = (float)$scoreRaw;
         }
-        $score = (float)$score;
+
+        $rubric = [];
+        foreach (TasmiRubric::ASPECTS as $key => $aspect) {
+            $value = $request->input('rubric_' . $key);
+            $rubric[$key] = ($value === null || $value === '') ? null : $value;
+        }
+
+        $filled = array_filter($rubric, static fn($value): bool => $value !== null);
+        if ($filled !== [] && count($filled) < count(TasmiRubric::ASPECTS)) {
+            throw new HttpException(422, 'Rubrik harus diisi lengkap: kelancaran, tajwid, makhraj, dan adab.');
+        }
+
+        if ($filled === []) {
+            if ($scoreInput === null) {
+                throw new HttpException(422, 'Nilai angka wajib diisi.');
+            }
+            $score = $scoreInput;
+            $rubric = array_fill_keys(array_keys(TasmiRubric::ASPECTS), null);
+        } else {
+            $values = [];
+            foreach ($rubric as $key => $value) {
+                if (!is_numeric($value) || (float)$value < 0 || (float)$value > 100) {
+                    throw new HttpException(422, 'Nilai rubrik ' . TasmiRubric::ASPECTS[$key]['label'] . ' harus berada di antara 0 dan 100.');
+                }
+                $values[$key] = (float)$value;
+            }
+            $score = (float)TasmiRubric::score($values);
+            $rubric = $values;
+        }
+
         if ($score < 0 || $score > 100) {
             throw new HttpException(422, 'Nilai angka harus berada di antara 0 dan 100.');
         }
@@ -550,11 +584,13 @@ final class TasmiController
             'predicate' => Quran::predicate($score),
             'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
             'graded_by' => (int)$user['id'],
+            'rubric' => $rubric,
         ]);
 
         $this->audit->log('grade_tasmi_registration', 'tasmi_registrations', $regId, [
             'score' => $score,
             'attitude_score' => $attitude,
+            'rubric' => $rubric,
         ]);
 
         Notify::push(
