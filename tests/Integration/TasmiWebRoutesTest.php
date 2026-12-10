@@ -216,6 +216,20 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame('guru', (string)$row['source']);
     }
 
+    public function testStudentTasmiPageRenders(): void
+    {
+        $student = $this->firstActiveStudent();
+        $this->login($student);
+
+        $html = $this->dispatch('GET', '/student/tasmi');
+
+        $this->assertStringContainsString("Tasmi' Saya", $html);
+        $this->assertStringContainsString('action="/student/tasmi"', $html);
+        $this->assertStringContainsString('Kirim Setoran', $html);
+        $this->assertStringContainsString('Riwayat Setoran', $html);
+        $this->assertStringContainsString('student-bottom-item', $html);
+    }
+
     public function testStudentSubmissionStaysPendingUntilVerifiedByTeacher(): void
     {
         $student = $this->firstActiveStudent();

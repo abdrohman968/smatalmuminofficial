@@ -250,4 +250,4 @@ foreach ($juzProgress as $count) {
 
 <?php
 $content = ob_get_clean();
-require dirname(__DIR__, 2) . '/layouts/student.php';
+require dirname(__DIR__) . '/layouts/student.php';
