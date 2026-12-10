@@ -587,7 +587,8 @@ final class TasmiRepository
         $stmt = $this->db->prepare(
             'SELECT sc.*,
                     (SELECT COUNT(*) FROM tasmi_registrations r
-                     WHERE r.slot_id = sc.id AND r.attendance NOT IN (\'absent\', \'cancelled\')) AS registered
+                     WHERE r.slot_id = sc.id AND r.attendance NOT IN (\'absent\', \'cancelled\')) AS registered,
+                    (SELECT COUNT(*) FROM tasmi_registrations r2 WHERE r2.slot_id = sc.id) AS total_registrations
              FROM tasmi_exam_slots sc
              WHERE sc.schedule_id = ?
              ORDER BY sc.scheduled_at ASC'
@@ -627,6 +628,28 @@ final class TasmiRepository
         $stmt = $this->db->prepare('DELETE FROM tasmi_exam_slots WHERE id = ?');
 
         return $stmt->execute([$slotId]);
+    }
+
+    public function slotRegistrationCount(int $slotId): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tasmi_registrations WHERE slot_id = ?');
+        $stmt->execute([$slotId]);
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    /** @return array<int, int> */
+    public function slotRegistrantUserIds(int $slotId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT DISTINCT s.user_id
+             FROM tasmi_registrations r
+             JOIN students s ON s.id = r.student_id
+             WHERE r.slot_id = ?'
+        );
+        $stmt->execute([$slotId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /** @return array<int, array<string, mixed>> */

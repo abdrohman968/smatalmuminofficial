@@ -171,6 +171,7 @@ foreach ($pagination['data'] as $row) {
                         <?php
                         $quota = (int)$slot['quota'];
                         $filled = (int)$slot['registered'];
+                        $total = (int)($slot['total_registrations'] ?? $filled);
                         $remaining = $quota > 0 ? max(0, $quota - $filled) : null;
                         $slotTs = strtotime((string)$slot['scheduled_at']);
                         ?>
@@ -184,10 +185,18 @@ foreach ($pagination['data'] as $row) {
                             <td style="text-align:center;"><?= $filled ?></td>
                             <td style="text-align:center;"><?= $remaining === null ? '∞' : $remaining ?></td>
                             <td style="text-align:center;">
-                                <form method="post" action="/admin/tasmi/slot/<?= (int)$slot['id'] ?>/delete" data-confirm="Hapus hari ini? Pendaftaran pada hari ini ikut terhapus." data-confirm-title="Hapus Hari Ujian?" data-confirm-ok="Hapus" style="margin:0;">
-                                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                                    <button type="submit" class="btn btn-sm btn-soft-danger">Hapus</button>
-                                </form>
+                                <?php if ($total > 0): ?>
+                                    <form method="post" action="/admin/tasmi/slot/<?= (int)$slot['id'] ?>/delete" data-confirm="<?= $total ?> pendaftaran pada hari ini akan dihapus permanen dan siswa terdampak akan diberi tahu. Lanjutkan?" data-confirm-title="Hapus Hari Ujian?" data-confirm-ok="Ya, Hapus" data-confirm-danger="true" style="margin:0;">
+                                        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                        <input type="hidden" name="force" value="1">
+                                        <button type="submit" class="btn btn-sm btn-soft-danger">Hapus (<?= $total ?> peserta)</button>
+                                    </form>
+                                <?php else: ?>
+                                    <form method="post" action="/admin/tasmi/slot/<?= (int)$slot['id'] ?>/delete" data-confirm="Hapus hari ini?" data-confirm-title="Hapus Hari Ujian?" data-confirm-ok="Hapus" style="margin:0;">
+                                        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                        <button type="submit" class="btn btn-sm btn-soft-danger">Hapus</button>
+                                    </form>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

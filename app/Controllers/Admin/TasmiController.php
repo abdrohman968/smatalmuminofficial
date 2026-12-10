@@ -461,8 +461,33 @@ final class TasmiController
             throw new HttpException(404, 'Hari pelaksanaan tidak ditemukan.');
         }
 
+        $count = $this->tasmi->slotRegistrationCount($slotId);
+        $force = (string)($request->input('force') ?? '') === '1';
+        if ($count > 0 && !$force) {
+            throw new HttpException(422, 'Hari ini memiliki ' . $count . ' peserta terdaftar. Hapus hanya dengan konfirmasi eksplisit.');
+        }
+
+        $userIds = $count > 0 ? $this->tasmi->slotRegistrantUserIds($slotId) : [];
+
         $this->tasmi->deleteSlot($slotId);
-        $this->audit->log('delete_tasmi_slot', 'tasmi_exam_slots', $slotId, ['schedule_id' => (int)$slot['schedule_id']]);
+        $this->audit->log('delete_tasmi_slot', 'tasmi_exam_slots', $slotId, [
+            'schedule_id' => (int)$slot['schedule_id'],
+            'registrations' => $count,
+        ]);
+
+        if ($count > 0) {
+            $slotTs = strtotime((string)$slot['scheduled_at']);
+            $when = $slotTs !== false ? date('d/m/Y H:i', $slotTs) : '-';
+            foreach ($userIds as $uid) {
+                Notify::push(
+                    $uid,
+                    'tasmi_ujian',
+                    'Jadwal ujian dibatalkan',
+                    "Hari pelaksanaan ujian tasmi' " . $when . ' dibatalkan. Silakan daftar ulang pada jadwal yang tersedia.',
+                    '/student/tasmi#ujian'
+                );
+            }
+        }
 
         Response::redirect('/admin/tasmi/jadwal/' . (int)$slot['schedule_id'] . '?success=' . urlencode('Hari pelaksanaan dihapus.'));
     }

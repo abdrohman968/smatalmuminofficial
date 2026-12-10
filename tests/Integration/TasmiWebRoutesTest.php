@@ -808,6 +808,105 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertSame(0, (int)$slot['quota']);
     }
 
+    public function testDeleteSlotWithRegistrationsRequiresExplicitForce(): void
+    {
+        $students = $this->activeStudents(1);
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 5);
+        $repo = new TasmiRepository($this->db);
+        $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 1,
+        ]);
+
+        try {
+            $this->dispatch('POST', '/admin/tasmi/slot/' . $slotId . '/delete');
+            $this->fail('Hapus hari pelaksanaan berisi peserta seharusnya ditolak tanpa force.');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->statusCode);
+        }
+
+        $this->assertSame(
+            1,
+            (int)$this->db->query('SELECT COUNT(*) FROM tasmi_exam_slots WHERE id = ' . $slotId)->fetchColumn(),
+            'Slot harus tetap ada setelah penghapusan ditolak.'
+        );
+        $this->assertSame(
+            1,
+            (int)$this->db->query('SELECT COUNT(*) FROM tasmi_registrations WHERE slot_id = ' . $slotId)->fetchColumn(),
+            'Pendaftaran tidak boleh ikut terhapus saat permintaan ditolak.'
+        );
+
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+        $this->assertStringContainsString('Hapus (1 peserta)', $html);
+        $this->assertStringContainsString('name="force" value="1"', $html);
+    }
+
+    public function testForceDeleteSlotNotifiesRegisteredStudents(): void
+    {
+        $students = $this->activeStudents(2);
+        if (count($students) < 2) {
+            $this->markTestSkipped('Butuh minimal 2 siswa aktif.');
+        }
+
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 5);
+        $repo = new TasmiRepository($this->db);
+        foreach ($students as $index => $student) {
+            $repo->registerStudent([
+                'schedule_id' => $scheduleId,
+                'slot_id' => $slotId,
+                'student_id' => (int)$student['student_id'],
+                'juz' => $index + 1,
+            ]);
+        }
+
+        $userIds = array_map(static fn(array $student): int => (int)$student['id'], $students);
+        $in = implode(',', $userIds);
+        $this->db->exec('DELETE FROM user_notifications WHERE user_id IN (' . $in . ") AND category = 'tasmi_ujian'");
+
+        $this->dispatch('POST', '/admin/tasmi/slot/' . $slotId . '/delete', ['force' => '1']);
+
+        $this->assertStringStartsWith('/admin/tasmi/jadwal/' . $scheduleId, (string)Response::$lastRedirect);
+        $this->assertSame(
+            0,
+            (int)$this->db->query('SELECT COUNT(*) FROM tasmi_exam_slots WHERE id = ' . $slotId)->fetchColumn(),
+            'Slot harus terhapus saat force dipakai.'
+        );
+        $this->assertSame(
+            0,
+            (int)$this->db->query('SELECT COUNT(*) FROM tasmi_registrations WHERE slot_id = ' . $slotId)->fetchColumn()
+        );
+
+        foreach ($userIds as $userId) {
+            $stmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM user_notifications
+                 WHERE user_id = ? AND category = 'tasmi_ujian' AND title = 'Jadwal ujian dibatalkan'"
+            );
+            $stmt->execute([$userId]);
+            $this->assertSame(
+                1,
+                (int)$stmt->fetchColumn(),
+                'Siswa terdaftar harus menerima satu notifikasi pembatalan.'
+            );
+        }
+
+        $this->db->exec('DELETE FROM user_notifications WHERE user_id IN (' . $in . ") AND category = 'tasmi_ujian'");
+    }
+
+    public function testDeleteEmptySlotSucceedsWithoutForce(): void
+    {
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 0);
+
+        $this->dispatch('POST', '/admin/tasmi/slot/' . $slotId . '/delete');
+
+        $this->assertStringStartsWith('/admin/tasmi/jadwal/' . $scheduleId, (string)Response::$lastRedirect);
+        $this->assertSame(
+            0,
+            (int)$this->db->query('SELECT COUNT(*) FROM tasmi_exam_slots WHERE id = ' . $slotId)->fetchColumn()
+        );
+    }
+
     public function testAdminExamScheduleShowsSlotsAndRegistrants(): void
     {
         [$scheduleId] = $this->createExamSchedule(null, 2);
