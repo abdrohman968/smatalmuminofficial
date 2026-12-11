@@ -73,10 +73,24 @@ $examMode = !empty($examMode);
         html { background: #f6f8f9; }
         @view-transition { navigation: auto; }
     </style>
+    <script type="speculationrules" nonce="<?= \App\Core\Csp::nonce() ?>">
+    {
+        "prefetch": [{
+            "where": {
+                "and": [
+                    { "href_matches": "/*" },
+                    { "not": { "href_matches": ["/logout*", "/*/template*", "/*/ekspor*", "/*/export*", "/*/download*", "/*/cetak*", "/*/print*", "/student/exam/*", "/student/notifikasi*"] } },
+                    { "not": { "selector_matches": "[download], [data-no-prefetch]" } }
+                ]
+            },
+            "eagerness": "moderate"
+        }]
+    }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261210b">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261211a">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -252,7 +266,18 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261210b"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
+// Halaman terautentikasi boleh di-cache privat (prefetch Speculation Rules),
+// tetapi tombol kembali harus tetap divalidasi ulang ke server: setelah
+// logout, riwayat tidak boleh menampilkan data portal dari cache/bfcache.
+window.addEventListener('pageshow', function (event) {
+    var nav = performance.getEntriesByType('navigation')[0];
+    if (event.persisted || (nav && nav.type === 'back_forward')) {
+        window.location.reload();
+    }
+});
+</script>
 <?= $scripts ?? '' ?>
 </body>
 </html>

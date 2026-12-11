@@ -66,11 +66,11 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Transisi antar halaman: slide singkat konten (baru dari kanan, lama ke kiri)
-   yang menahan halaman lama sampai halaman baru siap, sehingga tidak ada kedip
-   putih. Peramban yang mendukung View Transitions memakai jalur ini; sisanya
-   memakai fade-in. Aturan @view-transition yang sama juga ditulis inline di <head>
-   layout admin/siswa agar sudah aktif sebelum berkas CSS ini selesai diunduh. */
+/* Transisi antar halaman: konten baru naik sedikit (8px) sambil memudar.
+   Durasi pendek dipilih agar terasa seperti aplikasi native, bukan animasi
+   "setengah jadi": halaman lama tidak digeser menjauh. Peramban tanpa View
+   Transitions memakai fade-in yang setara. Aturan @view-transition yang sama
+   juga ditulis inline di <head> layout agar aktif sebelum CSS ini diunduh. */
 @view-transition {
     navigation: auto;
 }
@@ -80,27 +80,29 @@ body {
 }
 
 ::view-transition-old(app-content) {
-    animation: contentSlideOut 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation: contentFadeOut 90ms ease-out both;
 }
 
 ::view-transition-new(app-content) {
-    animation: contentSlideIn 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation: contentFadeIn 160ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
-@keyframes contentSlideIn {
-    from { transform: translateX(48px); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
+@keyframes contentFadeIn {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
 }
 
-@keyframes contentSlideOut {
-    from { transform: translateX(0); opacity: 1; }
-    to { transform: translateX(-48px); opacity: 0; }
+@keyframes contentFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
 
+/* Root hanya meredup singkat sebagai jaring pengaman anti-kedip; tanpa
+   pergeseran agar header dan latar tidak terlihat melompat. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-    animation-duration: 220ms;
-    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+    animation-duration: 120ms;
+    animation-timing-function: ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -615,10 +617,11 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     view-transition-name: app-topbar;
 }
 
+/* Sidebar dan topbar tidak berubah antar halaman, jadi tidak perlu animasi:
+   durasi 1ms mencegah keduanya ikut "berkedip" saat konten berganti. */
 ::view-transition-group(app-sidebar),
 ::view-transition-group(app-topbar) {
-    animation-duration: 220ms;
-    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+    animation-duration: 1ms;
 }
 
 .app-main {
@@ -655,7 +658,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 @media (prefers-reduced-motion: no-preference) {
     @supports not (view-transition-name: none) {
         .content {
-            animation: smoothContentFade 200ms ease-out both;
+            animation: smoothContentFade 160ms ease-out both;
         }
     }
 }
@@ -5669,20 +5672,41 @@ label.upload-zone { cursor: pointer; }
     to { transform: rotate(360deg); }
 }
 
-.app-filter-loading {
+/* Bar tipis di atas layar: penanda navigasi yang tidak menutupi konten.
+   Lebar dikendalikan lewat transform scaleX dari app.js. */
+.app-progress {
     position: fixed;
-    inset: 0;
-    z-index: 9998;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: rgba(255, 255, 255, 0.72);
-    color: var(--ink-700);
-    font-size: 14px;
-    font-weight: 600;
+    inset: 0 0 auto;
+    height: 2.5px;
+    z-index: 10000;
+    background: linear-gradient(90deg, var(--brand-500, #0f766e), var(--brand-700, #115e59));
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition: transform 180ms ease, opacity 160ms ease;
+}
+
+.app-progress.is-active {
+    opacity: 1;
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 90ms ease;
+}
+
+.app-progress.is-done {
+    opacity: 0;
+    transition: transform 150ms ease, opacity 190ms ease 60ms;
+}
+
+body.is-navigating {
+    cursor: progress;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .btn-spinner { animation-duration: 1.5s; }
+    .app-progress,
+    .app-progress.is-active,
+    .app-progress.is-done {
+        transition: opacity 90ms linear;
+    }
 }

@@ -37,23 +37,103 @@
         btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Memproses...';
     });
 
-    function showFilterLoading() {
-        document.body.classList.add('is-filtering');
-        if (!document.querySelector('.app-filter-loading')) {
-            var el = document.createElement('div');
-            el.className = 'app-filter-loading';
-            el.setAttribute('role', 'status');
-            el.setAttribute('aria-live', 'polite');
-            el.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> Memuat...';
-            document.body.appendChild(el);
+    function ensureProgressBar() {
+        var bar = document.getElementById('app-progress');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'app-progress';
+            bar.className = 'app-progress';
+            bar.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(bar);
         }
+        return bar;
+    }
+
+    var progressTimer = null;
+    var progressShowTimer = null;
+    var progressWatchdog = null;
+
+    function startProgress() {
+        var bar = ensureProgressBar();
+        document.body.classList.add('is-navigating');
+        clearInterval(progressTimer);
+        clearTimeout(progressShowTimer);
+        clearTimeout(progressWatchdog);
+        bar.classList.remove('is-done');
+        bar.style.transform = 'scaleX(0)';
+
+        // Jaring pengaman: unduhan atau navigasi yang dibatalkan tidak memicu
+        // pagehide, jadi bar tidak boleh berputar selamanya.
+        progressWatchdog = setTimeout(stopProgress, 10000);
+
+        // Tunda 140ms: navigasi yang sudah siap dari prefetch selesai lebih
+        // cepat dari itu, sehingga bar tidak sempat berkedip.
+        progressShowTimer = setTimeout(function () {
+            bar.classList.add('is-active');
+            bar.style.transform = 'scaleX(0.08)';
+            progressTimer = setInterval(function () {
+                var match = /scaleX\(([\d.]+)\)/.exec(bar.style.transform);
+                var current = match ? parseFloat(match[1]) : 0.08;
+                if (current < 0.9) {
+                    bar.style.transform = 'scaleX(' + (current + (0.9 - current) * 0.12).toFixed(3) + ')';
+                }
+            }, 180);
+        }, 140);
+    }
+
+    function stopProgress() {
+        document.body.classList.remove('is-navigating');
+        clearInterval(progressTimer);
+        clearTimeout(progressShowTimer);
+        clearTimeout(progressWatchdog);
+        var bar = document.getElementById('app-progress');
+        if (!bar) return;
+        if (!bar.classList.contains('is-active')) {
+            bar.classList.remove('is-done');
+            bar.style.transform = 'scaleX(0)';
+            return;
+        }
+        bar.style.transform = 'scaleX(1)';
+        bar.classList.add('is-done');
+        setTimeout(function () {
+            bar.classList.remove('is-active', 'is-done');
+            bar.style.transform = 'scaleX(0)';
+        }, 220);
+    }
+
+    function showFilterLoading() {
+        startProgress();
     }
 
     function hideFilterLoading() {
-        document.body.classList.remove('is-filtering');
-        var el = document.querySelector('.app-filter-loading');
-        if (el) el.remove();
+        stopProgress();
     }
+
+    /* Bar tipis di atas halaman: penanda navigasi yang tidak menutupi konten
+       (pengganti overlay "Memuat..." yang membuat layar berkedip). */
+    document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest ? event.target.closest('a[href]') : null;
+        if (!link || link.target || link.hasAttribute('download') || link.hasAttribute('data-no-progress')) return;
+        if (link.origin !== window.location.origin) return;
+        var href = link.getAttribute('href') || '';
+        if (/^(#|javascript:)/i.test(href)) return;
+        // Berkas unduhan tidak mengganti halaman; jangan tampilkan progres
+        // navigasi yang tidak akan pernah selesai.
+        if (/(template|unduh|download|ekspor|export|cetak|print|kartu|pdf|excel|xlsx?|csv|docx?|word)(\/|\?|$|-|_)/i.test(link.pathname + link.search)) return;
+        startProgress();
+    }, true);
+
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || form.tagName !== 'FORM') return;
+        if (form.hasAttribute('data-ajax-form') || form.hasAttribute('data-confirm')) return;
+        if (String(form.getAttribute('method') || 'get').toLowerCase() !== 'get') return;
+        startProgress();
+    }, true);
+
+    window.addEventListener('pagehide', stopProgress);
 
     window.addEventListener('pageshow', function () {
         resetSubmitLoading();

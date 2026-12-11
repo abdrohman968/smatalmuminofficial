@@ -62,7 +62,7 @@ $asidePoints = $isAdmin
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261210a">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261211a">
     <link rel="stylesheet" href="/assets/css/auth.css?v=20261210a">
 </head>
 <body class="auth-body">

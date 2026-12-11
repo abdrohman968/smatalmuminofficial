@@ -265,6 +265,7 @@ final class StudentController
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="template-import-siswa.xlsx"');
         header('Content-Length: ' . strlen($content));
+        header('Cache-Control: private, no-store');
         echo $content;
         exit;
     }
@@ -346,6 +347,7 @@ final class StudentController
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="password-awal-siswa-' . date('Ymd-His') . '.xlsx"');
         header('Content-Length: ' . strlen($content));
+        header('Cache-Control: private, no-store');
         echo $content;
         exit;
     }

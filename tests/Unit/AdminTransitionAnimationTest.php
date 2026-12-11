@@ -18,7 +18,7 @@ final class AdminTransitionAnimationTest extends TestCase
         $css = $this->css();
 
         $this->assertMatchesRegularExpression(
-            '/@supports\s+not\s*\(\s*view-transition-name:\s*none\s*\)\s*\{\s*\.content\s*\{\s*animation:\s*smoothContentFade\s+200ms\s+ease-out\s+both\s*;/s',
+            '/@supports\s+not\s*\(\s*view-transition-name:\s*none\s*\)\s*\{\s*\.content\s*\{\s*animation:\s*smoothContentFade\s+160ms\s+ease-out\s+both\s*;/s',
             $css
         );
         $this->assertMatchesRegularExpression(
@@ -48,6 +48,53 @@ final class AdminTransitionAnimationTest extends TestCase
         );
     }
 
+    public function testNavigationUsesThinProgressBarInsteadOfBlockingOverlay(): void
+    {
+        $base = dirname(__DIR__, 2);
+        $js = (string)file_get_contents($base . '/public/assets/js/app.js');
+        $css = $this->css();
+
+        $this->assertStringContainsString("id = 'app-progress'", $js);
+        $this->assertStringContainsString('startProgress', $js);
+        $this->assertStringNotContainsString('app-filter-loading', $js);
+        $this->assertStringContainsString('.app-progress', $css);
+        $this->assertStringContainsString('.app-progress.is-active', $css);
+    }
+
+    public function testLayoutsShipSpeculationRulesForInstantNavigation(): void
+    {
+        $base = dirname(__DIR__, 2);
+        foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php', 'app/Views/layouts/public.php'] as $file) {
+            $source = (string)file_get_contents($base . '/' . $file);
+            $this->assertStringContainsString('type="speculationrules"', $source, $file);
+            $this->assertStringContainsString('eagerness', $source, $file);
+            $this->assertStringContainsString('data-no-', $source, $file);
+        }
+    }
+
+    public function testAuthenticatedLayoutsRevalidateHistoryRestores(): void
+    {
+        $base = dirname(__DIR__, 2);
+        foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
+            $source = (string)file_get_contents($base . '/' . $file);
+            $this->assertStringContainsString("addEventListener('pageshow'", $source, $file);
+            $this->assertStringContainsString("nav.type === 'back_forward'", $source, $file);
+            $this->assertStringContainsString('window.location.reload()', $source, $file);
+        }
+
+        $public = (string)file_get_contents($base . '/app/Views/layouts/public.php');
+        $this->assertStringNotContainsString('back_forward', $public);
+    }
+
+    public function testHtmlResponsesAllowPrivatePrefetchCaching(): void
+    {
+        $source = (string)file_get_contents(dirname(__DIR__, 2) . '/public/index.php');
+
+        $this->assertStringContainsString("header('Cache-Control: no-cache, private')", $source);
+        $this->assertStringContainsString("header_remove('Expires')", $source);
+        $this->assertStringContainsString("header_remove('Pragma')", $source);
+    }
+
     public function testSelectionBarFloatsAtBottomCenter(): void
     {
         $css = $this->css();
@@ -67,8 +114,10 @@ final class AdminTransitionAnimationTest extends TestCase
         $base = dirname(__DIR__, 2);
         foreach (['app/Views/layouts/admin.php', 'app/Views/layouts/student.php'] as $file) {
             $source = (string)file_get_contents($base . '/' . $file);
-            $this->assertStringContainsString('app.css?v=20261210b', $source, $file);
-            $this->assertStringContainsString('app.js?v=20261210b', $source, $file);
+            $this->assertStringContainsString('app.css?v=20261211a', $source, $file);
+            $this->assertStringContainsString('app.js?v=20261211a', $source, $file);
+            $this->assertStringNotContainsString('app.css?v=20261210b', $source, $file);
+            $this->assertStringNotContainsString('app.js?v=20261210b', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261210a', $source, $file);
             $this->assertStringNotContainsString('app.js?v=20261210a', $source, $file);
             $this->assertStringNotContainsString('app.css?v=20261205a', $source, $file);

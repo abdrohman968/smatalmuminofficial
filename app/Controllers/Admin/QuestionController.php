@@ -916,6 +916,7 @@ final class QuestionController
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="bank_soal_' . date('Ymd_His') . '.xlsx"');
         header('Content-Length: ' . filesize($file));
+        header('Cache-Control: private, no-store');
         readfile($file);
         unlink($file);
         exit;
@@ -1270,6 +1271,7 @@ final class QuestionController
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="template_bank_soal.xlsx"');
         header('Content-Length: ' . filesize($file));
+        header('Cache-Control: private, no-store');
         readfile($file);
         unlink($file);
         exit;
@@ -1283,6 +1285,7 @@ final class QuestionController
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         header('Content-Disposition: attachment; filename="template_bank_soal.docx"');
         header('Content-Length: ' . filesize($file));
+        header('Cache-Control: private, no-store');
         readfile($file);
         unlink($file);
         exit;

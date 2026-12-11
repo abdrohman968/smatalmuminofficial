@@ -76,6 +76,13 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Izinkan prefetch/prerender Speculation Rules dan bfcache tanpa membuka data
+// ke cache bersama: respons tetap private dan wajib revalidasi (no-cache).
+// Tanpa ini PHP mengirim "no-store" sehingga prefetch/prerender selalu gagal.
+header('Cache-Control: no-cache, private');
+header_remove('Pragma');
+header_remove('Expires');
+
 // Security Headers
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');

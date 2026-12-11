@@ -191,6 +191,7 @@ final class MajorController
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="template-import-jurusan.xlsx"');
         header('Content-Length: ' . strlen($content));
+        header('Cache-Control: private, no-store');
         echo $content;
         exit;
     }
