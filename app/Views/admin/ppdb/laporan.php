@@ -25,7 +25,6 @@ foreach ($perDay as $d) {
             </span>
             Laporan PPDB
         </h1>
-        <p>Rekap pendaftar, statistik, hasil seleksi, dan ekspor berkas.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/ppdb/laporan/excel" class="btn btn-primary">
@@ -80,11 +79,8 @@ foreach ($perDay as $d) {
 
 <div class="table-card">
     <!-- Rekap status -->
-        <div class="ppdb-panel-head">
-            <div>
-                <div class="panel-title">Rekap Status Pendaftar</div>
-                <p>Distribusi status seluruh pendaftar.</p>
-            </div>
+                <div class="ppdb-panel-head">
+            <div class="panel-title">Rekap Status Pendaftar</div>
         </div>
         <div class="table-responsive">
             <table class="data-table">

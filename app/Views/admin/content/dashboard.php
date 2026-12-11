@@ -46,7 +46,6 @@ $statusLabel = static function (string $status): string {
             </span>
             Konten Situs
         </h1>
-        <p>Kelola halaman, berita, media, dan pesan yang tampil di website sekolah.</p>
     </div>
     <div class="page-actions">
         <a href="/" class="btn btn-outline" target="_blank" rel="noopener">
@@ -62,75 +61,59 @@ $statusLabel = static function (string $status): string {
 
 <style>
     .content-stat-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
-        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 10px;
+        margin-bottom: 18px;
+        overflow-x: auto;
+        scrollbar-width: none;
     }
-    @media (max-width: 992px) {
-        .content-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 580px) {
-        .content-stat-grid { grid-template-columns: 1fr; }
-    }
-    .content-stat-card {
-        background: var(--surface);
+    .content-stat-grid::-webkit-scrollbar { display: none; }
+        .content-stat-card {
+        background: #f8faf9;
         border: 1px solid var(--border);
-        border-radius: var(--radius-lg);
-        padding: 16px 18px;
+        border-radius: var(--radius-md);
+        padding: 10px 12px;
         display: flex;
         align-items: center;
-        gap: 14px;
-        text-decoration: none;
-        transition: all 0.15s ease-in-out;
-        box-shadow: var(--shadow-xs);
+        gap: 10px;
+        box-shadow: none;
+        flex: 1 1 0;
+        min-width: 150px;
     }
-    .content-stat-card:hover {
-        border-color: var(--brand-500);
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-sm);
-    }
+    .content-stat-card:nth-child(1){ background:#f4f8ff; border-color:#dbe7ff; }
+    .content-stat-card:nth-child(2){ background:#f3fbf7; border-color:#d3ecdf; }
+    .content-stat-card:nth-child(3){ background:#fff6f7; border-color:#f7d9de; }
+    .content-stat-card:nth-child(4){ background:#fffaf0; border-color:#f3e3bf; }
+    .content-stat-card:nth-child(5){ background:#f8f5ff; border-color:#e5d9fb; }
+    .content-stat-card:nth-child(6){ background:#f2fafd; border-color:#d6ebf5; }
     .content-stat-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--radius-md);
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .content-stat-icon svg {
-        width: 22px;
-        height: 22px;
-        stroke-width: 1.8;
-    }
-    .content-stat-info {
-        flex: 1;
-        min-width: 0;
-    }
+    .content-stat-icon svg { width: 18px; height: 18px; stroke-width: 1.8; }
+    .content-stat-info { flex: 1; min-width: 0; }
     .content-stat-label {
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 12px;
+        font-weight: 500;
         color: var(--ink-500);
         display: block;
         line-height: 1.3;
     }
     .content-stat-val {
-        font-size: 24px;
-        font-weight: 800;
+        font-size: 20px;
+        font-weight: 700;
         color: var(--ink-900);
         line-height: 1.2;
         margin-top: 2px;
+        font-variant-numeric: tabular-nums;
     }
-    .content-stat-sub {
-        font-size: 12px;
-        color: var(--ink-400);
-        margin-top: 2px;
-        display: block;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+    .content-stat-sub { display: none; }
     .table-panel-header {
         display: flex;
         align-items: center;
@@ -177,7 +160,7 @@ $statusLabel = static function (string $status): string {
 
 <!-- KARTU STATISTIK KONTEN -->
 <div class="content-stat-grid">
-    <a class="content-stat-card" href="/admin/konten/halaman">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#e8efff;color:#2f5fe0;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
         </div>
@@ -186,9 +169,9 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['pages_published'] ?? 0) ?></div>
             <span class="content-stat-sub"><?= (int)($stats['pages_draft'] ?? 0) ?> draf menunggu</span>
         </div>
-    </a>
+    </div>
 
-    <a class="content-stat-card" href="/admin/konten/posts">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#e3f7ee;color:#047857;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
         </div>
@@ -197,9 +180,9 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['posts_published'] ?? 0) ?></div>
             <span class="content-stat-sub"><?= (int)($stats['posts_draft'] ?? 0) ?> draf menunggu</span>
         </div>
-    </a>
+    </div>
 
-    <a class="content-stat-card" href="/admin/konten/pesan">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:<?= (int)($stats['messages_new'] ?? 0) > 0 ? '#fef2f2;color:#dc2626;' : '#f3f4f6;color:#4b5563;' ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
         </div>
@@ -208,9 +191,9 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['messages_new'] ?? 0) ?></div>
             <span class="content-stat-sub"><?= (int)($stats['messages_total'] ?? 0) ?> pesan total</span>
         </div>
-    </a>
+    </div>
 
-    <a class="content-stat-card" href="/admin/konten/faq">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#fef4e2;color:#9a5204;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><path d="9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
         </div>
@@ -219,9 +202,9 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['faqs_active'] ?? 0) ?></div>
             <span class="content-stat-sub"><?= (int)($stats['faqs_total'] ?? 0) ?> total tersimpan</span>
         </div>
-    </a>
+    </div>
 
-    <a class="content-stat-card" href="/admin/konten/kategori">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#f3e8ff;color:#7e22ce;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
         </div>
@@ -230,9 +213,9 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['categories'] ?? 0) ?></div>
             <span class="content-stat-sub">Pengelompokan rubrik</span>
         </div>
-    </a>
+    </div>
 
-    <a class="content-stat-card" href="/admin/konten/media">
+    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#e0f2fe;color:#0369a1;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
         </div>
@@ -241,7 +224,7 @@ $statusLabel = static function (string $status): string {
             <div class="content-stat-val"><?= (int)($stats['media'] ?? 0) ?></div>
             <span class="content-stat-sub">Berkas terunggah</span>
         </div>
-    </a>
+    </div>
 </div>
 
 <!-- GRID KONTEN & PESAN TERBARU -->
@@ -347,12 +330,10 @@ $statusLabel = static function (string $status): string {
     </div>
 </div>
 
-<!-- PANDUAN & PINTASAN CEPAT -->
 <div class="form-card" style="margin-bottom:24px;">
     <div class="form-section" style="padding:20px 24px;">
         <div class="section-head" style="margin-bottom:14px;">
-            <h2 style="font-size:15px;">Pintasan &amp; Konfigurasi Situs</h2>
-            <p style="font-size:13px;">Akses cepat untuk melengkapi profil, menambah konten publik, dan mengelola media.</p>
+            <h2 style="font-size:15px;">Konfigurasi Situs</h2>
         </div>
         <div class="page-actions" style="gap:10px;flex-wrap:wrap;">
             <a href="/admin/konten/profil" class="btn btn-primary">

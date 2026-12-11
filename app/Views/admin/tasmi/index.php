@@ -39,7 +39,6 @@ $currentUserId = \App\Core\Auth::id();
             </span>
             Setoran Tasmi
         </h1>
-        <p>Catat setoran hafalan, verifikasi pengajuan siswa, dan pantau capaian per juz.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/tasmi/jadwal" class="btn btn-secondary">
@@ -55,9 +54,9 @@ $currentUserId = \App\Core\Auth::id();
 
 <?php if ((int)($pagination['total'] ?? 0) === 0 && !$hasFilter): ?>
     <div class="info-note" style="margin-bottom:18px;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-        <div>Belum ada setoran tasmi. Mulai dengan mencatat setoran siswa, atau tunggu pengajuan mandiri dari portal siswa untuk diverifikasi.</div>
-    </div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+    <div>Siswa juga bisa mengajukan setoran dari portal siswa; Anda tinggal verifikasi.</div>
+</div>
 <?php endif; ?>
 
 <form method="get" action="/admin/tasmi" class="filter-card" data-auto-filter>
@@ -85,9 +84,7 @@ $currentUserId = \App\Core\Auth::id();
             <?php foreach ($typeOptions as $type): ?>
                 <option value="<?= $e($type) ?>" <?= $filters['type'] === $type ? 'selected' : '' ?>><?= $e($typeLabels[$type] ?? $type) ?></option>
             <?php endforeach; ?>
-        </select>
-        <input type="date" name="from" class="filter-select" aria-label="Dari tanggal" value="<?= $e($filters['from']) ?>">
-        <input type="date" name="to" class="filter-select" aria-label="Sampai tanggal" value="<?= $e($filters['to']) ?>">
+        </select>">
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>
@@ -375,7 +372,7 @@ $currentUserId = \App\Core\Auth::id();
         <form method="post" id="formRejectTasmi" action="#">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
             <div class="modal-body">
-                <div class="info-note" style="margin-bottom:16px;background:#fef2f2;border-color:#fbd5d5;color:#b91c1c;">
+                <div class="info-note" style="margin-bottom:16px;color:#b91c1c;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
                     <div id="rejectTasmiInfo">-</div>
                 </div>

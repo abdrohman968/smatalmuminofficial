@@ -52,14 +52,7 @@ $query = static function (int $p) use ($f): string {
             <?php endforeach; ?>
         </select>
     </div>
-    <div class="field">
-        <label class="field-label" for="from">Dari tanggal (Asia/Jakarta)</label>
-        <input type="date" id="from" name="from" class="form-control" value="<?= $e((string)($f['from'] ?? '')) ?>">
-    </div>
-    <div class="field">
-        <label class="field-label" for="to">Sampai tanggal (Asia/Jakarta)</label>
-        <input type="date" id="to" name="to" class="form-control" value="<?= $e((string)($f['to'] ?? '')) ?>">
-    </div>
+
     <div class="field" style="display:flex;gap:8px;">
         <button type="submit" class="btn btn-primary">Filter</button>
         <a href="/admin/audit" class="btn btn-outline">Reset</a>

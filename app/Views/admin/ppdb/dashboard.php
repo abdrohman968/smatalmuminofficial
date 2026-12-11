@@ -23,7 +23,6 @@ $totalAll = array_sum($counts);
             </span>
             Dashboard PPDB
         </h1>
-        <p>Statistik pendaftar, grafik, dan ringkasan penerimaan.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/ppdb/laporan" class="btn btn-secondary">Laporan</a>
@@ -99,8 +98,7 @@ $totalAll = array_sum($counts);
 </div>
 
 <div class="ppdb-panel ppdb-panel--column">
-    <h2 style="margin-bottom:4px;">Pendaftar 14 Hari Terakhir</h2>
-    <p class="cell-muted" style="margin:0 0 14px;font-size:12px;">Total <?= number_format($chartTotal) ?> pendaftar dalam 14 hari.</p>
+    <h2 style="margin:0 0 12px;font-size:15px;">Pendaftar 14 Hari Terakhir</h2>
     <?php if ($chartTotal > 0): ?>
         <div class="ppdb-chart">
             <?php foreach ($perDay as $d): ?>

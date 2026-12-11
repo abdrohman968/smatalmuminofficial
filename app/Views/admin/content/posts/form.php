@@ -50,7 +50,7 @@ $slug = (string)($post['slug'] ?? '');
 </div>
 
 <?php if ($errors !== []): ?>
-    <div class="info-note" style="border-left-color:var(--danger);border-color:#fecaca;background:#fef2f2;color:#991b1b;margin-bottom:16px;">
+    <div class="info-note" style="margin-bottom:16px;color:#991b1b;">
         <div>
             <strong>Periksa kembali isian berikut:</strong>
             <ul style="margin:6px 0 0 18px;padding:0;">

@@ -32,7 +32,6 @@ $exportQuery = ltrim($queryBase, '&');
             </span>
             Laporan Tasmi
         </h1>
-        <p>Rekap capaian setoran hafalan dan hasil ujian tasmi' per siswa dan per kelas.</p>
     </div>
     <div class="page-actions">
         <button type="button" class="btn btn-secondary" onclick="window.print()">
@@ -48,21 +47,19 @@ $exportQuery = ltrim($queryBase, '&');
 
 <form method="get" action="/admin/tasmi/laporan" class="filter-card" data-auto-filter>
     <div class="filter-grid">
-        <select name="class_id" class="filter-select" aria-label="Filter kelas">
+        <select name="class_id" class="filter-select" aria-label="Kelas">
             <option value="">Semua Kelas</option>
             <?php foreach ($classes as $class): ?>
                 <option value="<?= (int)$class['id'] ?>" <?= (int)($filters['class_id'] ?? 0) === (int)$class['id'] ? 'selected' : '' ?>>
                     <?= $e($class['name']) ?>
                 </option>
             <?php endforeach; ?>
-        </select>
-        <input type="date" name="from" class="filter-select" aria-label="Dari tanggal" value="<?= $e($filters['from']) ?>">
-        <input type="date" name="to" class="filter-select" aria-label="Sampai tanggal" value="<?= $e($filters['to']) ?>">
+        </select>">
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>
 
-<div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px;">
+<div class="stats-grid">
     <?php
     $cards = [
         ['Siswa', (int)$summary['students'], 'tone-blue'],

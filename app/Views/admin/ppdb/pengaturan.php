@@ -28,12 +28,9 @@ ob_start();
 </div>
 
 <?php if ($turnstileRequired && !$turnstileEnabled): ?>
-    <div class="info-note" style="margin-bottom:18px;border-color:#fca5a5;background:#fef2f2;">
-        <div>
-            <strong>Captcha (Turnstile) belum dikonfigurasi.</strong>
-            Di produksi formulir PPDB gagal-tertutup tanpa konfigurasi ini.
-            Isi <code>TURNSTILE_SITE_KEY</code> dan <code>TURNSTILE_SECRET_KEY</code> di <code>.env</code>.
-        </div>
+        <div class="info-note" style="margin-bottom:18px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <div>Turnstile belum dikonfigurasi. Isi <code>TURNSTILE_SITE_KEY</code> dan <code>TURNSTILE_SECRET_KEY</code> di <code>.env</code> sebelum produksi.</div>
     </div>
 <?php endif; ?>
 

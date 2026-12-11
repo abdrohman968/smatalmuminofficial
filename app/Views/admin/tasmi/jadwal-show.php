@@ -77,7 +77,7 @@ foreach ($pagination['data'] as $row) {
     </div>
 </div>
 
-<div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px;">
+<div class="stats-grid">
     <?php if ($isExam): ?>
     <div class="stat-card">
         <span class="stat-icon tone-green">
@@ -161,8 +161,7 @@ foreach ($pagination['data'] as $row) {
 
 <?php if ($isExam): ?>
 <div class="table-card" style="padding:16px;margin-bottom:18px;">
-    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Hari Pelaksanaan &amp; Kuota</h3>
-    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Siswa memilih salah satu hari di bawah ini. Isi kuota 0 untuk tanpa batas.</p>
+    <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;color:#0f172a;">Hari Pelaksanaan &amp; Kuota</h3>
     <?php if (empty($examSlots)): ?>
         <div class="info-note" style="margin-bottom:12px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -247,11 +246,7 @@ foreach ($pagination['data'] as $row) {
 </div>
 
 <div class="table-card" style="padding:16px;margin-bottom:18px;">
-    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Guru Penilai &amp; Kuota Peserta</h3>
-    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">
-        Satu jadwal boleh memuat beberapa guru penilai (mis. per gelombang). Siswa memilih salah satu guru penilai
-        saat mendaftar; kuota 0 berarti tanpa batas.
-    </p>
+    <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;color:#0f172a;">Guru Penilai &amp; Kuota Peserta</h3>
     <?php if (empty($evaluators)): ?>
         <div class="info-note" style="margin-bottom:12px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -341,8 +336,7 @@ foreach ($pagination['data'] as $row) {
 </div>
 
 <div class="table-card" style="padding:16px;margin-bottom:18px;">
-    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Pendaftar &amp; Hasil Ujian</h3>
-    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Nilai angka, nilai sikap, dan catatan diisi guru/murrobi setelah ujian tasmi'.</p>
+    <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;color:#0f172a;">Pendaftar &amp; Hasil Ujian</h3>
     <?php
     $participantFiltered = $participantFilters['q'] !== ''
         || $participantFilters['attendance'] !== ''
@@ -487,7 +481,6 @@ foreach ($pagination['data'] as $row) {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
             <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Siswa Belum Mendaftar</h3>
-            <p class="cell-muted" style="margin:0;font-size:12.5px;">Siswa aktif pada lingkup jadwal ini yang belum mendaftar ujian tasmi'.</p>
         </div>
         <form method="get" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>" style="display:flex;gap:8px;align-items:center;margin:0;">
             <?php if ($participantFilters['q'] !== ''): ?>

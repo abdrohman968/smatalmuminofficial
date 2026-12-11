@@ -15,6 +15,7 @@ $statCards = [
         'icon' => 'users',
         'bg' => '#e8efff',
         'fg' => '#2f5fe0',
+        'tone' => 'tone-blue',
     ],
     [
         'label' => 'Total Guru',
@@ -23,6 +24,7 @@ $statCards = [
         'icon' => 'users',
         'bg' => '#e3f7ee',
         'fg' => '#047857',
+        'tone' => 'tone-green',
     ],
     [
         'label' => 'Pendaftar SPMB',
@@ -31,6 +33,7 @@ $statCards = [
         'icon' => 'doc',
         'bg' => '#e3f7ee',
         'fg' => '#047857',
+        'tone' => 'tone-green',
     ],
     [
         'label' => 'Jadwal Aktif',
@@ -39,6 +42,7 @@ $statCards = [
         'icon' => 'clock',
         'bg' => '#e8efff',
         'fg' => '#2f5fe0',
+        'tone' => 'tone-blue',
     ],
     [
         'label' => 'Sesi Berlangsung',
@@ -47,6 +51,7 @@ $statCards = [
         'icon' => 'pulse',
         'bg' => '#fef4e2',
         'fg' => '#9a5204',
+        'tone' => 'tone-amber',
     ],
 ];
 
@@ -215,15 +220,15 @@ $heroText = 'Ringkasan Operasional Situs, SPMB dan CBT hari ini.';
 
 <div class="stat-grid">
     <?php foreach ($statCards as $card): ?>
-        <a href="<?= htmlspecialchars($card['href'], ENT_QUOTES, 'UTF-8') ?>" class="stat-card">
-            <span class="stat-icon" style="background:<?= $card['bg'] ?>;color:<?= $card['fg'] ?>;">
+        <div class="stat-card">
+            <span class="stat-icon <?= $card['tone'] ?? '' ?>" style="background:<?= $card['bg'] ?>;color:<?= $card['fg'] ?>;">
                 <?= $icons[$card['icon']] ?? '' ?>
             </span>
             <span class="stat-body">
                 <span class="stat-label"><?= htmlspecialchars($card['label'], ENT_QUOTES, 'UTF-8') ?></span>
                 <span class="stat-value"><?= number_format($card['value']) ?></span>
             </span>
-        </a>
+        </div>
     <?php endforeach; ?>
 </div>
 
@@ -233,7 +238,6 @@ $heroText = 'Ringkasan Operasional Situs, SPMB dan CBT hari ini.';
         <div class="chart-head">
             <div>
                 <h2 class="chart-title">Aktivitas Ujian</h2>
-                <p class="dash-sub">Sesi ujian yang dimulai per rentang waktu.</p>
             </div>
             <div class="chart-tabs" role="tablist" aria-label="Rentang waktu grafik">
                 <?php foreach ($chartRanges as $key => $range): ?>
@@ -290,7 +294,6 @@ $heroText = 'Ringkasan Operasional Situs, SPMB dan CBT hari ini.';
         <div class="dash-panel-head">
             <div>
                 <h2 class="chart-title">Aktivitas Terbaru</h2>
-                <p class="dash-sub">Jejak tindakan pengguna terakhir.</p>
             </div>
             <a class="dash-link" href="/admin/audit">Log Aktivitas</a>
         </div>

@@ -29,7 +29,6 @@ $statusLabels = [
             </span>
             Jadwal Tasmi
         </h1>
-        <p>Atur jadwal tasmi' dan ujian tasmi', lalu catat hasilnya pada detail jadwal.</p>
     </div>
     <div class="page-actions">
         <a href="/admin/tasmi" class="btn btn-secondary">Setoran Tasmi</a>
@@ -250,10 +249,7 @@ $statusLabels = [
                 </div>
                 <div class="form-group">
                     <label class="form-label">Guru Penilai &amp; Kuota</label>
-                    <p class="field-help" style="margin:-2px 0 8px;">
-                        Khusus Ujian Tasmi. Satu jadwal boleh memuat beberapa guru penilai (mis. per gelombang);
-                        isi kuota 0 untuk tanpa batas. Siswa memilih salah satunya saat mendaftar.
-                    </p>
+                    <p class="field-help" style="margin:-2px 0 8px;">Khusus Ujian Tasmi. Kuota 0 = bebas.</p>
                     <div id="scheduleEvaluators">
                         <div class="evaluator-row" data-evaluator-row style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
                             <select name="evaluators[0][teacher_id]" class="form-control" aria-label="Guru penilai">
