@@ -257,6 +257,18 @@ final class StudentController
         ]);
     }
 
+    public function downloadTemplate(): never
+    {
+        Auth::requireRole('admin');
+
+        $content = $this->importer->generateTemplate();
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="template-import-siswa.xlsx"');
+        header('Content-Length: ' . strlen($content));
+        echo $content;
+        exit;
+    }
+
     public function importPreview(Request $request): void
     {
         Auth::requireRole('admin');
