@@ -85,7 +85,7 @@ $exportQuery = ltrim($queryBase, '&');
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width:48px;">NO</th>
@@ -119,19 +119,19 @@ $exportQuery = ltrim($queryBase, '&');
                 <?php else: ?>
                     <?php foreach ($pagination['data'] as $idx => $row): ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td class="cell-muted"><?= $e($row['class_name'] ?? '-') ?></td>
-                            <td class="cell-muted"><?= $e($row['student_number']) ?></td>
-                            <td><span class="cell-title"><?= $e($row['student_name']) ?></span></td>
-                            <td style="text-align:center;"><strong><?= (int)$row['verified_setoran'] ?></strong></td>
-                            <td style="text-align:center;"><?= (int)$row['pending_setoran'] ?></td>
-                            <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$row['juz_count'] ?></span></td>
-                            <td style="text-align:center;"><?= $e($fmt($row['avg_setoran_score'])) ?></td>
-                            <td style="text-align:center;"><?= (int)$row['graded_exams'] ?></td>
-                            <td style="text-align:center;"><?= (int)($row['present_exams'] ?? 0) ?></td>
-                            <td style="text-align:center;"><?= (int)($row['absent_exams'] ?? 0) ?></td>
-                            <td style="text-align:center;"><?= $e($fmt($row['avg_exam_score'])) ?></td>
-                            <td style="text-align:center;"><?= $e($fmt($row['avg_attitude_score'])) ?></td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="cell-muted" data-label="Kelas"><?= $e($row['class_name'] ?? '-') ?></td>
+                            <td class="cell-muted" data-label="NIS"><?= $e($row['student_number']) ?></td>
+                            <td class="stack-lead" data-label="Nama Siswa"><span class="cell-title"><?= $e($row['student_name']) ?></span></td>
+                            <td data-label="Setoran" style="text-align:center;"><strong><?= (int)$row['verified_setoran'] ?></strong></td>
+                            <td data-label="Menunggu" style="text-align:center;"><?= (int)$row['pending_setoran'] ?></td>
+                            <td data-label="Juz" style="text-align:center;"><span class="badge badge-neutral"><?= (int)$row['juz_count'] ?></span></td>
+                            <td data-label="Rata2 Setoran" style="text-align:center;"><?= $e($fmt($row['avg_setoran_score'])) ?></td>
+                            <td data-label="Ujian" style="text-align:center;"><?= (int)$row['graded_exams'] ?></td>
+                            <td data-label="Hadir" style="text-align:center;"><?= (int)($row['present_exams'] ?? 0) ?></td>
+                            <td data-label="Tidak Hadir" style="text-align:center;"><?= (int)($row['absent_exams'] ?? 0) ?></td>
+                            <td data-label="Rata2 Ujian" style="text-align:center;"><?= $e($fmt($row['avg_exam_score'])) ?></td>
+                            <td data-label="Rata2 Sikap" style="text-align:center;"><?= $e($fmt($row['avg_attitude_score'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

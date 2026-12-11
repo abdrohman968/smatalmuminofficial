@@ -128,7 +128,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#07543c">
     <style>
         /* Warna latar dan opsi transisi halaman ditulis sebelum CSS utama agar
@@ -181,7 +181,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261211b">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261211c">
     <?php
     // Warna tema dari Pengaturan diterapkan ke situs publik: override skala
     // --forest-* yang menjadi warna brand situs. Default situs (#07543C)

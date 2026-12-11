@@ -73,7 +73,7 @@ $statusLabel = static function (string $status): string {
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact">
+        <table class="data-table table-compact" data-stack>
             <thead>
                 <tr>
                     <th style="width:60px;">NO</th>
@@ -94,8 +94,8 @@ $statusLabel = static function (string $status): string {
                 <?php else: ?>
                     <?php foreach ($rows as $index => $message): ?>
                         <tr>
-                            <td><?= ((int)$pagination['page'] - 1) * (int)$pagination['per_page'] + $index + 1 ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><?= ((int)$pagination['page'] - 1) * (int)$pagination['per_page'] + $index + 1 ?></td>
+                            <td class="stack-lead" data-label="Pengirim">
                                 <strong style="color:var(--ink-900);"><?= $e((string)$message['name']) ?></strong>
                                 <div style="margin-top:2px;font-size:12px;color:var(--ink-500);">
                                     <?= $e((string)($message['email'] ?? '')) ?>
@@ -104,14 +104,14 @@ $statusLabel = static function (string $status): string {
                                     <?php endif; ?>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Subjek">
                                 <a href="/admin/konten/pesan/<?= (int)$message['id'] ?>" style="font-weight:600;color:var(--ink-900);text-decoration:none;">
                                     <?= $e((string)$message['subject']) ?>
                                 </a>
                             </td>
-                            <td><span class="badge <?= $statusBadge((string)$message['status']) ?>"><?= $e($statusLabel((string)$message['status'])) ?></span></td>
-                            <td style="font-size:12px;color:var(--ink-500);"><?= $fmtDate((string)$message['created_at']) ?></td>
-                            <td>
+                            <td data-label="Status"><span class="badge <?= $statusBadge((string)$message['status']) ?>"><?= $e($statusLabel((string)$message['status'])) ?></span></td>
+                            <td data-label="Diterima" style="font-size:12px;color:var(--ink-500);"><?= $fmtDate((string)$message['created_at']) ?></td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <a href="/admin/konten/pesan/<?= (int)$message['id'] ?>" class="icon-link" data-tip="Buka pesan" aria-label="Buka pesan">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>

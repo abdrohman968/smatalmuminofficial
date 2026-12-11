@@ -46,7 +46,7 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 70px;">NO</th>
@@ -82,23 +82,23 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
                         $count = (int)($c['students_count'] ?? 0);
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td><span class="cell-title"><?= htmlspecialchars((string)$c['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="stack-lead" data-label="Nama Kelas"><span class="cell-title"><?= htmlspecialchars((string)$c['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td data-label="Jurusan">
                                 <?php if (!empty($c['major_name'])): ?>
                                     <span class="badge" style="background:#e3f7ee;color:#047857;border-color:#a7e3c8;"><?= htmlspecialchars((string)$c['major_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral">Umum</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="cell-muted"><?= htmlspecialchars((string)($c['homeroom_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td style="text-align:center;">
+                            <td class="cell-muted" data-label="Wali Kelas"><?= htmlspecialchars((string)($c['homeroom_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td data-label="Jumlah Siswa" style="text-align:center;">
                                 <a href="/admin/students?class_id=<?= (int)$c['id'] ?>" class="badge <?= $count > 0 ? 'badge-info' : 'badge-neutral' ?>" style="font-size:12px;padding:3px 10px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Lihat siswa kelas ini di Data Siswa">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                                     <strong><?= $count ?></strong> Siswa
                                 </a>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi kelas" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

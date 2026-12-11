@@ -91,7 +91,7 @@ $currentUserId = \App\Core\Auth::id();
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width:48px;">NO</th>
@@ -145,21 +145,21 @@ $currentUserId = \App\Core\Auth::id();
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td class="cell-muted"><?= $e(date('d/m/Y', strtotime((string)$row['submitted_at']))) ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="cell-muted" data-label="Tanggal"><?= $e(date('d/m/Y', strtotime((string)$row['submitted_at']))) ?></td>
+                            <td class="stack-lead" data-label="Siswa">
                                 <span class="cell-title"><?= $e($row['student_name']) ?></span>
                                 <span class="cell-muted" style="display:block;font-size:12px;">
                                     <?= $e($row['student_number']) ?> &middot; <?= $e($row['class_name'] ?? '-') ?>
                                 </span>
                             </td>
-                            <td>
+                            <td data-label="Surah / Ayat">
                                 <strong><?= $e($row['surah_name']) ?></strong>
                                 <span class="cell-muted">: <?= (int)$row['ayah_start'] ?>–<?= (int)$row['ayah_end'] ?></span>
                             </td>
-                            <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$row['juz'] ?></span></td>
-                            <td><span class="cell-muted"><?= $e($typeLabels[$row['type']] ?? $row['type']) ?></span></td>
-                            <td style="text-align:center;">
+                            <td data-label="Juz" style="text-align:center;"><span class="badge badge-neutral"><?= (int)$row['juz'] ?></span></td>
+                            <td data-label="Jenis"><span class="cell-muted"><?= $e($typeLabels[$row['type']] ?? $row['type']) ?></span></td>
+                            <td data-label="Nilai" style="text-align:center;">
                                 <?php if ($row['score'] !== null): ?>
                                     <strong><?= $e(number_format((float)$row['score'], 0)) ?></strong>
                                     <span class="cell-muted" style="display:block;font-size:11.5px;"><?= $e($row['predicate'] ?? '-') ?></span>
@@ -167,14 +167,14 @@ $currentUserId = \App\Core\Auth::id();
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td><span class="badge" style="<?= $e($statusStyle) ?>"><?= $e($statusLabel) ?></span></td>
-                            <td class="cell-muted">
+                            <td data-label="Status"><span class="badge" style="<?= $e($statusStyle) ?>"><?= $e($statusLabel) ?></span></td>
+                            <td class="cell-muted" data-label="Penilai">
                                 <?= $e($row['teacher_name'] ?? $row['verifier_name'] ?? '-') ?>
                                 <?php if (!empty($row['schedule_title'])): ?>
                                     <span class="cell-muted" style="display:block;font-size:11.5px;"><?= $e($row['schedule_title']) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi setoran" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

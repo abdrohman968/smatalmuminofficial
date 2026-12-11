@@ -49,7 +49,7 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 50px;">NO</th>
@@ -86,8 +86,8 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="stack-lead" data-label="Nama Guru &amp; Mapel">
                                 <span class="cell-title" style="font-weight:600;font-size:13.5px;"><?= htmlspecialchars((string)$t['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <div class="cell-sub" style="margin-top:2px;font-size:11.5px;color:var(--brand-700);font-weight:500;white-space:normal;line-height:1.4;">
                                     <?php if (!empty($t['subject_names'])): ?>
@@ -100,10 +100,10 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                                     <?php endif; ?>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Username">
                                 <code class="mono" style="font-size:12px;color:var(--brand-700);font-weight:600;"><?= htmlspecialchars((string)$t['username'], ENT_QUOTES, 'UTF-8') ?></code>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="Password" style="text-align:center;">
                                 <?php if (empty($canRevealPassword)): ?>
                                     <span class="cell-muted">-</span>
                                 <?php elseif (!empty($t['password_plain'])): ?>
@@ -121,19 +121,19 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
                                     <span class="cell-muted" title="Password awal tidak tersimpan. Gunakan Reset Password.">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="Bank Soal" style="text-align:center;">
                                 <span class="badge <?= (int)$t['questions_count'] > 0 ? 'badge-info' : 'badge-neutral' ?>" style="font-size:11px;padding:3px 8px;font-weight:600;">
                                     <?= (int)$t['questions_count'] ?> butir
                                 </span>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="Status" style="text-align:center;">
                                 <?php if ((int)$t['is_active'] === 1): ?>
                                     <span class="badge badge-success" style="font-size:11px;padding:3px 8px;font-weight:600;">Aktif</span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral" style="font-size:11px;padding:3px 8px;">Nonaktif</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi guru" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

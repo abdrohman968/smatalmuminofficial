@@ -69,7 +69,7 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 70px;">NO</th>
@@ -105,30 +105,30 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td><span class="cell-title"><?= htmlspecialchars((string)$s['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="stack-lead" data-label="Mata Pelajaran"><span class="cell-title"><?= htmlspecialchars((string)$s['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td data-label="Grup">
                                 <?php
                                 $groupKey = \App\Core\SubjectGroup::normalize($s['curriculum_group'] ?? null);
                                 $groupBadge = $groupKey === \App\Core\SubjectGroup::PESANTREN ? 'badge-warning' : 'badge-success';
                                 ?>
                                 <span class="badge <?= $groupBadge ?>"><?= htmlspecialchars($groupLabels[$groupKey], ENT_QUOTES, 'UTF-8') ?></span>
                             </td>
-                            <td>
+                            <td data-label="Jurusan">
                                 <?php if (!empty($s['major_name'])): ?>
                                     <span class="badge" style="background:#f1e9ff;color:#7c3aed;border-color:#e6d8ff;text-transform:uppercase;"><?= htmlspecialchars((string)$s['major_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php else: ?>
                                     <span class="badge" style="background:#e3f7ee;color:#047857;border-color:#a7e3c8;">UMUM / SEMUA JURUSAN</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Kelas">
                                 <?php if (!empty($s['class_name'])): ?>
                                     <span class="cell-muted"><?= htmlspecialchars((string)$s['class_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php else: ?>
                                     <span class="cell-muted" style="font-style:italic;">Semua Kelas</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi mata pelajaran" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

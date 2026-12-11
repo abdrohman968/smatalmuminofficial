@@ -30,7 +30,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact">
+        <table class="data-table table-compact" data-stack>
             <thead>
                 <tr>
                     <th style="width:60px;">NO</th>
@@ -51,17 +51,17 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, '
                 <?php else: ?>
                     <?php foreach ($categories as $index => $category): ?>
                         <tr>
-                            <td><?= $index + 1 ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><?= $index + 1 ?></td>
+                            <td class="stack-lead" data-label="Nama">
                                 <strong style="color:var(--ink-900);"><?= $e((string)$category['name']) ?></strong>
                                 <?php if (trim((string)($category['description'] ?? '')) !== ''): ?>
                                     <div style="margin-top:2px;font-size:12px;color:var(--ink-500);"><?= $e((string)$category['description']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><code style="font-size:12px;"><?= $e((string)$category['slug']) ?></code></td>
-                            <td><?= (int)($category['posts_count'] ?? 0) ?></td>
-                            <td><?= (int)$category['sort_order'] ?></td>
-                            <td>
+                            <td data-label="Slug"><code style="font-size:12px;"><?= $e((string)$category['slug']) ?></code></td>
+                            <td data-label="Konten"><?= (int)($category['posts_count'] ?? 0) ?></td>
+                            <td data-label="Urutan"><?= (int)$category['sort_order'] ?></td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <button type="button" class="icon-link" data-tip="Edit kategori" aria-label="Edit kategori"
                                             data-item="<?= $e(json_encode([

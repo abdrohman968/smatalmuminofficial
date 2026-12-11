@@ -146,7 +146,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
 
 <div class="table-card question-table-card">
     <div class="table-responsive">
-        <table>
+        <table data-stack>
             <thead>
                 <tr>
                     <th style="width:44px;text-align:center;">
@@ -193,7 +193,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                         $toggleLabel = $isActive ? 'Nonaktifkan' : 'Aktifkan';
                         ?>
                         <tr>
-                            <td style="text-align:center;">
+                            <td class="stack-select" data-label="Pilih" style="text-align:center;">
                                 <input type="checkbox"
                                        class="question-check js-question-check"
                                        name="ids[]"
@@ -201,11 +201,12 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                        form="questionBulkForm"
                                        aria-label="Pilih soal #<?= (int)$question['id'] ?>">
                             </td>
-                            <td style="text-align:center; font-weight:600; color:var(--ink-700);">
+                            <td class="is-index" data-label="No." style="text-align:center; font-weight:600; color:var(--ink-700);">
                                 <?= $rowNumber ?>
                             </td>
-                            <td>
+                            <td class="stack-lead" data-label="Pertanyaan">
                                 <div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;">
+                                    <?= htmlspecialchars(mb_substr($plainQuestion, 0, 180) . (mb_strlen($plainQuestion) > 180 ? '…' : ''), ENT_QUOTES, 'UTF-8') ?>
                                     <?= htmlspecialchars(mb_substr($plainQuestion, 0, 180) . (mb_strlen($plainQuestion) > 180 ? '…' : ''), ENT_QUOTES, 'UTF-8') ?>
                                 </div>
                                 <div class="flex items-center gap-1" style="margin-top:6px;font-size:11.5px;color:var(--ink-400);">
@@ -217,7 +218,7 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                     <?php endif; ?>
                                 </div>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="Kunci" style="text-align:center;">
                                 <?php if ($qType === 'single_choice' && $correctKeys !== []): ?>
                                     <span class="badge badge-success mono" style="font-size:13px;min-width:30px;justify-content:center;"><?= htmlspecialchars($correctKeys[0], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php elseif ($qType === 'true_false' && $correctKeys !== []): ?>
@@ -232,11 +233,11 @@ $isAdmin = (string)($user['role'] ?? '') === 'admin';
                                     <span class="muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Guru Mapel">
                                 <div class="cell-title" style="font-size:12.5px;"><?= htmlspecialchars((string)($question['guru_mapel'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub">Diperbarui <?= htmlspecialchars(date('d/m/Y', strtotime((string)$question['updated_at'])), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi soal" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

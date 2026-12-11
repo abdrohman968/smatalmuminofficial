@@ -41,7 +41,7 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 70px;">NO</th>
@@ -74,11 +74,11 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td><span class="cell-title"><?= htmlspecialchars((string)$m['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td><span class="badge" style="background:#e8efff;color:#2456d8;border-color:#d6e2ff;"><?= (int)$m['classes_count'] ?> Kelas</span></td>
-                            <td><span class="badge" style="background:#f1e9ff;color:#7c3aed;border-color:#e6d8ff;"><?= (int)$m['subjects_count'] ?> Mapel</span></td>
-                            <td style="text-align:center;">
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td class="stack-lead" data-label="Nama Jurusan"><span class="cell-title"><?= htmlspecialchars((string)$m['name'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td data-label="Jumlah Kelas"><span class="badge" style="background:#e8efff;color:#2456d8;border-color:#d6e2ff;"><?= (int)$m['classes_count'] ?> Kelas</span></td>
+                            <td data-label="Jumlah Mapel"><span class="badge" style="background:#f1e9ff;color:#7c3aed;border-color:#e6d8ff;"><?= (int)$m['subjects_count'] ?> Mapel</span></td>
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi jurusan" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

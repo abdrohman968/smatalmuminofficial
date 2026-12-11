@@ -55,7 +55,7 @@ ob_start();
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact results-table">
+        <table class="data-table table-compact results-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 52px;">NO</th>
@@ -84,20 +84,20 @@ ob_start();
                     <?php $rowNumber = ((int)$pagination['page'] - 1) * (int)$pagination['per_page']; ?>
                     <?php foreach ($rows as $row): ?>
                         <tr>
-                            <td><span class="row-index"><?= ++$rowNumber ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= ++$rowNumber ?></span></td>
+                            <td class="stack-lead" data-label="Siswa">
                                 <div class="cell-title"><?= htmlspecialchars((string)$row['student_name'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub">NIS <?= htmlspecialchars((string)$row['student_number'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
-                            <td>
+                            <td data-label="Kelas / Jurusan">
                                 <div class="cell-title"><?= htmlspecialchars((string)($row['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub"><?= htmlspecialchars((string)($row['major_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
-                            <td>
+                            <td data-label="Ujian">
                                 <div class="cell-title"><?= htmlspecialchars((string)$row['exam_title'], ENT_QUOTES, 'UTF-8') ?></div>
                                 <div class="cell-sub upper"><?= htmlspecialchars((string)$row['subject_name'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
-                            <td>
+                            <td data-label="Nilai">
                                 <?php
                                 $score = $row['score'];
                                 $maxScore = $row['max_score'];
@@ -124,7 +124,7 @@ ob_start();
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="cell-muted">
+                            <td class="cell-muted" data-label="Waktu Selesai">
                                 <?php if (!empty($row['submitted_at'])): ?>
                                     <div><?= htmlspecialchars(\App\Core\LocalTime::format((string)$row['submitted_at'], 'd M Y'), ENT_QUOTES, 'UTF-8') ?></div>
                                     <div><?= htmlspecialchars(\App\Core\LocalTime::format((string)$row['submitted_at'], 'H:i'), ENT_QUOTES, 'UTF-8') ?> WIB</div>
@@ -132,7 +132,7 @@ ob_start();
                                     -
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <?php $hasEssay = (int)($row['question_total'] ?? 0) > (int)($row['objective_total'] ?? 0); ?>
                                     <?php if ($hasEssay): ?>

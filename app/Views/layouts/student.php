@@ -90,7 +90,7 @@ $examMode = !empty($examMode);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261211c">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261211d">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -101,7 +101,7 @@ $examMode = !empty($examMode);
             --brand-50: <?= $palette['50'] ?>;
         }
         .exam-locked-blur { filter: blur(8px); pointer-events: none; user-select: none; }
-        .student-wallet-shell { display: block; min-height: 100vh; padding-bottom: 84px; background: linear-gradient(180deg, var(--brand-50) 0%, #f8fafc 220px); }
+        .student-wallet-shell { display: block; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, var(--brand-50) 0%, #f8fafc 220px); }
         .student-wallet-shell .app-main { margin-left: 0 !important; width: 100% !important; max-width: 100% !important; }
         .student-wallet-shell .topbar { background: linear-gradient(135deg, var(--brand-900), var(--brand-700)); color: #fff; border-bottom: none; }
         .student-wallet-shell .topbar .date-chip { background: rgba(255,255,255,0.16); color: #fff; border-color: rgba(255,255,255,0.22); }
@@ -109,7 +109,7 @@ $examMode = !empty($examMode);
         .student-wallet-shell .account-meta span { color: rgba(255,255,255,0.78); }
         .student-wallet-shell .account-meta strong { color: #fff; }
         .student-bottom-nav {
-            position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+            position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
             view-transition-name: app-bottom-nav;
             width: min(560px, calc(100% - 24px));
             background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);

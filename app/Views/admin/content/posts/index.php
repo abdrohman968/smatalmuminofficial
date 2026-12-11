@@ -77,7 +77,7 @@ $types = ContentTypes::labels();
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact">
+        <table class="data-table table-compact" data-stack>
             <thead>
                 <tr>
                     <th style="width:60px;">NO</th>
@@ -98,24 +98,24 @@ $types = ContentTypes::labels();
                 <?php else: ?>
                     <?php foreach ($rows as $index => $row): ?>
                         <tr>
-                            <td><?= $pageBase + $index + 1 ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><?= $pageBase + $index + 1 ?></td>
+                            <td class="stack-lead" data-label="Judul">
                                 <strong style="color:var(--ink-900);"><?= $e((string)$row['title']) ?></strong>
                                 <?php if ((int)($row['is_featured'] ?? 0) === 1): ?>
                                     <span class="badge badge-warning" style="margin-left:6px;">Unggulan</span>
                                 <?php endif; ?>
                                 <div style="margin-top:2px;font-size:12px;color:var(--ink-500);"><?= $e(ContentTypes::routePrefix($type)) ?>/<?= $e((string)$row['slug']) ?></div>
                             </td>
-                            <td style="font-size:12.5px;"><?= $e((string)($row['category_name'] ?? '-')) ?></td>
-                            <td>
+                            <td data-label="Kategori" style="font-size:12.5px;"><?= $e((string)($row['category_name'] ?? '-')) ?></td>
+                            <td data-label="Status">
                                 <span class="badge <?= (string)$row['status'] === 'published' ? 'badge-success' : ((string)$row['status'] === 'archived' ? 'badge-neutral' : 'badge-warning') ?>">
                                     <?= (string)$row['status'] === 'published' ? 'Terbit' : ((string)$row['status'] === 'archived' ? 'Arsip' : 'Draf') ?>
                                 </span>
                             </td>
-                            <td style="font-size:12px;color:var(--ink-500);">
+                            <td data-label="Tanggal" style="font-size:12px;color:var(--ink-500);">
                                 <?= $e(SchoolProfile::formatDate((string)($row['published_at'] ?? $row['created_at'] ?? ''), 'j M Y')) ?>
                             </td>
-                            <td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <?php if ((string)$row['status'] === 'published'): ?>
                                         <a href="<?= $e(ContentTypes::routePrefix($type) . '/' . (string)$row['slug']) ?>" class="icon-link neutral" target="_blank" rel="noopener" data-tip="Lihat konten" aria-label="Lihat konten">

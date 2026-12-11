@@ -83,7 +83,7 @@ foreach ($perDay as $d) {
             <div class="panel-title">Rekap Status Pendaftar</div>
         </div>
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" data-stack>
                 <thead>
                     <tr>
                         <th>STATUS</th>
@@ -103,15 +103,15 @@ foreach ($perDay as $d) {
                     <?php foreach ($statusRows as $row): ?>
                         <?php $pct = $totalAll > 0 ? round($row['value'] * 100 / $totalAll) : 0; ?>
                         <tr>
-                            <td><span class="cell-title"><?= htmlspecialchars($row['label'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td><span class="cell-muted" style="font-weight:700;"><?= number_format($row['value']) ?></span></td>
-                            <td><span class="cell-muted"><?= $pct ?>%</span></td>
+                            <td class="stack-lead" data-label="Status"><span class="cell-title"><?= htmlspecialchars($row['label'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td data-label="Jumlah"><span class="cell-muted" style="font-weight:700;"><?= number_format($row['value']) ?></span></td>
+                            <td data-label="Persentase"><span class="cell-muted"><?= $pct ?>%</span></td>
                         </tr>
                     <?php endforeach; ?>
                     <tr>
-                        <td><span class="cell-title">Total</span></td>
-                        <td><span class="cell-muted" style="font-weight:700;"><?= number_format($totalAll) ?></span></td>
-                        <td><span class="cell-muted"><?= $totalAll > 0 ? '100%' : '0%' ?></span></td>
+                        <td class="stack-lead" data-label="Status"><span class="cell-title">Total</span></td>
+                        <td data-label="Jumlah"><span class="cell-muted" style="font-weight:700;"><?= number_format($totalAll) ?></span></td>
+                        <td data-label="Persentase"><span class="cell-muted"><?= $totalAll > 0 ? '100%' : '0%' ?></span></td>
                     </tr>
                 </tbody>
             </table>

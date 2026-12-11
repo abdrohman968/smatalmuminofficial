@@ -79,7 +79,7 @@ $hasFilter = $search !== '' || $majorFilter !== null || $classFilter !== null;
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 50px;">NO</th>
@@ -120,22 +120,22 @@ $hasFilter = $search !== '' || $majorFilter !== null || $classFilter !== null;
                         $jkLabel = strtoupper((string)($s['gender'] ?? '')) === 'F' ? 'P' : 'L';
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td><span class="cell-title" style="font-weight:600;font-size:13px;"><?= htmlspecialchars((string)$s['nisn'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td data-label="NISN"><span class="cell-title" style="font-weight:600;font-size:13px;"><?= htmlspecialchars((string)$s['nisn'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td class="stack-lead" data-label="Nama Lengkap">
                                 <span class="cell-title" style="font-weight:600;"><?= htmlspecialchars((string)$s['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ((int)$s['is_active'] !== 1): ?>
                                     <span class="badge badge-neutral" style="font-size:11px;padding:1px 6px;margin-left:6px;">Nonaktif</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="JK" style="text-align:center;">
                                 <span class="badge <?= $jkLabel === 'L' ? 'badge-info' : 'badge-warning' ?>" style="font-size:11px;padding:2px 7px;">
                                     <?= $jkLabel ?>
                                 </span>
                             </td>
-                            <td class="cell-muted" style="font-weight:500;"><?= htmlspecialchars((string)($s['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><code class="mono" style="font-size:12px;color:var(--brand-700);"><?= htmlspecialchars((string)$s['username'], ENT_QUOTES, 'UTF-8') ?></code></td>
-                            <td style="text-align:center;">
+                            <td class="cell-muted" data-label="Kelas" style="font-weight:500;"><?= htmlspecialchars((string)($s['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td data-label="Username"><code class="mono" style="font-size:12px;color:var(--brand-700);"><?= htmlspecialchars((string)$s['username'], ENT_QUOTES, 'UTF-8') ?></code></td>
+                            <td data-label="Password" style="text-align:center;">
                                 <?php if (empty($canRevealPassword)): ?>
                                     <span class="cell-muted">-</span>
                                 <?php elseif (!empty($s['password_plain'])): ?>
@@ -153,7 +153,7 @@ $hasFilter = $search !== '' || $majorFilter !== null || $classFilter !== null;
                                     <span class="cell-muted" title="Password awal tidak tersimpan. Gunakan Reset Password.">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi siswa" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

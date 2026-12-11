@@ -53,7 +53,7 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 60px;">NO</th>
@@ -92,24 +92,24 @@ $queryBase = '&search=' . urlencode($search) . '&role=' . urlencode((string)($ro
                         ];
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= (($pagination['page'] - 1) * $pagination['per_page']) + $idx + 1 ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= (($pagination['page'] - 1) * $pagination['per_page']) + $idx + 1 ?></span></td>
+                            <td class="stack-lead" data-label="Nama Pengguna">
                                 <div class="cell-title"><?= htmlspecialchars((string)$u['full_name'], ENT_QUOTES, 'UTF-8') ?></div>
                             </td>
-                            <td>
+                            <td data-label="Username">
                                 <code class="mono" style="font-size:12px;"><?= htmlspecialchars((string)$u['username'], ENT_QUOTES, 'UTF-8') ?></code>
                                 <?php if ($isSelf): ?><div class="cell-sub">Akun Anda</div><?php endif; ?>
                             </td>
-                            <td><span class="badge <?= $roleClasses[$u['role']] ?? 'badge-neutral' ?>"><?= $roleLabels[$u['role']] ?? strtoupper((string)$u['role']) ?></span></td>
-                            <td>
+                            <td data-label="Role"><span class="badge <?= $roleClasses[$u['role']] ?? 'badge-neutral' ?>"><?= $roleLabels[$u['role']] ?? strtoupper((string)$u['role']) ?></span></td>
+                            <td data-label="Status">
                                 <?php if ((int)$u['is_active'] === 1): ?>
                                     <span class="badge badge-success">Aktif</span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral">Nonaktif</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="cell-muted"><?= $u['last_login_at'] ? htmlspecialchars(date('d M Y H:i', strtotime((string)$u['last_login_at'])), ENT_QUOTES, 'UTF-8') : '-' ?></td>
-                            <td style="text-align:center;">
+                            <td class="cell-muted" data-label="Terakhir Masuk"><?= $u['last_login_at'] ? htmlspecialchars(date('d M Y H:i', strtotime((string)$u['last_login_at'])), ENT_QUOTES, 'UTF-8') : '-' ?></td>
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi pengguna" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

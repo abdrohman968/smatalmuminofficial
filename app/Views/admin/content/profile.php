@@ -191,7 +191,7 @@ foreach (MenuHero::MENUS as $key => $label) {
                                     <input type="checkbox" name="remove_principal_photo" value="1"> Hapus foto
                                 </label>
                             <?php endif; ?>
-                            <div style="flex:1;min-width:200px;">
+                            <div style="flex:1;min-width:min(200px,100%);">
                                 <input type="file" id="principal_photo" name="principal_photo" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif">
                                 <span class="field-help" style="display:block;margin-top:4px;font-size:11.5px;color:var(--ink-500);">Format: JPG, PNG, WEBP, GIF. Ukuran maksimal 2 MB (rasio 1:1 disarankan).</span>
                             </div>

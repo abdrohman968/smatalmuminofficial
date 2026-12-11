@@ -68,7 +68,7 @@ $scopeBadge = [
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact">
+        <table class="data-table table-compact" data-stack>
             <thead>
                 <tr>
                     <th style="width:60px;">NO</th>
@@ -93,25 +93,25 @@ $scopeBadge = [
                         $isActive = (int)($row['is_active'] ?? 0) === 1;
                         ?>
                         <tr>
-                            <td><?= ((int)$pagination['page'] - 1) * (int)$pagination['per_page'] + $index + 1 ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><?= ((int)$pagination['page'] - 1) * (int)$pagination['per_page'] + $index + 1 ?></td>
+                            <td class="stack-lead" data-label="Pertanyaan">
                                 <strong style="color:var(--ink-900);"><?= $e((string)$row['question']) ?></strong>
                                 <div style="margin-top:3px;font-size:12px;color:var(--ink-500);line-height:1.5;max-width:560px;">
                                     <?= $e(mb_strimwidth((string)$row['answer'], 0, 180, '...')) ?>
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="Jenis">
                                 <span class="badge <?= $scopeBadge[$scope] ?? 'badge-neutral' ?>">
                                     <?= $e($scopeLabels[$scope] ?? $scope) ?>
                                 </span>
                             </td>
-                            <td><?= (int)$row['sort_order'] ?></td>
-                            <td>
+                            <td data-label="Urutan"><?= (int)$row['sort_order'] ?></td>
+                            <td data-label="Status">
                                 <span class="badge <?= $isActive ? 'badge-success' : 'badge-warning' ?>">
                                     <?= $isActive ? 'Aktif' : 'Nonaktif' ?>
                                 </span>
                             </td>
-                            <td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <button type="button" class="icon-link" data-tip="Edit pertanyaan" aria-label="Edit pertanyaan"
                                             data-item="<?= $e(json_encode([

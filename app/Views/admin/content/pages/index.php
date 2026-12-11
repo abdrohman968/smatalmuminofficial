@@ -60,7 +60,7 @@ $queryBase = ['search' => $search, 'status' => $statusFilter];
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table table-compact">
+        <table class="data-table table-compact" data-stack>
             <thead>
                 <tr>
                     <th style="width:50px;">NO</th>
@@ -82,22 +82,22 @@ $queryBase = ['search' => $search, 'status' => $statusFilter];
                 <?php else: ?>
                     <?php foreach ($rows as $index => $row): ?>
                         <tr>
-                            <td><?= $pageBase + $index + 1 ?></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><?= $pageBase + $index + 1 ?></td>
+                            <td class="stack-lead" data-label="Judul">
                                 <strong style="color:var(--ink-900);"><?= $e((string)$row['title']) ?></strong>
                                 <?php if (trim((string)($row['subtitle'] ?? '')) !== ''): ?>
                                     <div style="margin-top:2px;font-size:12px;color:var(--ink-500);"><?= $e((string)$row['subtitle']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><code style="font-size:12px;white-space:nowrap;"><?= $e((string)$row['path']) ?></code></td>
-                            <td>
+                            <td data-label="Path"><code style="font-size:12px;white-space:nowrap;"><?= $e((string)$row['path']) ?></code></td>
+                            <td data-label="Status">
                                 <span class="badge <?= (string)$row['status'] === 'published' ? 'badge-success' : ((string)$row['status'] === 'archived' ? 'badge-neutral' : 'badge-warning') ?>">
                                     <?= (string)$row['status'] === 'published' ? 'Terbit' : ((string)$row['status'] === 'archived' ? 'Arsip' : 'Draf') ?>
                                 </span>
                             </td>
-                            <td><?= (int)$row['show_in_nav'] === 1 ? 'Ya' : 'Tidak' ?></td>
-                            <td style="font-size:12px;color:var(--ink-500);white-space:nowrap;"><?= $fmtDate((string)($row['updated_at'] ?? '')) ?></td>
-                            <td>
+                            <td data-label="Navigasi"><?= (int)$row['show_in_nav'] === 1 ? 'Ya' : 'Tidak' ?></td>
+                            <td data-label="Diperbarui" style="font-size:12px;color:var(--ink-500);white-space:nowrap;"><?= $fmtDate((string)($row['updated_at'] ?? '')) ?></td>
+                            <td class="stack-actions" data-label="Aksi">
                                 <div class="row-actions">
                                     <?php if ((string)$row['status'] === 'published'): ?>
                                         <a href="<?= $e((string)$row['path']) ?>" class="icon-link neutral" target="_blank" rel="noopener" data-tip="Lihat halaman" aria-label="Lihat halaman">

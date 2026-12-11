@@ -26,7 +26,7 @@ $formatLocal = static function (?string $value): string {
 
 <?php if (!empty($newPlainToken)): ?>
     <div class="alert alert-success" style="align-items:flex-start;border:2px dashed #10B981;padding:20px 22px;margin-bottom:20px;">
-        <div style="flex:1;min-width:220px;">
+        <div style="flex:1;min-width:min(220px,100%);">
             <div style="font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#047857;">Token Baru Diterbitkan</div>
             <div class="mono" style="font-size:34px;font-weight:800;letter-spacing:.18em;color:#065F46;margin:8px 0 6px;line-height:1.1;"><?= htmlspecialchars((string)$newPlainToken, ENT_QUOTES, 'UTF-8') ?></div>
             <p style="margin:0;font-size:12.5px;line-height:1.6;color:#047857;">

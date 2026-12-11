@@ -32,7 +32,7 @@ $statusBadge = [
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width:64px;">NO</th>
@@ -59,14 +59,14 @@ $statusBadge = [
                     <?php foreach ($pagination['data'] as $idx => $r): ?>
                         <?php [$label, $style] = $statusBadge[$r['status']] ?? ['?', '']; ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td><span class="cell-title" style="font-size:12.5px;"><?= htmlspecialchars((string)$r['registration_number'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td data-label="Nomor"><span class="cell-title" style="font-size:12.5px;"><?= htmlspecialchars((string)$r['registration_number'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td class="stack-lead" data-label="Nama">
                                 <span class="cell-title"><?= htmlspecialchars((string)$r['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if (!empty($r['nisn'])): ?><span class="cell-sub">NISN <?= htmlspecialchars((string)$r['nisn'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
                             </td>
-                            <td><span class="badge" style="<?= $style ?>"><?= $label ?></span></td>
-                            <td>
+                            <td data-label="Status"><span class="badge" style="<?= $style ?>"><?= $label ?></span></td>
+                            <td class="stack-actions" data-label="Penetapan">
                                 <div class="row-actions" style="justify-content:flex-end;">
                                     <?php if ($r['status'] === 'accepted'): ?>
                                         <span class="cell-muted" style="font-size:12px;">Akun siswa dibuat</span>
