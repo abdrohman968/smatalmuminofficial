@@ -510,6 +510,12 @@ final class TasmiRepository
         $total = (int)$countStmt->fetchColumn();
 
         $sql = "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name,
+                       (SELECT COUNT(*) FROM tasmi_schedule_evaluators e WHERE e.schedule_id = sc.id) AS evaluator_count,
+                       (SELECT GROUP_CONCAT(u2.full_name ORDER BY u2.full_name SEPARATOR ', ')
+                          FROM tasmi_schedule_evaluators e2
+                          JOIN teachers t2 ON t2.id = e2.teacher_id
+                          JOIN users u2 ON u2.id = t2.user_id
+                         WHERE e2.schedule_id = sc.id) AS evaluator_names,
                        (SELECT COUNT(*) FROM tasmi_records r WHERE r.schedule_id = sc.id) AS records_count
                 FROM tasmi_schedules sc
                 LEFT JOIN classes c ON c.id = sc.class_id
@@ -607,7 +613,12 @@ final class TasmiRepository
     {
         $limit = max(1, min($limit, 24));
         $stmt = $this->db->prepare(
-            "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name
+            "SELECT sc.*, c.name AS class_name, tu.full_name AS examiner_name,
+                    (SELECT GROUP_CONCAT(u2.full_name ORDER BY u2.full_name SEPARATOR ', ')
+                       FROM tasmi_schedule_evaluators e2
+                       JOIN teachers t2 ON t2.id = e2.teacher_id
+                       JOIN users u2 ON u2.id = t2.user_id
+                      WHERE e2.schedule_id = sc.id) AS evaluator_names
              FROM tasmi_schedules sc
              LEFT JOIN classes c ON c.id = sc.class_id
              LEFT JOIN teachers t ON t.id = sc.examiner_teacher_id
@@ -736,6 +747,104 @@ final class TasmiRepository
     }
 
     /**
+     * Guru penilai pada sebuah jadwal beserta pemakaian kuotanya.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function scheduleEvaluators(int $scheduleId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT e.*, u.full_name AS teacher_name,
+                    (SELECT COUNT(*) FROM tasmi_registrations r
+                     WHERE r.evaluator_id = e.id
+                       AND r.attendance NOT IN ('absent', 'cancelled')) AS registered,
+                    (SELECT COUNT(*) FROM tasmi_registrations r2 WHERE r2.evaluator_id = e.id) AS total_registrations
+             FROM tasmi_schedule_evaluators e
+             JOIN teachers t ON t.id = e.teacher_id
+             JOIN users u ON u.id = t.user_id
+             WHERE e.schedule_id = ?
+             ORDER BY u.full_name ASC, e.id ASC"
+        );
+        $stmt->execute([$scheduleId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function findEvaluator(int $evaluatorId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT e.*, u.full_name AS teacher_name
+             FROM tasmi_schedule_evaluators e
+             JOIN teachers t ON t.id = e.teacher_id
+             JOIN users u ON u.id = t.user_id
+             WHERE e.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$evaluatorId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    public function createOrUpdateEvaluator(int $scheduleId, int $teacherId, int $quota): int
+    {
+        $stmt = $this->db->prepare(
+            'INSERT INTO tasmi_schedule_evaluators (schedule_id, teacher_id, quota)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE quota = VALUES(quota), updated_at = NOW(), id = LAST_INSERT_ID(id)'
+        );
+        $stmt->execute([$scheduleId, $teacherId, max(0, $quota)]);
+
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function updateEvaluatorQuota(int $evaluatorId, int $quota): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE tasmi_schedule_evaluators SET quota = ?, updated_at = NOW() WHERE id = ?'
+        );
+
+        return $stmt->execute([max(0, $quota), $evaluatorId]);
+    }
+
+    public function deleteEvaluator(int $evaluatorId): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM tasmi_schedule_evaluators WHERE id = ?');
+
+        return $stmt->execute([$evaluatorId]);
+    }
+
+    public function evaluatorRegistrationCount(int $evaluatorId): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tasmi_registrations WHERE evaluator_id = ?');
+        $stmt->execute([$evaluatorId]);
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    /** @return array<int, int> */
+    public function evaluatorRegistrantUserIds(int $evaluatorId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT DISTINCT s.user_id
+             FROM tasmi_registrations r
+             JOIN students s ON s.id = r.student_id
+             WHERE r.evaluator_id = ?'
+        );
+        $stmt->execute([$evaluatorId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function deleteRegistrationsForEvaluator(int $evaluatorId): int
+    {
+        $stmt = $this->db->prepare('DELETE FROM tasmi_registrations WHERE evaluator_id = ?');
+        $stmt->execute([$evaluatorId]);
+
+        return $stmt->rowCount();
+    }
+
+    /**
      * Peserta ujian pada sebuah jadwal, dengan filter opsional:
      * q (nama/NISN/no. induk), attendance, graded ('1' sudah dinilai, '0' belum).
      *
@@ -770,13 +879,16 @@ final class TasmiRepository
         $stmt = $this->db->prepare(
             "SELECT r.*, s.student_number, u.full_name AS student_name, c.name AS class_name,
                     sc.scheduled_at AS slot_at, sc.location AS slot_location, sc.quota AS slot_quota,
-                    gu.full_name AS grader_name
+                    gu.full_name AS grader_name, eu.full_name AS evaluator_name
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id
              JOIN users u ON u.id = s.user_id
              LEFT JOIN classes c ON c.id = s.class_id
              LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
              LEFT JOIN users gu ON gu.id = r.graded_by
+             LEFT JOIN tasmi_schedule_evaluators ev ON ev.id = r.evaluator_id
+             LEFT JOIN teachers et ON et.id = ev.teacher_id
+             LEFT JOIN users eu ON eu.id = et.user_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY sc.scheduled_at ASC, u.full_name ASC"
         );
@@ -798,10 +910,13 @@ final class TasmiRepository
     {
         $stmt = $this->db->prepare(
             "SELECT r.*, sc.scheduled_at AS slot_at, sc.location AS slot_location,
-                    sch.title AS schedule_title
+                    sch.title AS schedule_title, eu.full_name AS evaluator_name
              FROM tasmi_registrations r
              JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
              JOIN tasmi_schedules sch ON sch.id = r.schedule_id
+             LEFT JOIN tasmi_schedule_evaluators ev ON ev.id = r.evaluator_id
+             LEFT JOIN teachers et ON et.id = ev.teacher_id
+             LEFT JOIN users eu ON eu.id = et.user_id
              WHERE r.student_id = ?
              ORDER BY sc.scheduled_at DESC, r.id DESC"
         );
@@ -826,7 +941,7 @@ final class TasmiRepository
         $stmt = $this->db->prepare(
             "SELECT r.*, u.full_name AS student_name, s.student_number, s.class_id, s.user_id AS student_user_id, c.name AS class_name,
                     sc.scheduled_at AS slot_at, sc.location AS slot_location, sch.title AS schedule_title,
-                    gu.full_name AS grader_name
+                    gu.full_name AS grader_name, eu.full_name AS evaluator_name, eu.id AS evaluator_user_id
              FROM tasmi_registrations r
              JOIN students s ON s.id = r.student_id
              JOIN users u ON u.id = s.user_id
@@ -834,6 +949,9 @@ final class TasmiRepository
              LEFT JOIN tasmi_exam_slots sc ON sc.id = r.slot_id
              JOIN tasmi_schedules sch ON sch.id = r.schedule_id
              LEFT JOIN users gu ON gu.id = r.graded_by
+             LEFT JOIN tasmi_schedule_evaluators ev ON ev.id = r.evaluator_id
+             LEFT JOIN teachers et ON et.id = ev.teacher_id
+             LEFT JOIN users eu ON eu.id = et.user_id
              WHERE r.id = ? LIMIT 1"
         );
         $stmt->execute([$id]);
@@ -861,7 +979,12 @@ final class TasmiRepository
         }
 
         $stmt = $this->db->prepare(
-            "SELECT sch.*, c.name AS class_name, tu.full_name AS examiner_name
+            "SELECT sch.*, c.name AS class_name, tu.full_name AS examiner_name,
+                    (SELECT GROUP_CONCAT(u2.full_name ORDER BY u2.full_name SEPARATOR ', ')
+                       FROM tasmi_schedule_evaluators e2
+                       JOIN teachers t2 ON t2.id = e2.teacher_id
+                       JOIN users u2 ON u2.id = t2.user_id
+                      WHERE e2.schedule_id = sch.id) AS evaluator_names
              FROM tasmi_schedules sch
              LEFT JOIN classes c ON c.id = sch.class_id
              LEFT JOIN teachers t ON t.id = sch.examiner_teacher_id
@@ -877,9 +1000,11 @@ final class TasmiRepository
 
     /**
      * Daftarkan siswa pada satu hari ujian dengan pemeriksaan kuota atomik.
-     * Melempar RuntimeException dengan pesan ramah bila tidak memenuhi syarat.
+     * Bila jadwal punya guru penilai, siswa wajib memilih satu dan kuotanya
+     * ikut diperiksa. Melempar RuntimeException dengan pesan ramah bila tidak
+     * memenuhi syarat.
      *
-     * @param array{schedule_id:int, slot_id:int, student_id:int, juz:int} $data
+     * @param array{schedule_id:int, slot_id:int, student_id:int, juz:int, evaluator_id?:int} $data
      */
     public function registerStudent(array $data): int
     {
@@ -887,6 +1012,7 @@ final class TasmiRepository
         $slotId = (int)$data['slot_id'];
         $studentId = (int)$data['student_id'];
         $juz = (int)$data['juz'];
+        $evaluatorId = (int)($data['evaluator_id'] ?? 0);
 
         $this->db->beginTransaction();
         try {
@@ -945,11 +1071,50 @@ final class TasmiRepository
                 throw new \RuntimeException('Kuota hari yang dipilih sudah penuh. Silakan pilih hari lain.');
             }
 
+            $evaluatorRow = null;
+            if ($evaluatorId > 0) {
+                $evalStmt = $this->db->prepare(
+                    'SELECT * FROM tasmi_schedule_evaluators WHERE id = ? AND schedule_id = ? FOR UPDATE'
+                );
+                $evalStmt->execute([$evaluatorId, $scheduleId]);
+                $evaluatorRow = $evalStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$evaluatorRow) {
+                    throw new \RuntimeException('Guru penilai yang dipilih tidak terdaftar pada jadwal ini.');
+                }
+            } else {
+                $hasEval = $this->db->prepare(
+                    'SELECT COUNT(*) FROM tasmi_schedule_evaluators WHERE schedule_id = ?'
+                );
+                $hasEval->execute([$scheduleId]);
+                if ((int)$hasEval->fetchColumn() > 0) {
+                    throw new \RuntimeException('Pilih guru penilai terlebih dahulu.');
+                }
+            }
+
+            if ($evaluatorRow !== null) {
+                $evalCountStmt = $this->db->prepare(
+                    "SELECT COUNT(*) FROM tasmi_registrations
+                     WHERE evaluator_id = ? AND attendance NOT IN ('absent', 'cancelled')"
+                );
+                $evalCountStmt->execute([$evaluatorId]);
+                $evalCount = (int)$evalCountStmt->fetchColumn();
+                $evalQuota = (int)$evaluatorRow['quota'];
+                if ($evalQuota > 0 && $evalCount >= $evalQuota) {
+                    throw new \RuntimeException('Kuota guru penilai yang dipilih sudah penuh. Silakan pilih guru penilai lain.');
+                }
+            }
+
             $ins = $this->db->prepare(
-                "INSERT INTO tasmi_registrations (schedule_id, slot_id, student_id, juz, status)
-                 VALUES (?, ?, ?, ?, 'registered')"
+                "INSERT INTO tasmi_registrations (schedule_id, slot_id, evaluator_id, student_id, juz, status)
+                 VALUES (?, ?, ?, ?, ?, 'registered')"
             );
-            $ins->execute([$scheduleId, $slotId, $studentId, $juz]);
+            $ins->execute([
+                $scheduleId,
+                $slotId,
+                $evaluatorRow !== null ? $evaluatorId : null,
+                $studentId,
+                $juz,
+            ]);
             $id = (int)$this->db->lastInsertId();
 
             $this->db->commit();

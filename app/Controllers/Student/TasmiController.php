@@ -71,6 +71,26 @@ final class TasmiController
                 continue;
             }
 
+            $evaluatorRows = [];
+            foreach ($this->tasmi->scheduleEvaluators($scheduleId) as $ev) {
+                $evQuota = (int)$ev['quota'];
+                $evFilled = (int)$ev['registered'];
+                $evaluatorRows[] = [
+                    'id' => (int)$ev['id'],
+                    'teacher_name' => (string)$ev['teacher_name'],
+                    'quota' => $evQuota,
+                    'filled' => $evFilled,
+                    'remaining' => $evQuota > 0 ? max(0, $evQuota - $evFilled) : null,
+                ];
+            }
+            $hasOpenEvaluator = $evaluatorRows === [];
+            foreach ($evaluatorRows as $evRow) {
+                if ($evRow['remaining'] === null || $evRow['remaining'] > 0) {
+                    $hasOpenEvaluator = true;
+                    break;
+                }
+            }
+
             $hasOpenSlot = false;
             foreach ($days as $day) {
                 if ($day['remaining'] === null || $day['remaining'] > 0) {
@@ -80,7 +100,8 @@ final class TasmiController
             }
 
             $scheduleRow['days'] = $days;
-            $scheduleRow['has_open_slot'] = $hasOpenSlot;
+            $scheduleRow['evaluators'] = $evaluatorRows;
+            $scheduleRow['has_open_slot'] = $hasOpenSlot && $hasOpenEvaluator;
             $scheduleRow['registration'] = $registration;
             $selectable[] = $scheduleRow;
         }
@@ -189,6 +210,7 @@ final class TasmiController
 
         $scheduleId = (int)($request->input('schedule_id') ?? 0);
         $slotId = (int)($request->input('slot_id') ?? 0);
+        $evaluatorId = (int)($request->input('evaluator_id') ?? 0);
         $juz = (int)($request->input('juz') ?? 0);
 
         $schedule = $this->tasmi->findSchedule($scheduleId);
@@ -206,10 +228,15 @@ final class TasmiController
             throw new HttpException(422, 'Pilih juz antara 1 dan 30.');
         }
 
+        if ($evaluatorId <= 0 && $this->tasmi->scheduleEvaluators($scheduleId) !== []) {
+            throw new HttpException(422, 'Pilih guru penilai yang tersedia.');
+        }
+
         try {
             $this->tasmi->registerStudent([
                 'schedule_id' => $scheduleId,
                 'slot_id' => $slotId,
+                'evaluator_id' => $evaluatorId,
                 'student_id' => (int)$student['id'],
                 'juz' => $juz,
             ]);

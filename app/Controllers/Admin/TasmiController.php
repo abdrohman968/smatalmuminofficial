@@ -350,6 +350,8 @@ final class TasmiController
             'juzStarts' => Quran::juzStarts(),
             'csrf' => Csrf::token(),
             'examSlots' => $this->tasmi->examSlots($scheduleId),
+            'evaluators' => $this->tasmi->scheduleEvaluators($scheduleId),
+            'teachers' => $this->tasmi->teachers(),
             'registrations' => $this->tasmi->registrationsForSchedule($scheduleId, $participantFilters),
             'registrationTotal' => $this->tasmi->registrationCountForSchedule($scheduleId),
             'participantFilters' => $participantFilters,
@@ -367,11 +369,17 @@ final class TasmiController
 
         $payload = $this->schedulePayload($request);
         $payload['created_by'] = (int)$user['id'];
+        $evaluators = (string)$payload['type'] === 'ujian' ? $this->evaluatorInputs($request) : [];
 
         $id = $this->tasmi->createSchedule($payload);
+        foreach ($evaluators as $teacherId => $quota) {
+            $this->tasmi->createOrUpdateEvaluator($id, $teacherId, $quota);
+        }
+
         $this->audit->log('create_tasmi_schedule', 'tasmi_schedules', $id, [
             'title' => $payload['title'],
             'scheduled_at' => $payload['scheduled_at'],
+            'evaluators' => count($evaluators),
         ]);
 
         Response::redirect('/admin/tasmi/jadwal?success=' . urlencode('Jadwal tasmi dibuat.'));
@@ -529,6 +537,116 @@ final class TasmiController
         }
 
         Response::redirect('/admin/tasmi/jadwal/' . (int)$slot['schedule_id'] . '?success=' . urlencode('Hari pelaksanaan dihapus.'));
+    }
+
+    // -----------------------------------------------------------------
+    // Guru penilai berkuota pada jadwal ujian
+    // -----------------------------------------------------------------
+
+    public function evaluatorStore(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $scheduleId = (int)$id;
+        $schedule = $this->tasmi->findSchedule($scheduleId);
+        if ($schedule === null) {
+            throw new HttpException(404, 'Jadwal tasmi tidak ditemukan.');
+        }
+        if ((string)$schedule['type'] !== 'ujian') {
+            throw new HttpException(422, 'Guru penilai hanya untuk jadwal ujian tasmi.');
+        }
+
+        $teacherId = (int)($request->input('teacher_id') ?? 0);
+        if ($teacherId <= 0 || !$this->teacherExists($teacherId)) {
+            throw new HttpException(422, 'Guru penilai tidak ditemukan.');
+        }
+        $quota = (int)($request->input('quota') ?? 0);
+        if ($quota < 0) {
+            throw new HttpException(422, 'Kuota tidak boleh negatif.');
+        }
+
+        $evaluatorId = $this->tasmi->createOrUpdateEvaluator($scheduleId, $teacherId, $quota);
+        $this->audit->log('create_tasmi_evaluator', 'tasmi_schedule_evaluators', $evaluatorId, [
+            'schedule_id' => $scheduleId,
+            'teacher_id' => $teacherId,
+            'quota' => $quota,
+        ]);
+
+        Response::redirect('/admin/tasmi/jadwal/' . $scheduleId . '?success=' . urlencode('Guru penilai disimpan.'));
+    }
+
+    public function evaluatorUpdate(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $evaluatorId = (int)$id;
+        $evaluator = $this->tasmi->findEvaluator($evaluatorId);
+        if ($evaluator === null) {
+            throw new HttpException(404, 'Guru penilai tidak ditemukan.');
+        }
+
+        $quota = (int)($request->input('quota') ?? 0);
+        if ($quota < 0) {
+            throw new HttpException(422, 'Kuota tidak boleh negatif.');
+        }
+
+        $this->tasmi->updateEvaluatorQuota($evaluatorId, $quota);
+        $this->audit->log('update_tasmi_evaluator', 'tasmi_schedule_evaluators', $evaluatorId, [
+            'schedule_id' => (int)$evaluator['schedule_id'],
+            'quota' => $quota,
+        ]);
+
+        Response::redirect(
+            '/admin/tasmi/jadwal/' . (int)$evaluator['schedule_id'] . '?success=' . urlencode('Kuota guru penilai diperbarui.')
+        );
+    }
+
+    public function evaluatorDelete(Request $request, string $id): never
+    {
+        Auth::requireRole('admin', 'teacher');
+        Csrf::verify($request->csrfToken());
+
+        $evaluatorId = (int)$id;
+        $evaluator = $this->tasmi->findEvaluator($evaluatorId);
+        if ($evaluator === null) {
+            throw new HttpException(404, 'Guru penilai tidak ditemukan.');
+        }
+
+        $count = $this->tasmi->evaluatorRegistrationCount($evaluatorId);
+        $force = (string)($request->input('force') ?? '') === '1';
+        if ($count > 0 && !$force) {
+            throw new HttpException(
+                422,
+                'Guru penilai ini memiliki ' . $count . ' peserta. Hapus hanya dengan konfirmasi eksplisit.'
+            );
+        }
+
+        $userIds = $count > 0 ? $this->tasmi->evaluatorRegistrantUserIds($evaluatorId) : [];
+        if ($count > 0) {
+            $this->tasmi->deleteRegistrationsForEvaluator($evaluatorId);
+        }
+
+        $this->tasmi->deleteEvaluator($evaluatorId);
+        $this->audit->log('delete_tasmi_evaluator', 'tasmi_schedule_evaluators', $evaluatorId, [
+            'schedule_id' => (int)$evaluator['schedule_id'],
+            'registrations' => $count,
+        ]);
+
+        foreach ($userIds as $uid) {
+            Notify::push(
+                $uid,
+                'tasmi_ujian',
+                'Guru penilai ujian diubah',
+                "Penugasan guru penilai untuk ujian tasmi' dibatalkan admin. Silakan daftar ulang pada jadwal yang tersedia.",
+                '/student/tasmi#ujian'
+            );
+        }
+
+        Response::redirect(
+            '/admin/tasmi/jadwal/' . (int)$evaluator['schedule_id'] . '?success=' . urlencode('Guru penilai dihapus.')
+        );
     }
 
     public function gradeRegistration(Request $request, string $id): never
@@ -927,6 +1045,40 @@ final class TasmiController
         ];
     }
 
+    /**
+     * Baris guru penilai dari form jadwal: evaluators[i][teacher_id] & [quota].
+     *
+     * @return array<int, int> teacher_id => quota
+     */
+    private function evaluatorInputs(Request $request): array
+    {
+        $rows = $request->input('evaluators');
+        if (!is_array($rows)) {
+            return [];
+        }
+
+        $evaluators = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $teacherId = (int)($row['teacher_id'] ?? 0);
+            if ($teacherId <= 0) {
+                continue;
+            }
+            if (!$this->teacherExists($teacherId)) {
+                throw new HttpException(422, 'Guru penilai tidak ditemukan.');
+            }
+            $quota = (int)($row['quota'] ?? 0);
+            if ($quota < 0) {
+                throw new HttpException(422, 'Kuota guru penilai tidak boleh negatif.');
+            }
+            $evaluators[$teacherId] = $quota;
+        }
+
+        return $evaluators;
+    }
+
     /** @param array<string, mixed> $user @param array<string, mixed> $record */
     private function assertCanManage(array $user, array $record): void
     {
@@ -1013,6 +1165,15 @@ final class TasmiController
     /** @param array<string,mixed> $user @param array<string,mixed> $registration */
     private function assertRegistrationInScope(array $user, array $registration): void
     {
+        if ((string)($user['role'] ?? '') === 'admin') {
+            return;
+        }
+        // Guru penilai yang ditugaskan pada peserta ini boleh menilai walau
+        // bukan wali kelasnya.
+        if ((int)($registration['evaluator_user_id'] ?? 0) === (int)($user['id'] ?? 0)) {
+            return;
+        }
+
         $scope = $this->scopeClassIds($user);
         if ($scope !== null && !in_array((int)($registration['class_id'] ?? 0), $scope, true)) {
             throw new HttpException(403, 'Anda hanya dapat menilai peserta ujian kelas yang Anda ampu.');

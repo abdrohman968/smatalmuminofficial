@@ -148,7 +148,9 @@ foreach ($records as $record) {
                             <span>
                                 <?= $schTs !== false ? $e(date('d M Y', $schTs)) : '-' ?>
                                 <?php if (!empty($sch['location'])): ?> &middot; <?= $e($sch['location']) ?><?php endif; ?>
-                                <?php if (!empty($sch['examiner_name'])): ?> &middot; Penilai: <?= $e($sch['examiner_name']) ?><?php endif; ?>
+                                <?php
+                                $evNames = array_map(static fn($row) => (string)$row['teacher_name'], $sch['evaluators'] ?? []);
+                                if ($evNames !== []): ?> &middot; Penilai: <?= $e(implode(', ', $evNames)) ?><?php elseif (!empty($sch['examiner_name'])): ?> &middot; Penilai: <?= $e($sch['examiner_name']) ?><?php endif; ?>
                                 <?php if (!empty($sch['class_name'])): ?> &middot; <?= $e($sch['class_name']) ?><?php endif; ?>
                             </span>
                         </div>
@@ -162,6 +164,7 @@ foreach ($records as $record) {
                                 Terdaftar: <strong>Juz <?= (int)$reg['juz'] ?></strong>
                                 &middot; <?= $slotTs !== false ? $e(date('l, d M Y H:i', $slotTs)) : '-' ?> WIB
                                 <?php if (!empty($reg['slot_location'])): ?> &middot; <?= $e($reg['slot_location']) ?><?php endif; ?>
+                                <?php if (!empty($reg['evaluator_name'])): ?> &middot; Guru penilai: <strong><?= $e($reg['evaluator_name']) ?></strong><?php endif; ?>
                                 <?php $attLabel = ['pending' => 'Belum ditandai', 'present' => 'Hadir', 'absent' => 'Tidak hadir', 'cancelled' => 'Batal'][(string)($reg['attendance'] ?? 'pending')] ?? '-'; ?>
                                 &middot; Kehadiran: <strong><?= $e($attLabel) ?></strong>
                             </p>
@@ -223,6 +226,23 @@ foreach ($records as $record) {
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
+                                <?php if (!empty($sch['evaluators'])): ?>
+                                    <div class="field" style="margin-bottom:0;grid-column:1/-1;">
+                                        <label class="field-label" for="examEvaluator<?= (int)$sch['id'] ?>">Guru penilai</label>
+                                        <select id="examEvaluator<?= (int)$sch['id'] ?>" name="evaluator_id" class="form-control" required>
+                                            <?php foreach ($sch['evaluators'] as $ev): ?>
+                                                <?php
+                                                $evRemaining = $ev['remaining'];
+                                                $evFull = $evRemaining !== null && $evRemaining <= 0;
+                                                ?>
+                                                <option value="<?= (int)$ev['id'] ?>" <?= $evFull ? 'disabled' : '' ?>>
+                                                    <?= $e($ev['teacher_name']) ?>
+                                                    (<?= $evRemaining === null ? 'kuota bebas' : ($evFull ? 'kuota penuh' : 'sisa ' . $evRemaining . ' kursi') ?>)
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                             <div>
                                 <button type="submit" class="btn btn-primary" <?= empty($sch['has_open_slot']) ? 'disabled' : '' ?>>

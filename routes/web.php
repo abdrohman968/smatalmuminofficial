@@ -312,6 +312,9 @@ $router->post('/admin/tasmi/jadwal/{id}/publish', [AdminTasmiController::class, 
 $router->post('/admin/tasmi/jadwal/{id}/delete', [AdminTasmiController::class, 'scheduleDelete'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/jadwal/{id}/slot', [AdminTasmiController::class, 'slotStore'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/slot/{id}/delete', [AdminTasmiController::class, 'slotDelete'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/jadwal/{id}/evaluator', [AdminTasmiController::class, 'evaluatorStore'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/evaluator/{id}', [AdminTasmiController::class, 'evaluatorUpdate'], ['auth', 'role:admin,teacher']);
+$router->post('/admin/tasmi/evaluator/{id}/delete', [AdminTasmiController::class, 'evaluatorDelete'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/registrasi/{id}/nilai', [AdminTasmiController::class, 'gradeRegistration'], ['auth', 'role:admin,teacher']);
 $router->post('/admin/tasmi/registrasi/{id}/kehadiran', [AdminTasmiController::class, 'registrationAttendance'], ['auth', 'role:admin,teacher']);
 

@@ -9,6 +9,8 @@ ob_start();
  * @var array $juzStarts
  * @var string $csrf
  * @var array $examSlots
+ * @var array $evaluators
+ * @var array $teachers
  * @var array $registrations
  * @var int $registrationTotal
  * @var array{q:string, attendance:string, graded:string} $participantFilters
@@ -139,7 +141,9 @@ foreach ($pagination['data'] as $row) {
         </span>
         <span class="stat-body">
             <span class="stat-label">Guru Penilai</span>
-            <span class="stat-value" style="font-size:17px;"><?= $e($schedule['examiner_name'] ?? 'Belum ditentukan') ?></span>
+            <span class="stat-value" style="font-size:17px;">
+                <?= count($evaluators) > 0 ? count($evaluators) . ' guru' : $e($schedule['examiner_name'] ?? 'Belum ditentukan') ?>
+            </span>
         </span>
     </div>
 </div>
@@ -243,6 +247,100 @@ foreach ($pagination['data'] as $row) {
 </div>
 
 <div class="table-card" style="padding:16px;margin-bottom:18px;">
+    <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Guru Penilai &amp; Kuota Peserta</h3>
+    <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">
+        Satu jadwal boleh memuat beberapa guru penilai (mis. per gelombang). Siswa memilih salah satu guru penilai
+        saat mendaftar; kuota 0 berarti tanpa batas.
+    </p>
+    <?php if (empty($evaluators)): ?>
+        <div class="info-note" style="margin-bottom:12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <div>
+                Belum ada guru penilai. Siswa masih dapat mendaftar, tetapi belum ada pilihan guru penilai
+                maupun batas kuota per guru. Tambahkan di bawah ini.
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>GURU PENILAI</th>
+                        <th style="text-align:center;width:130px;">KUOTA</th>
+                        <th style="text-align:center;width:90px;">TERISI</th>
+                        <th style="text-align:center;width:90px;">SISA</th>
+                        <th style="text-align:center;width:110px;">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($evaluators as $ev): ?>
+                        <?php
+                        $evQuota = (int)$ev['quota'];
+                        $evFilled = (int)$ev['registered'];
+                        $evTotal = (int)($ev['total_registrations'] ?? $evFilled);
+                        $evRemaining = $evQuota > 0 ? max(0, $evQuota - $evFilled) : null;
+                        ?>
+                        <tr>
+                            <td>
+                                <span class="cell-title"><?= $e($ev['teacher_name']) ?></span>
+                                <?php if ($evQuota > 0 && $evFilled >= $evQuota): ?>
+                                    <span class="badge" style="background:#fef2f2;color:#b91c1c;border-color:#fbd5d5;margin-left:6px;">Penuh</span>
+                                <?php endif; ?>
+                            </td>
+                            <td style="text-align:center;">
+                                <form method="post" action="/admin/tasmi/evaluator/<?= (int)$ev['id'] ?>" style="display:flex;gap:6px;justify-content:center;margin:0;">
+                                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                    <input type="number" name="quota" class="form-control" min="0" value="<?= $evQuota ?>" style="width:82px;padding:6px 8px;font-size:12.5px;" aria-label="Kuota <?= $e($ev['teacher_name']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-secondary">Simpan</button>
+                                </form>
+                            </td>
+                            <td style="text-align:center;"><?= $evFilled ?></td>
+                            <td style="text-align:center;"><?= $evRemaining === null ? '∞' : $evRemaining ?></td>
+                            <td style="text-align:center;">
+                                <?php if ($evTotal > 0): ?>
+                                    <form method="post" action="/admin/tasmi/evaluator/<?= (int)$ev['id'] ?>/delete" data-confirm="<?= $evTotal ?> pendaftaran pada guru penilai ini akan dihapus permanen dan siswa terdampak akan diberi tahu. Lanjutkan?" data-confirm-title="Hapus Guru Penilai?" data-confirm-ok="Ya, Hapus" data-confirm-danger="true" style="margin:0;">
+                                        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                        <input type="hidden" name="force" value="1">
+                                        <button type="submit" class="btn btn-sm btn-soft-danger">Hapus (<?= $evTotal ?>)</button>
+                                    </form>
+                                <?php else: ?>
+                                    <form method="post" action="/admin/tasmi/evaluator/<?= (int)$ev['id'] ?>/delete" data-confirm="Hapus guru penilai ini?" data-confirm-title="Hapus Guru Penilai?" data-confirm-ok="Hapus" style="margin:0;">
+                                        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                        <button type="submit" class="btn btn-sm btn-soft-danger">Hapus</button>
+                                    </form>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+    <form method="post" action="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>/evaluator" style="margin-top:14px;">
+        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+        <div class="filter-grid" style="grid-template-columns:2fr 1fr auto;align-items:end;gap:10px;">
+            <div class="form-group" style="margin:0;">
+                <label class="form-label" for="evaluatorTeacher">Guru penilai</label>
+                <select id="evaluatorTeacher" name="teacher_id" class="form-control" required>
+                    <option value="">Pilih guru penilai</option>
+                    <?php foreach ($teachers as $teacher): ?>
+                        <option value="<?= (int)$teacher['id'] ?>"><?= $e($teacher['full_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label" for="evaluatorQuota">Kuota (0 = bebas)</label>
+                <input id="evaluatorQuota" type="number" name="quota" class="form-control" min="0" value="0">
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary">Tambah Guru</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="table-card" style="padding:16px;margin-bottom:18px;">
     <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;">Pendaftar &amp; Hasil Ujian</h3>
     <p class="cell-muted" style="margin:0 0 12px;font-size:12.5px;">Nilai angka, nilai sikap, dan catatan diisi guru/murrobi setelah ujian tasmi'.</p>
     <?php
@@ -297,6 +395,7 @@ foreach ($pagination['data'] as $row) {
                         <th style="width:140px;">HARI UJIAN</th>
                         <th>SISWA</th>
                         <th style="width:60px;text-align:center;">JUZ</th>
+                        <th style="width:150px;">GURU PENILAI</th>
                         <th style="width:140px;text-align:center;">KEHADIRAN</th>
                         <th style="width:80px;text-align:center;">NILAI</th>
                         <th style="width:80px;text-align:center;">SIKAP</th>
@@ -336,6 +435,7 @@ foreach ($pagination['data'] as $row) {
                                 <span class="cell-muted" style="display:block;font-size:12px;"><?= $e($reg['class_name'] ?? '-') ?> &middot; <?= $e($reg['student_number']) ?></span>
                             </td>
                             <td style="text-align:center;"><span class="badge badge-neutral"><?= (int)$reg['juz'] ?></span></td>
+                            <td class="cell-muted"><?= $e($reg['evaluator_name'] ?? '—') ?></td>
                             <td style="text-align:center;">
                                 <?php $att = (string)($reg['attendance'] ?? 'pending'); ?>
                                 <form method="post" action="/admin/tasmi/registrasi/<?= (int)$reg['id'] ?>/kehadiran" style="display:flex;justify-content:center;margin:0;">

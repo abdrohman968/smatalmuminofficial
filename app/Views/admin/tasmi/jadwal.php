@@ -128,7 +128,21 @@ $statusLabels = [
                             </td>
                             <td><span class="cell-muted"><?= $e($typeLabels[$schedule['type']] ?? $schedule['type']) ?></span></td>
                             <td class="cell-muted"><?= $e($schedule['class_name'] ?? 'Semua kelas') ?></td>
-                            <td class="cell-muted"><?= $e($schedule['examiner_name'] ?? '-') ?></td>
+                            <td class="cell-muted">
+                                <?php
+                                $evaluatorNames = trim((string)($schedule['evaluator_names'] ?? ''));
+                                if ($evaluatorNames === '') {
+                                    $legacyExaminer = trim((string)($schedule['examiner_name'] ?? ''));
+                                    echo $legacyExaminer !== '' ? $e($legacyExaminer) : $e('—');
+                                } else {
+                                    $names = explode(', ', $evaluatorNames);
+                                    echo $e($names[0]);
+                                    if (count($names) > 1) {
+                                        echo ' <span class="badge badge-neutral" title="' . $e($evaluatorNames) . '">+' . (count($names) - 1) . '</span>';
+                                    }
+                                }
+                                ?>
+                            </td>
                             <td style="text-align:center;">
                                 <span class="badge badge-neutral"><?= (int)$schedule['records_count'] ?> setoran</span>
                             </td>
@@ -225,25 +239,34 @@ $statusLabels = [
                     <label class="form-label" for="scheduleLocation">Lokasi</label>
                     <input id="scheduleLocation" type="text" name="location" class="form-control" maxlength="160" placeholder="Ruang kelas, aula, musala...">
                 </div>
-                <div class="filter-grid" style="grid-template-columns:repeat(2,minmax(160px,1fr));">
-                    <div class="form-group">
-                        <label class="form-label" for="scheduleClass">Kelas (opsional)</label>
-                        <select id="scheduleClass" name="class_id" class="form-control">
-                            <option value="">Semua kelas</option>
-                            <?php foreach ($classes as $class): ?>
-                                <option value="<?= (int)$class['id'] ?>"><?= $e($class['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                <div class="form-group">
+                    <label class="form-label" for="scheduleClass">Kelas (opsional)</label>
+                    <select id="scheduleClass" name="class_id" class="form-control">
+                        <option value="">Semua kelas</option>
+                        <?php foreach ($classes as $class): ?>
+                            <option value="<?= (int)$class['id'] ?>"><?= $e($class['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Guru Penilai &amp; Kuota</label>
+                    <p class="field-help" style="margin:-2px 0 8px;">
+                        Khusus Ujian Tasmi. Satu jadwal boleh memuat beberapa guru penilai (mis. per gelombang);
+                        isi kuota 0 untuk tanpa batas. Siswa memilih salah satunya saat mendaftar.
+                    </p>
+                    <div id="scheduleEvaluators">
+                        <div class="evaluator-row" data-evaluator-row style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+                            <select name="evaluators[0][teacher_id]" class="form-control" aria-label="Guru penilai">
+                                <option value="">Pilih guru penilai</option>
+                                <?php foreach ($teachers as $teacher): ?>
+                                    <option value="<?= (int)$teacher['id'] ?>"><?= $e($teacher['full_name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <input type="number" name="evaluators[0][quota]" class="form-control" min="0" value="0" style="max-width:110px;" aria-label="Kuota peserta" title="Kuota peserta (0 = tanpa batas)">
+                            <button type="button" class="btn btn-sm btn-secondary" data-evaluator-remove aria-label="Hapus baris guru penilai">&times;</button>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="scheduleExaminer">Guru Penilai (opsional)</label>
-                        <select id="scheduleExaminer" name="examiner_teacher_id" class="form-control">
-                            <option value="">Belum ditentukan</option>
-                            <?php foreach ($teachers as $teacher): ?>
-                                <option value="<?= (int)$teacher['id'] ?>"><?= $e($teacher['full_name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" id="addEvaluatorRow">+ Tambah Guru Penilai</button>
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="scheduleStatus">Status</label>
@@ -312,16 +335,11 @@ $statusLabels = [
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="editScheduleExaminer">Guru Penilai</label>
-                        <select id="editScheduleExaminer" name="examiner_teacher_id" class="form-control">
-                            <option value="">Belum ditentukan</option>
-                            <?php foreach ($teachers as $teacher): ?>
-                                <option value="<?= (int)$teacher['id'] ?>"><?= $e($teacher['full_name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
                 </div>
+                <input type="hidden" id="editScheduleExaminer" name="examiner_teacher_id" value="">
+                <p class="field-help" style="margin-top:-4px;">
+                    Guru penilai dan kuota peserta dikelola di halaman detail jadwal.
+                </p>
                 <div class="form-group">
                     <label class="form-label" for="editScheduleStatus">Status</label>
                     <select id="editScheduleStatus" name="status" class="form-control">
@@ -347,6 +365,54 @@ $statusLabels = [
         </form>
     </div>
 </div>
+
+<template id="evaluatorRowTemplate">
+    <div class="evaluator-row" data-evaluator-row style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+        <select name="evaluators[__i__][teacher_id]" class="form-control" aria-label="Guru penilai">
+            <option value="">Pilih guru penilai</option>
+            <?php foreach ($teachers as $teacher): ?>
+                <option value="<?= (int)$teacher['id'] ?>"><?= $e($teacher['full_name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <input type="number" name="evaluators[__i__][quota]" class="form-control" min="0" value="0" style="max-width:110px;" aria-label="Kuota peserta" title="Kuota peserta (0 = tanpa batas)">
+        <button type="button" class="btn btn-sm btn-secondary" data-evaluator-remove aria-label="Hapus baris guru penilai">&times;</button>
+    </div>
+</template>
+
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
+(function () {
+    var host = document.getElementById('scheduleEvaluators');
+    var tpl = document.getElementById('evaluatorRowTemplate');
+    var addBtn = document.getElementById('addEvaluatorRow');
+    if (!host || !tpl || !addBtn) return;
+
+    var counter = host.querySelectorAll('[data-evaluator-row]').length;
+
+    function bind(row) {
+        var remove = row.querySelector('[data-evaluator-remove]');
+        if (!remove) return;
+        remove.addEventListener('click', function () {
+            if (host.querySelectorAll('[data-evaluator-row]').length > 1) {
+                row.remove();
+                return;
+            }
+            row.querySelector('select').value = '';
+            row.querySelector('input[type="number"]').value = '0';
+        });
+    }
+
+    host.querySelectorAll('[data-evaluator-row]').forEach(bind);
+
+    addBtn.addEventListener('click', function () {
+        var markup = tpl.innerHTML.replace(/__i__/g, String(counter++));
+        var wrap = document.createElement('div');
+        wrap.innerHTML = markup.trim();
+        var row = wrap.firstElementChild;
+        host.appendChild(row);
+        bind(row);
+    });
+})();
+</script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>">
 window.editSchedule = function (btn) {

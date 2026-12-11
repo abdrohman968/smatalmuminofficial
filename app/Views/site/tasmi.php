@@ -139,7 +139,9 @@ $hasStats = (int)($stats['verified'] ?? 0) > 0;
                                 <?php if (!empty($schedule['class_name'])): ?>
                                     &middot; <?= $e($schedule['class_name']) ?>
                                 <?php endif; ?>
-                                <?php if (!empty($schedule['examiner_name'])): ?>
+                                <?php if (!empty($schedule['evaluator_names'])): ?>
+                                    &middot; Penilai: <?= $e($schedule['evaluator_names']) ?>
+                                <?php elseif (!empty($schedule['examiner_name'])): ?>
                                     &middot; Penilai: <?= $e($schedule['examiner_name']) ?>
                                 <?php endif; ?>
                             </p>

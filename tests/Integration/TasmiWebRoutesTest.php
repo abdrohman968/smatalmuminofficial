@@ -1524,6 +1524,188 @@ final class TasmiWebRoutesTest extends TestCase
         $this->assertGreaterThan(0, (float)$found['avg_setoran_score']);
     }
 
+    public function testAdminCreatesExamScheduleWithMultipleEvaluatorsAndQuota(): void
+    {
+        $teachers = $this->db->query(
+            "SELECT t.id, u.full_name
+             FROM teachers t JOIN users u ON u.id = t.user_id
+             WHERE u.is_active = 1 ORDER BY t.id ASC LIMIT 2"
+        )->fetchAll(PDO::FETCH_ASSOC);
+        if (count($teachers) < 2) {
+            $this->markTestSkipped('Butuh minimal 2 guru aktif.');
+        }
+
+        $title = 'Ujian Gelombang ' . bin2hex(random_bytes(3));
+        $this->dispatch('POST', '/admin/tasmi/jadwal', [
+            'title' => $title,
+            'type' => 'ujian',
+            'scheduled_at' => date('Y-m-d\TH:i', strtotime('+3 days')),
+            'location' => 'Aula',
+            'status' => 'published',
+            'evaluators' => [
+                ['teacher_id' => (int)$teachers[0]['id'], 'quota' => 6],
+                ['teacher_id' => (int)$teachers[1]['id'], 'quota' => 4],
+            ],
+        ]);
+
+        $this->assertStringStartsWith('/admin/tasmi/jadwal', (string)Response::$lastRedirect);
+
+        $row = $this->db->query(
+            'SELECT * FROM tasmi_schedules WHERE title = ' . $this->db->quote($title) . ' LIMIT 1'
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row, 'Jadwal hasil form harus tersimpan.');
+        $scheduleId = (int)$row['id'];
+        $this->createdSchedules[] = $scheduleId;
+
+        $evaluators = $this->db->query(
+            'SELECT teacher_id, quota FROM tasmi_schedule_evaluators WHERE schedule_id = ' . $scheduleId . ' ORDER BY teacher_id ASC'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(2, $evaluators, 'Dua guru penilai harus tersimpan pada satu jadwal.');
+        $quotas = [];
+        foreach ($evaluators as $evaluator) {
+            $quotas[(int)$evaluator['teacher_id']] = (int)$evaluator['quota'];
+        }
+        $this->assertSame(6, $quotas[(int)$teachers[0]['id']]);
+        $this->assertSame(4, $quotas[(int)$teachers[1]['id']]);
+
+        $html = $this->dispatch('GET', '/admin/tasmi/jadwal/' . $scheduleId);
+        $this->assertStringContainsString('Guru Penilai &amp; Kuota Peserta', $html);
+        $this->assertStringContainsString($teachers[0]['full_name'], $html);
+        $this->assertStringContainsString($teachers[1]['full_name'], $html);
+    }
+
+    public function testEvaluatorQuotaBlocksStudentBeyondQuota(): void
+    {
+        $students = $this->activeStudents(3);
+        if (count($students) < 3) {
+            $this->markTestSkipped('Butuh minimal 3 siswa aktif.');
+        }
+        $teacherId = (int)$this->db->query(
+            "SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+
+        [$scheduleId, $slotId] = $this->createExamSchedule(null, 10);
+        $repo = new TasmiRepository($this->db);
+        $evaluatorId = $repo->createOrUpdateEvaluator($scheduleId, $teacherId, 2);
+
+        $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'evaluator_id' => $evaluatorId,
+            'student_id' => (int)$students[0]['student_id'],
+            'juz' => 1,
+        ]);
+        $repo->registerStudent([
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'evaluator_id' => $evaluatorId,
+            'student_id' => (int)$students[1]['student_id'],
+            'juz' => 2,
+        ]);
+
+        $stored = $this->db->query(
+            'SELECT evaluator_id FROM tasmi_registrations WHERE schedule_id = ' . $scheduleId . ' ORDER BY id ASC'
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([$evaluatorId, $evaluatorId], array_map('intval', $stored));
+
+        try {
+            $repo->registerStudent([
+                'schedule_id' => $scheduleId,
+                'slot_id' => $slotId,
+                'evaluator_id' => $evaluatorId,
+                'student_id' => (int)$students[2]['student_id'],
+                'juz' => 3,
+            ]);
+            $this->fail('Pendaftaran ketiga seharusnya ditolak kuota guru penilai.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Kuota guru penilai', $e->getMessage());
+        }
+    }
+
+    public function testStudentPageShowsEvaluatorQuotaOptions(): void
+    {
+        $student = $this->activeStudents(1)[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId] = $this->createExamSchedule($classId, 5);
+        $teacherId = (int)$this->db->query(
+            "SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+        (new TasmiRepository($this->db))->createOrUpdateEvaluator($scheduleId, $teacherId, 3);
+
+        $this->login($student);
+        $html = $this->dispatch('GET', '/student/tasmi');
+
+        $this->assertStringContainsString('name="evaluator_id"', $html);
+        $this->assertStringContainsString('sisa 3 kursi', $html);
+    }
+
+    public function testStudentCannotRegisterWithoutEvaluatorWhenScheduleHasEvaluators(): void
+    {
+        $student = $this->activeStudents(1)[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $teacherId = (int)$this->db->query(
+            "SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+        $evaluatorId = (new TasmiRepository($this->db))->createOrUpdateEvaluator($scheduleId, $teacherId, 2);
+
+        $this->login($student);
+        $this->expectException(HttpException::class);
+        $this->dispatch('POST', '/student/tasmi/daftar', [
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'juz' => 30,
+        ]);
+    }
+
+    public function testStudentRegistersWithChosenEvaluator(): void
+    {
+        $student = $this->activeStudents(1)[0];
+        $classId = $student['class_id'] !== null ? (int)$student['class_id'] : null;
+        [$scheduleId, $slotId] = $this->createExamSchedule($classId, 5);
+        $teacherId = (int)$this->db->query(
+            "SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+        $evaluatorId = (new TasmiRepository($this->db))->createOrUpdateEvaluator($scheduleId, $teacherId, 2);
+
+        $this->login($student);
+        $this->dispatch('POST', '/student/tasmi/daftar', [
+            'schedule_id' => $scheduleId,
+            'slot_id' => $slotId,
+            'evaluator_id' => $evaluatorId,
+            'juz' => 29,
+        ]);
+        $this->assertStringStartsWith('/student/tasmi', (string)Response::$lastRedirect);
+
+        $reg = $this->db->query(
+            'SELECT * FROM tasmi_registrations WHERE schedule_id = ' . $scheduleId
+            . ' AND student_id = ' . (int)$student['student_id']
+        )->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($reg);
+        $this->assertSame($evaluatorId, (int)$reg['evaluator_id']);
+        $this->assertSame(29, (int)$reg['juz']);
+    }
+
+    public function testAdminUpdatesAndDeletesEvaluator(): void
+    {
+        [$scheduleId] = $this->createExamSchedule(null, 5);
+        $teacherId = (int)$this->db->query(
+            "SELECT t.id FROM teachers t JOIN users u ON u.id = t.user_id WHERE u.is_active = 1 LIMIT 1"
+        )->fetchColumn();
+        $repo = new TasmiRepository($this->db);
+        $evaluatorId = $repo->createOrUpdateEvaluator($scheduleId, $teacherId, 1);
+
+        $this->dispatch('POST', '/admin/tasmi/evaluator/' . $evaluatorId, ['quota' => 7]);
+        $this->assertSame(7, (int)$this->db->query(
+            'SELECT quota FROM tasmi_schedule_evaluators WHERE id = ' . $evaluatorId
+        )->fetchColumn());
+
+        $this->dispatch('POST', '/admin/tasmi/evaluator/' . $evaluatorId . '/delete');
+        $this->assertSame(0, (int)$this->db->query(
+            'SELECT COUNT(*) FROM tasmi_schedule_evaluators WHERE id = ' . $evaluatorId
+        )->fetchColumn());
+    }
+
     private function lastScheduleId(): int
     {
         return (int)end($this->createdSchedules);

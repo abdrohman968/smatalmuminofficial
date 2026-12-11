@@ -273,7 +273,9 @@ if ($floatingExam === null && !empty($upcoming)) {
                             <?php if (!empty($sc['class_name'])): ?>
                                 &middot; <?= htmlspecialchars((string)$sc['class_name'], ENT_QUOTES, 'UTF-8') ?>
                             <?php endif; ?>
-                            <?php if (!empty($sc['examiner_name'])): ?>
+                            <?php if (!empty($sc['evaluator_names'])): ?>
+                                &middot; Penilai: <?= htmlspecialchars((string)$sc['evaluator_names'], ENT_QUOTES, 'UTF-8') ?>
+                            <?php elseif (!empty($sc['examiner_name'])): ?>
                                 &middot; Penilai: <?= htmlspecialchars((string)$sc['examiner_name'], ENT_QUOTES, 'UTF-8') ?>
                             <?php endif; ?>
                         </span>
