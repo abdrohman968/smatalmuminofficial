@@ -67,15 +67,15 @@ main#main {
 }
 
 ::view-transition-old(site-content) {
-    animation: siteContentOut 90ms ease-out both;
+    animation: siteContentOut 110ms ease-out both;
 }
 
 ::view-transition-new(site-content) {
-    animation: siteContentIn 160ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation: siteContentIn 140ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
 @keyframes siteContentIn {
-    from { transform: translateY(8px); opacity: 0; }
+    from { transform: translateY(4px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
 
@@ -84,10 +84,10 @@ main#main {
     to { opacity: 0; }
 }
 
+/* Root swap instan (latar seragam) agar tidak ada kedip halaman penuh. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-    animation-duration: 120ms;
-    animation-timing-function: ease-out;
+    animation: none !important;
 }
 
 /* Fallback untuk peramban tanpa View Transitions. */

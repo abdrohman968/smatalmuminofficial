@@ -181,7 +181,7 @@ $isActive = static function (array $item) use ($active, $currentPath): bool {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/site.css?v=20261211a">
+    <link rel="stylesheet" href="/assets/css/site.css?v=20261211b">
     <?php
     // Warna tema dari Pengaturan diterapkan ke situs publik: override skala
     // --forest-* yang menjadi warna brand situs. Default situs (#07543C)
@@ -459,7 +459,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js?v=20261209a"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211a" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211b" defer></script>
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261209b" defer></script>
 <?= $scripts ?? '' ?>
 </body>

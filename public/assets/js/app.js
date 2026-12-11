@@ -66,8 +66,8 @@
         // pagehide, jadi bar tidak boleh berputar selamanya.
         progressWatchdog = setTimeout(stopProgress, 10000);
 
-        // Tunda 140ms: navigasi yang sudah siap dari prefetch selesai lebih
-        // cepat dari itu, sehingga bar tidak sempat berkedip.
+        // Tunda 180ms: navigasi yang sudah siap (prerender/prefetch) selesai
+        // lebih cepat dari itu, sehingga bar tidak sempat berkedip.
         progressShowTimer = setTimeout(function () {
             bar.classList.add('is-active');
             bar.style.transform = 'scaleX(0.08)';
@@ -78,7 +78,7 @@
                     bar.style.transform = 'scaleX(' + (current + (0.9 - current) * 0.12).toFixed(3) + ')';
                 }
             }, 180);
-        }, 140);
+        }, 180);
     }
 
     function stopProgress() {

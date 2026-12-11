@@ -75,12 +75,12 @@ $examMode = !empty($examMode);
     </style>
     <script type="speculationrules" nonce="<?= \App\Core\Csp::nonce() ?>">
     {
-        "prefetch": [{
+        "prerender": [{
             "where": {
                 "and": [
                     { "href_matches": "/*" },
                     { "not": { "href_matches": ["/logout*", "/*/template*", "/*/ekspor*", "/*/export*", "/*/download*", "/*/cetak*", "/*/print*", "/student/exam/*", "/student/notifikasi*"] } },
-                    { "not": { "selector_matches": "[download], [data-no-prefetch]" } }
+                    { "not": { "selector_matches": "[download], [data-no-prefetch], [data-no-prerender]" } }
                 ]
             },
             "eagerness": "moderate"
@@ -90,7 +90,7 @@ $examMode = !empty($examMode);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261211a">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261211b">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -266,7 +266,7 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211a"></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211b"></script>
 <script nonce="<?= \App\Core\Csp::nonce() ?>">
 // Halaman terautentikasi boleh di-cache privat (prefetch Speculation Rules),
 // tetapi tombol kembali harus tetap divalidasi ulang ke server: setelah
