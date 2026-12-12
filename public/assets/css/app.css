@@ -565,7 +565,12 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     margin-left: auto;
     width: 16px;
     height: 16px;
-    color: rgba(255,255,255,.55);
+    color: rgba(255,255,255,.88);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     transition: transform .2s ease;
 }
 .nav-toggle .nav-badge { margin-left: auto; }
