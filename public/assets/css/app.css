@@ -163,24 +163,18 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, "SFMono-Regular", Menlo
     stroke-linejoin: round;
 }
 
-/* Ikon sidebar: glyph 20px di dalam kotak berwarna per menu (latar sidebar gradasi gelap) */
+/* Ikon sidebar: polos di atas gradasi (tanpa kotak), ukuran terukur */
 .nav-item .nav-icon {
     width: 20px;
     height: 20px;
-    padding: 5px;
-    box-sizing: content-box;
-    border-radius: 9px;
     color: var(--nav-ink, var(--brand-700));
-    background: var(--nav-tint, #eef4f0);
+    background: none;
 }
 .nav-subitem .nav-sub-icon {
     width: 17px;
     height: 17px;
-    padding: 4px;
-    box-sizing: content-box;
-    border-radius: 8px;
-    color: var(--nav-ink, var(--ink-500));
-    background: var(--nav-tint, #f4f7f5);
+    color: rgba(255,255,255,.78);
+    background: none;
 }
 
 .ico-sm { width: 16px; height: 16px; }
@@ -554,17 +548,17 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 }
 .nav-item.active .nav-icon { color: #fff; }
 .nav-item .nav-icon { color: var(--nav-ink, var(--ink-500)); }
-.nav-item:hover .nav-icon { color: var(--nav-ink, var(--brand-900)); }
+.nav-item:hover .nav-icon { color: #fff; }
 .nav-item.active:hover .nav-icon { color: #fff; }
-.nav-item.active .nav-icon { background: rgba(255,255,255,.22); color: #fff; }
+.nav-item.active .nav-icon { color: #fff; background: none; }
 
-/* Warna kotak ikon per grup menu utama */
-.sidebar-nav > .nav-item:first-of-type { --nav-tint: #e8efff; --nav-ink: #2f5fe0; }
-.nav-group:nth-of-type(1) { --nav-tint: #f3e8ff; --nav-ink: #7e22ce; }
-.nav-group:nth-of-type(2) { --nav-tint: #fef4e2; --nav-ink: #9a5204; }
-.nav-group:nth-of-type(3) { --nav-tint: #e3f7ee; --nav-ink: #047857; }
-.nav-group:nth-of-type(4) { --nav-tint: #fff1f2; --nav-ink: #be123c; }
-.nav-group:nth-of-type(5) { --nav-tint: #eef2f7; --nav-ink: #475569; }
+/* Warna ikon per grup menu utama (saat grup terbuka/terkini) */
+.sidebar-nav > .nav-item:first-of-type { --nav-ink: #93c5fd; }
+.nav-group:nth-of-type(1) { --nav-ink: #d8b4fe; }
+.nav-group:nth-of-type(2) { --nav-ink: #fcd34d; }
+.nav-group:nth-of-type(3) { --nav-ink: #6ee7b7; }
+.nav-group:nth-of-type(4) { --nav-ink: #fda4af; }
+.nav-group:nth-of-type(5) { --nav-ink: #cbd5e1; }
 
 .nav-toggle { position: relative; }
 .nav-toggle .nav-chevron {
@@ -590,7 +584,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 }
 .nav-group.open > .nav-toggle .nav-chevron { transform: rotate(180deg); }
 .nav-group.current > .nav-toggle { color: #fff; background: rgba(255,255,255,.10); }
-.nav-group.current > .nav-toggle .nav-icon { color: #fff; background: var(--nav-ink, var(--brand-900)); }
+.nav-group.current > .nav-toggle .nav-icon { color: #fff; background: none; }
 
 .nav-sub {
     display: none;
@@ -619,9 +613,9 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     transition: color .15s;
 }
 .nav-subitem:hover { color: #fff; background: rgba(255,255,255,.10); }
-.nav-subitem:hover .nav-sub-icon { color: var(--nav-ink, var(--brand-700)); }
+.nav-subitem:hover .nav-sub-icon { color: #fff; }
 .nav-subitem.active { color: #fff; font-weight: 700; background: rgba(255,255,255,.14); }
-.nav-subitem.active .nav-sub-icon { color: #fff; background: var(--nav-ink, var(--brand-700)); }
+.nav-subitem.active .nav-sub-icon { color: #fff; background: none; }
 
 /* Label sub-bagian di dalam folder (selalu terbuka, tanpa dropdown) */
 .nav-subhead {
