@@ -63,8 +63,8 @@ $statusLabel = static function (string $status): string {
     .content-stat-grid {
         display: flex;
         flex-wrap: nowrap;
-        gap: 10px;
-        margin-bottom: 16px;
+        gap: 12px;
+        margin-bottom: 18px;
         overflow-x: auto;
         scrollbar-width: none;
     }
@@ -73,14 +73,14 @@ $statusLabel = static function (string $status): string {
         background: #f8faf9;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
-        padding: 12px 14px;
+        padding: 16px 16px 14px;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
         box-shadow: none;
         flex: 1 1 0;
         min-width: 150px;
-        min-height: 56px;
+        min-height: 84px;
         cursor: default;
     }
     .content-stat-card:nth-child(1){ background:#f4f8ff; border-color:#dbe7ff; }
@@ -90,26 +90,26 @@ $statusLabel = static function (string $status): string {
     .content-stat-card:nth-child(5){ background:#f8f5ff; border-color:#e5d9fb; }
     .content-stat-card:nth-child(6){ background:#f2fafd; border-color:#d6ebf5; }
     .content-stat-icon {
-        width: 34px;
-        height: 34px;
-        border-radius: 9px;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .content-stat-icon svg { width: 18px; height: 18px; stroke-width: 1.8; }
-    .content-stat-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; flex-wrap: nowrap; }
+    .content-stat-icon svg { width: 20px; height: 20px; stroke-width: 1.8; }
+    .content-stat-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex-wrap: wrap; }
     .content-stat-label {
         font-size: 12.5px;
         font-weight: 500;
         color: var(--ink-500);
-        display: inline;
-        line-height: 1.2;
-        white-space: nowrap;
+        display: block;
+        line-height: 1.3;
+        white-space: normal;
     }
     .content-stat-val {
-        font-size: 19px;
+        font-size: 22px;
         font-weight: 700;
         color: var(--ink-900);
         line-height: 1.1;
