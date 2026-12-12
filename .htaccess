@@ -33,6 +33,11 @@
     <FilesMatch "\.(?:js|css)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
+    # Service worker harus selalu divalidasi ulang: versi cache yang tertahan
+    # membuat perbaikan navigasi tidak sampai ke pengunjung lama.
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
 </IfModule>
 
 # Batas unggah untuk import soal. PHP-FPM/hosting bisa menimpa nilai ini;
