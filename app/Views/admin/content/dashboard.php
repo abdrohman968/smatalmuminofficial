@@ -63,8 +63,8 @@ $statusLabel = static function (string $status): string {
     .content-stat-grid {
         display: flex;
         flex-wrap: nowrap;
-        gap: 8px;
-        margin-bottom: 14px;
+        gap: 10px;
+        margin-bottom: 16px;
         overflow-x: auto;
         scrollbar-width: none;
     }
@@ -73,14 +73,14 @@ $statusLabel = static function (string $status): string {
         background: #f8faf9;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
-        padding: 7px 10px;
+        padding: 12px 14px;
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         box-shadow: none;
         flex: 1 1 0;
         min-width: 150px;
-        min-height: 44px;
+        min-height: 56px;
         cursor: default;
     }
     .content-stat-card:nth-child(1){ background:#f4f8ff; border-color:#dbe7ff; }
@@ -90,18 +90,18 @@ $statusLabel = static function (string $status): string {
     .content-stat-card:nth-child(5){ background:#f8f5ff; border-color:#e5d9fb; }
     .content-stat-card:nth-child(6){ background:#f2fafd; border-color:#d6ebf5; }
     .content-stat-icon {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .content-stat-icon svg { width: 16px; height: 16px; stroke-width: 1.8; }
-    .content-stat-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; }
+    .content-stat-icon svg { width: 18px; height: 18px; stroke-width: 1.8; }
+    .content-stat-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; flex-wrap: nowrap; }
     .content-stat-label {
-        font-size: 12px;
+        font-size: 12.5px;
         font-weight: 500;
         color: var(--ink-500);
         display: inline;
@@ -109,7 +109,7 @@ $statusLabel = static function (string $status): string {
         white-space: nowrap;
     }
     .content-stat-val {
-        font-size: 17px;
+        font-size: 19px;
         font-weight: 700;
         color: var(--ink-900);
         line-height: 1.1;
