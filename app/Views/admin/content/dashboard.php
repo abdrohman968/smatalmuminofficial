@@ -232,7 +232,7 @@ $statusLabel = static function (string $status): string {
             <a href="/admin/konten/posts" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">Semua</a>
         </div>
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" data-stack>
                 <thead>
                     <tr>
                         <th>JUDUL KONTEN</th>
@@ -249,7 +249,7 @@ $statusLabel = static function (string $status): string {
                     <?php else: ?>
                         <?php foreach ($recentPosts as $post): ?>
                             <tr>
-                                <td>
+                                <td class="stack-lead" data-label="Judul Konten">
                                     <a href="/admin/konten/posts/<?= (int)$post['id'] ?>/edit" style="font-weight:600;color:var(--ink-900);text-decoration:none;display:block;margin-bottom:3px;">
                                         <?= $e((string)$post['title']) ?>
                                     </a>
@@ -259,7 +259,7 @@ $statusLabel = static function (string $status): string {
                                         <span><?= $fmtDate((string)$post['updated_at']) ?></span>
                                     </div>
                                 </td>
-                                <td style="text-align:center;">
+                                <td data-label="Status" style="text-align:center;">
                                     <span class="badge <?= $statusBadge((string)$post['status']) ?>">
                                         <?= $e($statusLabel((string)$post['status'])) ?>
                                     </span>
@@ -282,7 +282,7 @@ $statusLabel = static function (string $status): string {
             <a href="/admin/konten/pesan" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">Semua</a>
         </div>
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" data-stack>
                 <thead>
                     <tr>
                         <th>PENGIRIM &amp; SUBJEK</th>
@@ -299,7 +299,7 @@ $statusLabel = static function (string $status): string {
                     <?php else: ?>
                         <?php foreach ($recentMessages as $message): ?>
                             <tr>
-                                <td>
+                                <td class="stack-lead" data-label="Pengirim &amp; Subjek">
                                     <a href="/admin/konten/pesan/<?= (int)$message['id'] ?>" style="font-weight:600;color:var(--ink-900);text-decoration:none;display:block;margin-bottom:3px;">
                                         <?= $e((string)$message['subject']) ?>
                                     </a>
@@ -309,7 +309,7 @@ $statusLabel = static function (string $status): string {
                                         <span><?= $fmtDate((string)$message['created_at']) ?></span>
                                     </div>
                                 </td>
-                                <td style="text-align:center;">
+                                <td data-label="Status" style="text-align:center;">
                                     <span class="badge <?= (string)$message['status'] === 'new' ? 'badge-danger' : 'badge-neutral' ?>">
                                         <?= (string)$message['status'] === 'new' ? 'Baru' : 'Dibaca' ?>
                                     </span>

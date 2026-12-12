@@ -50,7 +50,7 @@ $formatLocal = static function (?string $value): string {
         </div>
 
         <div class="table-responsive">
-            <table>
+            <table data-stack>
                 <thead>
                     <tr>
                         <th style="width:60px;">ID</th>
@@ -77,23 +77,23 @@ $formatLocal = static function (?string $value): string {
                     <?php else: ?>
                         <?php foreach ($tokens as $token): ?>
                             <tr>
-                                <td><span class="row-index">#<?= (int)$token['id'] ?></span></td>
-                                <td>
+                                <td class="is-index" data-label="ID"><span class="row-index">#<?= (int)$token['id'] ?></span></td>
+                                <td class="stack-lead" data-label="Hash Token">
                                     <code class="mono" style="font-size:11.5px;background:#f4f6f7;padding:3px 7px;border-radius:7px;color:var(--ink-700);" title="<?= htmlspecialchars((string)$token['token_hash'], ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars(mb_substr((string)$token['token_hash'], 0, 16), ENT_QUOTES, 'UTF-8') ?>…
                                     </code>
                                     <div class="cell-sub">Oleh <?= htmlspecialchars((string)$token['creator_name'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars($formatLocal((string)$token['created_at']), ENT_QUOTES, 'UTF-8') ?></div>
                                 </td>
-                                <td class="cell-muted">
+                                <td class="cell-muted" data-label="Masa Berlaku">
                                     <?= $token['expires_at'] ? htmlspecialchars($formatLocal((string)$token['expires_at']), ENT_QUOTES, 'UTF-8') : 'Tidak terbatas' ?>
                                 </td>
-                                <td>
+                                <td data-label="Pemakaian">
                                     <strong><?= (int)$token['usage_count'] ?></strong>
                                     <?php if ($token['usage_limit'] !== null): ?>
                                         <span class="cell-muted">/ <?= (int)$token['usage_limit'] ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td>
+                                <td data-label="Status">
                                     <?php if ($token['status'] === 'active'): ?>
                                         <span class="badge badge-success">Aktif</span>
                                     <?php elseif ($token['status'] === 'revoked'): ?>
@@ -102,7 +102,7 @@ $formatLocal = static function (?string $value): string {
                                         <span class="badge badge-warning">Kedaluwarsa</span>
                                     <?php endif; ?>
                                 </td>
-                                <td>
+                                <td class="stack-actions" data-label="Aksi">
                                     <div class="row-actions">
                                         <?php if ($token['status'] === 'active'): ?>
                                             <form method="post" action="/admin/exams/<?= (int)$exam['id'] ?>/tokens/<?= (int)$token['id'] ?>/revoke" style="margin:0;display:inline;" data-confirm="Cabut token ini? Peserta tidak dapat menggunakannya lagi." data-confirm-title="Cabut Token?" data-confirm-ok="Ya, Cabut">

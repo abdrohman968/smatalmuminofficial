@@ -29,7 +29,7 @@ $success = (string)($success ?? '');
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width:60px;">NO</th>
@@ -43,12 +43,12 @@ $success = (string)($success ?? '');
             <tbody>
                 <?php foreach ($credentials as $index => $row): ?>
                     <tr>
-                        <td><span class="row-index"><?= $index + 1 ?></span></td>
-                        <td><strong><?= htmlspecialchars((string)($row['nip'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong></td>
-                        <td><?= htmlspecialchars((string)($row['nama'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                        <td><code class="mono" style="font-size:12.5px;"><?= htmlspecialchars((string)($row['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></code></td>
-                        <td><code class="mono" style="font-size:12.5px;font-weight:700;"><?= htmlspecialchars((string)($row['password'] ?? ''), ENT_QUOTES, 'UTF-8') ?></code></td>
-                        <td>
+                        <td class="is-index" data-label="NO"><span class="row-index"><?= $index + 1 ?></span></td>
+                        <td data-label="NIP"><strong><?= htmlspecialchars((string)($row['nip'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                        <td class="stack-lead" data-label="Nama Lengkap"><?= htmlspecialchars((string)($row['nama'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td data-label="Username"><code class="mono" style="font-size:12.5px;"><?= htmlspecialchars((string)($row['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></code></td>
+                        <td data-label="Password"><code class="mono" style="font-size:12.5px;font-weight:700;"><?= htmlspecialchars((string)($row['password'] ?? ''), ENT_QUOTES, 'UTF-8') ?></code></td>
+                        <td data-label="Sumber">
                             <?php if (($row['source'] ?? '') === 'generated'): ?>
                                 <span class="badge badge-success">Dibuat sistem</span>
                             <?php else: ?>

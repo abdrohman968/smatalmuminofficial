@@ -63,7 +63,7 @@ $statusLabels = [
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width:48px;">NO</th>
@@ -109,12 +109,12 @@ $statusLabels = [
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                         ?>
                         <tr>
-                            <td><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
-                            <td>
+                            <td class="is-index" data-label="NO"><span class="row-index"><?= $pageBase + $idx + 1 ?></span></td>
+                            <td data-label="Waktu">
                                 <span class="cell-title"><?= $e(date('d/m/Y', strtotime((string)$schedule['scheduled_at']))) ?></span>
                                 <span class="cell-muted" style="display:block;font-size:12px;"><?= $e(date('H:i', strtotime((string)$schedule['scheduled_at']))) ?> WIB</span>
                             </td>
-                            <td>
+                            <td class="stack-lead" data-label="Judul">
                                 <a href="/admin/tasmi/jadwal/<?= (int)$schedule['id'] ?>" class="cell-title" style="text-decoration:none;">
                                     <?= $e($schedule['title']) ?>
                                 </a>
@@ -125,9 +125,9 @@ $statusLabels = [
                                     <?php endif; ?>
                                 </span>
                             </td>
-                            <td><span class="cell-muted"><?= $e($typeLabels[$schedule['type']] ?? $schedule['type']) ?></span></td>
-                            <td class="cell-muted"><?= $e($schedule['class_name'] ?? 'Semua kelas') ?></td>
-                            <td class="cell-muted">
+                            <td data-label="Jenis"><span class="cell-muted"><?= $e($typeLabels[$schedule['type']] ?? $schedule['type']) ?></span></td>
+                            <td class="cell-muted" data-label="Kelas"><?= $e($schedule['class_name'] ?? 'Semua kelas') ?></td>
+                            <td class="cell-muted" data-label="Penilai">
                                 <?php
                                 $evaluatorNames = trim((string)($schedule['evaluator_names'] ?? ''));
                                 if ($evaluatorNames === '') {
@@ -142,11 +142,11 @@ $statusLabels = [
                                 }
                                 ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td data-label="Hasil" style="text-align:center;">
                                 <span class="badge badge-neutral"><?= (int)$schedule['records_count'] ?> setoran</span>
                             </td>
-                            <td><span class="badge" style="<?= $e($statusStyle) ?>"><?= $e($statusLabel) ?></span></td>
-                            <td style="text-align:center;">
+                            <td data-label="Status"><span class="badge" style="<?= $e($statusStyle) ?>"><?= $e($statusLabel) ?></span></td>
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <div class="menu-wrap">
                                     <button type="button" class="icon-link" aria-label="Menu aksi jadwal" data-action="toggleRowMenu">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>

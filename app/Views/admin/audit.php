@@ -73,7 +73,7 @@ $query = static function (int $p) use ($f): string {
     <?php if ($logs === []): ?>
         <p style="color:var(--muted);">Tidak ada entri log yang cocok dengan filter.</p>
     <?php else: ?>
-        <table class="table" style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+        <table class="table" data-stack style="width:100%;border-collapse:collapse;font-size:0.85rem;">
             <thead>
                 <tr style="text-align:left;border-bottom:2px solid var(--border, #ddd);">
                     <th style="padding:8px 10px;">Waktu (Asia/Jakarta)</th>
@@ -96,8 +96,8 @@ $query = static function (int $p) use ($f): string {
                     }
                     ?>
                     <tr style="border-bottom:1px solid var(--border, #eee);">
-                        <td style="padding:8px 10px;white-space:nowrap;"><?= $e((string)$log['created_at']) ?></td>
-                        <td style="padding:8px 10px;">
+                        <td data-label="Waktu" style="padding:8px 10px;white-space:nowrap;"><?= $e((string)$log['created_at']) ?></td>
+                        <td class="stack-lead" data-label="Pengguna" style="padding:8px 10px;">
                             <?php if (!empty($log['username'])): ?>
                                 <?= $e((string)$log['username']) ?>
                                 <span style="color:var(--muted);">(<?= $e((string)($log['role'] ?? '')) ?>)</span>
@@ -105,14 +105,14 @@ $query = static function (int $p) use ($f): string {
                                 <span style="color:var(--muted);">— (ID <?= (int)$log['user_id'] ?>)</span>
                             <?php endif; ?>
                         </td>
-                        <td style="padding:8px 10px;"><code><?= $e((string)$log['action']) ?></code></td>
-                        <td style="padding:8px 10px;">
+                        <td data-label="Aksi" style="padding:8px 10px;"><code><?= $e((string)$log['action']) ?></code></td>
+                        <td data-label="Objek" style="padding:8px 10px;">
                             <?= $log['entity_type'] !== null
                                 ? $e((string)$log['entity_type']) . ($log['entity_id'] !== null ? ' #' . (int)$log['entity_id'] : '')
                                 : '<span style="color:var(--muted);">—</span>' ?>
                         </td>
-                        <td style="padding:8px 10px;white-space:nowrap;"><?= $log['ip_address'] !== null ? $e((string)$log['ip_address']) : '—' ?></td>
-                        <td style="padding:8px 10px;">
+                        <td data-label="IP" style="padding:8px 10px;white-space:nowrap;"><?= $log['ip_address'] !== null ? $e((string)$log['ip_address']) : '—' ?></td>
+                        <td data-label="Detail" style="padding:8px 10px;">
                             <?php if ($details !== null): ?>
                                 <details>
                                     <summary style="cursor:pointer;">lihat</summary>

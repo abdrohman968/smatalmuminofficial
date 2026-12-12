@@ -85,7 +85,7 @@ ob_start();
 
 <div class="table-card">
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table" data-stack>
             <thead>
                 <tr>
                     <th style="width: 44px;"><input type="checkbox" id="checkAll" aria-label="Pilih semua baris"></th>
@@ -134,18 +134,18 @@ ob_start();
                         $checkable = $hasSession && in_array($status, ['in_progress', 'submitted', 'expired', 'cancelled'], true);
                         ?>
                         <tr>
-                            <td>
+                            <td class="stack-select" data-label="Pilih">
                                 <?php if ($checkable): ?>
                                     <input type="checkbox" class="row-check" value="<?= $sessionId ?>" aria-label="Pilih <?= $studentNameEsc ?>">
                                 <?php else: ?>
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td class="stack-lead" data-label="Nama Siswa">
                                 <span class="cell-title"><?= htmlspecialchars((string)$r['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                 <span class="cell-sub"><?= htmlspecialchars((string)($r['nisn'] ?? $r['student_number'] ?? '-'), ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars((string)($r['class_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
                             </td>
-                            <td>
+                            <td data-label="Status">
                                 <?php if ($isOnline): ?>
                                     <span class="badge badge-success"><span class="status-dot"></span> ONLINE</span>
                                 <?php elseif ($status === 'in_progress'): ?>
@@ -160,7 +160,7 @@ ob_start();
                                     <span class="badge badge-neutral"><span class="status-dot status-offline"></span> OFFLINE</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Progres">
                                 <?php if ($hasSession && $totalQ > 0): ?>
                                     <?php $pct = min(100, (int)round(($answered / $totalQ) * 100)); ?>
                                     <div style="font-size:12.5px;font-weight:700;color:var(--ink-700);"><?= $answered ?> / <?= $totalQ ?> soal</div>
@@ -169,7 +169,7 @@ ob_start();
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Sisa Waktu">
                                 <?php if (!empty($r['exam_title'])): ?>
                                     <div style="font-size:13px;font-weight:600;color:var(--ink-700);"><?= htmlspecialchars((string)$r['exam_title'], ENT_QUOTES, 'UTF-8') ?></div>
                                     <?php $remaining = (int)($r['remaining_seconds'] ?? 0); ?>
@@ -184,7 +184,7 @@ ob_start();
                                     <span class="cell-muted">-</span>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-label="Pelanggaran">
                                 <?php if (!$hasSession): ?>
                                     <span class="cell-muted">-</span>
                                 <?php elseif ($warnings > 0): ?>
@@ -195,7 +195,7 @@ ob_start();
                                     <span class="badge badge-success">Aman</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align:center;">
+                            <td class="stack-actions" data-label="Aksi" style="text-align:center;">
                                 <?php if ($hasSession): ?>
                                     <div class="menu-wrap">
                                         <button type="button" class="icon-link" aria-label="Menu aksi" data-action="toggleRowMenu">

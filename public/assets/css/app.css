@@ -4782,26 +4782,29 @@ table.data-table thead th,
         position: relative;
         display: block;
         width: auto;
-        min-height: 21px;
-        padding: 4px 0 4px 38%;
+        min-height: 24px;
+        padding: 5px 0 5px 36%;
         border: 0;
         text-align: right;
+        font-size: 13px;
+        line-height: 1.45;
         overflow-wrap: anywhere;
     }
     table[data-stack] tbody td::before {
         content: attr(data-label);
         position: absolute;
         left: 0;
-        top: 5px;
-        width: 34%;
+        top: 7px;
+        width: 32%;
         text-align: left;
-        font-size: 9.5px;
+        font-size: 10.5px;
         font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: rgba(255,255,255,.45);
-}
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--ink-500);
+    }
     table[data-stack] tbody td .cell-title { white-space: normal; }
+    table[data-stack] tbody td[style*="nowrap"] { white-space: normal !important; }
     table[data-stack] tbody td .cell-sub { margin-top: 1px; }
     table[data-stack] tbody td.is-index { display: none; }
     table[data-stack] tbody td.is-empty { display: none; }
