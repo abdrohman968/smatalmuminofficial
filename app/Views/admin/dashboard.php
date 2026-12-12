@@ -11,7 +11,6 @@ $statCards = [
     [
         'label' => 'Total Siswa',
         'value' => (int)$stats['students'],
-        'href' => '/admin/students',
         'icon' => 'users',
         'bg' => '#e8efff',
         'fg' => '#2f5fe0',
@@ -20,7 +19,6 @@ $statCards = [
     [
         'label' => 'Total Guru',
         'value' => (int)$stats['teachers'],
-        'href' => '/admin/teachers',
         'icon' => 'users',
         'bg' => '#e3f7ee',
         'fg' => '#047857',
@@ -29,7 +27,6 @@ $statCards = [
     [
         'label' => 'Pendaftar SPMB',
         'value' => (int)$stats['ppdb'],
-        'href' => '/admin/ppdb',
         'icon' => 'doc',
         'bg' => '#e3f7ee',
         'fg' => '#047857',
@@ -38,7 +35,6 @@ $statCards = [
     [
         'label' => 'Jadwal Aktif',
         'value' => (int)$stats['exams'],
-        'href' => '/admin/exams',
         'icon' => 'clock',
         'bg' => '#e8efff',
         'fg' => '#2f5fe0',
@@ -47,7 +43,6 @@ $statCards = [
     [
         'label' => 'Sesi Berlangsung',
         'value' => (int)$stats['ongoing'],
-        'href' => '/admin/monitoring',
         'icon' => 'pulse',
         'bg' => '#fef4e2',
         'fg' => '#9a5204',

@@ -63,8 +63,8 @@ $statusLabel = static function (string $status): string {
     .content-stat-grid {
         display: flex;
         flex-wrap: nowrap;
-        gap: 10px;
-        margin-bottom: 18px;
+        gap: 8px;
+        margin-bottom: 14px;
         overflow-x: auto;
         scrollbar-width: none;
     }
@@ -73,13 +73,15 @@ $statusLabel = static function (string $status): string {
         background: #f8faf9;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
-        padding: 10px 12px;
+        padding: 7px 10px;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         box-shadow: none;
         flex: 1 1 0;
         min-width: 150px;
+        min-height: 44px;
+        cursor: default;
     }
     .content-stat-card:nth-child(1){ background:#f4f8ff; border-color:#dbe7ff; }
     .content-stat-card:nth-child(2){ background:#f3fbf7; border-color:#d3ecdf; }
@@ -88,30 +90,32 @@ $statusLabel = static function (string $status): string {
     .content-stat-card:nth-child(5){ background:#f8f5ff; border-color:#e5d9fb; }
     .content-stat-card:nth-child(6){ background:#f2fafd; border-color:#d6ebf5; }
     .content-stat-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 9px;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .content-stat-icon svg { width: 18px; height: 18px; stroke-width: 1.8; }
-    .content-stat-info { flex: 1; min-width: 0; }
+    .content-stat-icon svg { width: 16px; height: 16px; stroke-width: 1.8; }
+    .content-stat-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; }
     .content-stat-label {
         font-size: 12px;
         font-weight: 500;
         color: var(--ink-500);
-        display: block;
-        line-height: 1.3;
+        display: inline;
+        line-height: 1.2;
+        white-space: nowrap;
     }
     .content-stat-val {
-        font-size: 20px;
+        font-size: 17px;
         font-weight: 700;
         color: var(--ink-900);
-        line-height: 1.2;
-        margin-top: 2px;
+        line-height: 1.1;
+        margin-top: 0;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
     .content-stat-sub { display: none; }
     .table-panel-header {
