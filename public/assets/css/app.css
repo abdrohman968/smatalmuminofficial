@@ -158,9 +158,29 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, "SFMono-Regular", Menlo
     flex: 0 0 auto;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.9;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+/* Ikon sidebar: glyph 24px di dalam kotak berwarna per menu */
+.nav-item .nav-icon {
+    width: 24px;
+    height: 24px;
+    padding: 6px;
+    box-sizing: content-box;
+    border-radius: 10px;
+    color: var(--nav-ink, var(--brand-700));
+    background: var(--nav-tint, #eef4f0);
+}
+.nav-subitem .nav-sub-icon {
+    width: 20px;
+    height: 20px;
+    padding: 4px;
+    box-sizing: content-box;
+    border-radius: 8px;
+    color: var(--nav-ink, var(--ink-500));
+    background: var(--nav-tint, #f4f7f5);
 }
 
 .ico-sm { width: 16px; height: 16px; }
@@ -512,10 +532,10 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 .nav-item {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     width: 100%;
-    padding: 9px 12px;
-    margin-bottom: 1px;
+    padding: 8px 12px;
+    margin-bottom: 2px;
     border: 0;
     border-radius: 10px;
     background: transparent;
@@ -533,9 +553,18 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     box-shadow: 0 6px 16px rgb(45 92 68 / 20%);
 }
 .nav-item.active .nav-icon { color: #fff; }
-.nav-item .nav-icon { color: var(--ink-500); }
-.nav-item:hover .nav-icon { color: var(--brand-900); }
+.nav-item .nav-icon { color: var(--nav-ink, var(--ink-500)); }
+.nav-item:hover .nav-icon { color: var(--nav-ink, var(--brand-900)); }
 .nav-item.active:hover .nav-icon { color: #fff; }
+.nav-item.active .nav-icon { background: rgba(255,255,255,.22); color: #fff; }
+
+/* Warna kotak ikon per grup menu utama */
+.sidebar-nav > .nav-item:first-of-type { --nav-tint: #e8efff; --nav-ink: #2f5fe0; }
+.nav-group:nth-of-type(1) { --nav-tint: #f3e8ff; --nav-ink: #7e22ce; }
+.nav-group:nth-of-type(2) { --nav-tint: #fef4e2; --nav-ink: #9a5204; }
+.nav-group:nth-of-type(3) { --nav-tint: #e3f7ee; --nav-ink: #047857; }
+.nav-group:nth-of-type(4) { --nav-tint: #fff1f2; --nav-ink: #be123c; }
+.nav-group:nth-of-type(5) { --nav-tint: #eef2f7; --nav-ink: #475569; }
 
 .nav-toggle { position: relative; }
 .nav-toggle .nav-chevron {
@@ -561,12 +590,12 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 }
 .nav-group.open > .nav-toggle .nav-chevron { transform: rotate(180deg); }
 .nav-group.current > .nav-toggle { color: var(--brand-900); background: #f6f9f7; }
-.nav-group.current > .nav-toggle .nav-icon { color: var(--brand-900); }
+.nav-group.current > .nav-toggle .nav-icon { color: #fff; background: var(--nav-ink, var(--brand-900)); }
 
 .nav-sub {
     display: none;
     padding: 1px 0 6px;
-    margin-left: 21px;
+    margin-left: 17px;
     border-left: 1px solid #eef1f3;
 }
 .nav-group.open > .nav-sub { display: block; }
@@ -575,9 +604,9 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     position: relative;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 7px 10px;
-    margin-left: 6px;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-left: 8px;
     border-radius: 8px;
     color: var(--ink-500);
     font-size: 13px;
@@ -586,15 +615,13 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     transition: color .15s, background .15s;
 }
 .nav-sub-icon {
-    width: 15px;
-    height: 15px;
-    color: var(--ink-400);
+    color: var(--nav-ink, var(--ink-400));
     transition: color .15s;
 }
 .nav-subitem:hover { color: var(--ink-900); background: #f7faf8; }
-.nav-subitem:hover .nav-sub-icon { color: var(--brand-700); }
+.nav-subitem:hover .nav-sub-icon { color: var(--nav-ink, var(--brand-700)); }
 .nav-subitem.active { color: var(--brand-900); font-weight: 700; background: #eef4f0; }
-.nav-subitem.active .nav-sub-icon { color: var(--brand-700); }
+.nav-subitem.active .nav-sub-icon { color: #fff; background: var(--nav-ink, var(--brand-700)); }
 
 /* Label sub-bagian di dalam folder (selalu terbuka, tanpa dropdown) */
 .nav-subhead {

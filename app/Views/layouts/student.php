@@ -90,7 +90,7 @@ $examMode = !empty($examMode);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261212c">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261212d">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -124,7 +124,8 @@ $examMode = !empty($examMode);
             font-size: 11.5px; font-weight: 700; color: #64748b; border: none; background: transparent; cursor: pointer;
             transition: all .18s ease;
         }
-        .student-bottom-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .student-bottom-item svg { width: 28px; height: 28px; padding: 6px; box-sizing: content-box; border-radius: 12px; background: rgba(47,138,99,.10); color: var(--brand-700); stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .student-bottom-item.active svg { background: rgba(255,255,255,.18); color: #fff; }
         .student-bottom-item.active { background: linear-gradient(135deg, var(--brand-700), var(--brand-500)); color: #fff; box-shadow: 0 6px 16px rgba(15,23,42,0.16); }
         .student-bottom-item.is-profile { color: #0f172a; }
         .student-bottom-item.is-profile.active { color: #ffffff; }

@@ -152,7 +152,7 @@ try {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=20261212c">
+    <link rel="stylesheet" href="/assets/css/app.css?v=20261212d">
     <style>
         :root {
             --brand-900: <?= $palette['900'] ?>;
@@ -195,7 +195,7 @@ try {
                 </button>
                 <div class="nav-sub">
                     <a href="/admin/konten" class="nav-subitem <?= $activeMenu === 'content' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
                         Ringkasan
                     </a>
                     <a href="/admin/konten/halaman" class="nav-subitem <?= $activeMenu === 'content_pages' ? 'active' : '' ?>">
@@ -231,13 +231,13 @@ try {
 
             <div class="nav-group <?= $ppdbActive ? 'current open' : '' ?>">
                 <button type="button" class="nav-item nav-toggle">
-                    <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+                    <svg class="nav-icon" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1.5"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>
                     PPDB / SPMB
                     <svg class="nav-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <div class="nav-sub">
                     <a href="/admin/ppdb/dashboard" class="nav-subitem <?= $activeMenu === 'ppdb_dashboard' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg>
                         Dashboard
                     </a>
                     <a href="/admin/ppdb" class="nav-subitem <?= $activeMenu === 'ppdb_pendaftar' ? 'active' : '' ?>">
@@ -302,7 +302,7 @@ try {
                         Bank Soal
                     </a>
                     <a href="/admin/exams" class="nav-subitem <?= $activeMenu === 'exams' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v3l2 1"/></svg>
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 13v3l2 1"/></svg>
                         Jadwal Ujian
                     </a>
                     <a href="/admin/monitoring" class="nav-subitem <?= $activeMenu === 'monitoring' ? 'active' : '' ?>">
@@ -337,7 +337,7 @@ try {
                         Setoran Tasmi
                     </a>
                     <a href="/admin/tasmi/jadwal" class="nav-subitem <?= $activeMenu === 'tasmi_jadwal' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
                         Jadwal &amp; Ujian
                     </a>
                     <a href="/admin/tasmi/laporan" class="nav-subitem <?= $activeMenu === 'tasmi_laporan' ? 'active' : '' ?>">
