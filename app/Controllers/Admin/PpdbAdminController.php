@@ -119,12 +119,21 @@ final class PpdbAdminController
         Auth::requireRole('admin');
 
         $page = max(1, (int)$request->input('page', 1));
+        $search = $request->input('search');
+        $status = $request->input('status');
 
-        $pagination = $this->registrants->paginate($page, 15);
+        $pagination = $this->registrants->paginate(
+            $page,
+            15,
+            $search ? (string)$search : null,
+            $status !== null && $status !== '' ? (string)$status : null
+        );
 
         Response::view('admin/ppdb/seleksi', [
             'title' => 'Seleksi & Kelulusan PPDB',
             'pagination' => $pagination,
+            'search' => (string)($search ?? ''),
+            'statusFilter' => $status !== null ? (string)$status : '',
             'csrf' => Csrf::token(),
         ]);
     }

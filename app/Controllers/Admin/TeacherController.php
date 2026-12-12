@@ -32,8 +32,9 @@ final class TeacherController
         $isActive = $request->input('status') !== null && $request->input('status') !== ''
             ? (int)$request->input('status')
             : null;
+        $subjectId = $request->input('subject_id') ? (int)$request->input('subject_id') : null;
 
-        $pagination = $this->teachers->paginate($page, 15, $search ? (string)$search : null, $isActive);
+        $pagination = $this->teachers->paginate($page, 15, $search ? (string)$search : null, $isActive, $subjectId);
 
         Response::view('admin/teachers/index', [
             'title' => 'Data Guru',
@@ -41,6 +42,7 @@ final class TeacherController
             'subjects' => $this->subjects->allActive(),
             'search' => (string)($search ?? ''),
             'statusFilter' => $isActive,
+            'subjectFilter' => $subjectId,
             'canRevealPassword' => Auth::role() === 'admin',
             'csrf' => Csrf::token(),
         ]);

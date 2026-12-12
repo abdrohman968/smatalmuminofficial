@@ -38,7 +38,11 @@ $isAdmin = (string)(\App\Core\Auth::user()['role'] ?? '') === 'admin';
 </div>
 
 <form method="get" action="/admin/subjects" class="filter-card" data-auto-filter>
-    <div class="filter-grid" style="grid-template-columns:repeat(3, minmax(180px, 1fr));">
+    <div class="filter-grid" style="grid-template-columns:minmax(240px,2fr) repeat(3, minmax(160px,1fr));">
+        <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="text" name="search" placeholder="Cari nama atau kode mapel..." aria-label="Cari mata pelajaran" value="<?= htmlspecialchars((string)($search ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+        </div>
         <select name="group" class="filter-select" aria-label="Filter grup kurikulum">
             <option value="">Semua Grup</option>
             <?php foreach ($groupLabels as $groupKey => $groupLabel): ?>

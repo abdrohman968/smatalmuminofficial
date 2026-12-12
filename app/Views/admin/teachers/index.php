@@ -33,11 +33,17 @@ $queryBase = '&search=' . urlencode($search) . '&status=' . urlencode((string)($
 </div>
 
 <form method="get" action="/admin/teachers" class="filter-card" data-auto-filter>
-    <div class="filter-grid" style="grid-template-columns:minmax(260px,2fr) minmax(160px,1fr);">
+    <div class="filter-grid" style="grid-template-columns:minmax(240px,2fr) minmax(180px,1fr) minmax(160px,1fr);">
         <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
             <input type="text" name="search" placeholder="Cari nama, NIP, atau username..." aria-label="Cari guru" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
         </div>
+        <select name="subject_id" class="filter-select" aria-label="Filter mata pelajaran yang diampu">
+            <option value="">Semua Mapel</option>
+            <?php foreach ($subjects ?? [] as $subj): ?>
+                <option value="<?= (int)$subj['id'] ?>" <?= (($subjectFilter ?? null) === (int)$subj['id']) ? 'selected' : '' ?>><?= htmlspecialchars((string)$subj['name'], ENT_QUOTES, 'UTF-8') ?></option>
+            <?php endforeach; ?>
+        </select>
         <select name="status" class="filter-select" aria-label="Status guru">
             <option value="">Semua Status</option>
             <option value="1" <?= $statusFilter === 1 ? 'selected' : '' ?>>Aktif</option>

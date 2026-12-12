@@ -31,7 +31,11 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
 </div>
 
 <form method="get" action="/admin/classes" class="filter-card" data-auto-filter>
-    <div class="filter-grid" style="grid-template-columns:minmax(240px,1fr);">
+    <div class="filter-grid" style="grid-template-columns:repeat(3, minmax(180px, 1fr));">
+        <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="text" name="search" placeholder="Cari nama kelas atau wali kelas..." aria-label="Cari kelas" value="<?= htmlspecialchars((string)($search ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+        </div>
         <select name="major_id" class="filter-select" aria-label="Filter jurusan">
             <option value="">Semua Jurusan</option>
             <?php foreach ($majors as $m): ?>
@@ -39,6 +43,11 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
                     <?= htmlspecialchars($m['name'], ENT_QUOTES, 'UTF-8') ?>
                 </option>
             <?php endforeach; ?>
+        </select>
+        <select name="status" class="filter-select" aria-label="Filter status kelas">
+            <option value="">Semua Status</option>
+            <option value="1" <?= ($statusFilter ?? null) === 1 ? 'selected' : '' ?>>Aktif</option>
+            <option value="0" <?= ($statusFilter ?? null) === 0 ? 'selected' : '' ?>>Nonaktif</option>
         </select>
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>

@@ -36,7 +36,7 @@ $query = static function (int $p) use ($f): string {
     </div>
 </div>
 
-<form method="get" action="/admin/audit" class="audit-filters settings-card" style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end;margin-bottom:18px;">
+<form method="get" action="/admin/audit" class="audit-filters settings-card" style="display:grid;gap:14px;grid-template-columns:repeat(4,minmax(160px,1fr));align-items:end;margin-bottom:18px;">
     <div class="field">
         <label class="field-label" for="action">Aksi (mis. settings_update)</label>
         <input type="text" id="action" name="action" class="form-control" value="<?= $e((string)($f['action'] ?? '')) ?>" maxlength="100">
@@ -51,6 +51,14 @@ $query = static function (int $p) use ($f): string {
                 </option>
             <?php endforeach; ?>
         </select>
+    </div>
+    <div class="field">
+        <label class="field-label" for="from">Dari tanggal</label>
+        <input type="date" id="from" name="from" class="form-control" value="<?= $e((string)($f['from'] ?? '')) ?>">
+    </div>
+    <div class="field">
+        <label class="field-label" for="to">Sampai tanggal</label>
+        <input type="date" id="to" name="to" class="form-control" value="<?= $e((string)($f['to'] ?? '')) ?>">
     </div>
 
     <div class="field" style="display:flex;gap:8px;">

@@ -30,11 +30,16 @@ $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
 </div>
 
 <form method="get" action="/admin/majors" class="filter-card" data-auto-filter>
-    <div class="filter-grid" style="grid-template-columns:minmax(240px,1fr);">
+    <div class="filter-grid" style="grid-template-columns:minmax(260px,2fr) minmax(160px,1fr);">
         <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
             <input type="text" name="search" placeholder="Masukkan nama jurusan..." aria-label="Cari nama jurusan" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
         </div>
+        <select name="status" class="filter-select" aria-label="Filter status jurusan">
+            <option value="">Semua Status</option>
+            <option value="1" <?= ($statusFilter ?? null) === 1 ? 'selected' : '' ?>>Aktif</option>
+            <option value="0" <?= ($statusFilter ?? null) === 0 ? 'selected' : '' ?>>Nonaktif</option>
+        </select>
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>

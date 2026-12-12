@@ -46,7 +46,7 @@ $exportQuery = ltrim($queryBase, '&');
 </div>
 
 <form method="get" action="/admin/tasmi/laporan" class="filter-card" data-auto-filter>
-    <div class="filter-grid">
+    <div class="filter-grid" style="grid-template-columns:minmax(200px,1fr) minmax(150px,1fr) minmax(150px,1fr);">
         <select name="class_id" class="filter-select" aria-label="Kelas">
             <option value="">Semua Kelas</option>
             <?php foreach ($classes as $class): ?>
@@ -54,7 +54,9 @@ $exportQuery = ltrim($queryBase, '&');
                     <?= $e($class['name']) ?>
                 </option>
             <?php endforeach; ?>
-        </select>">
+        </select>
+        <input type="date" name="from" class="filter-select" aria-label="Tanggal mulai" value="<?= $e((string)($filters['from'] ?? '')) ?>">
+        <input type="date" name="to" class="filter-select" aria-label="Tanggal akhir" value="<?= $e((string)($filters['to'] ?? '')) ?>">
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>

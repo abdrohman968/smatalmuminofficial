@@ -12,7 +12,7 @@ final class TeacherRepository
 {
     public function __construct(private PDO $db) {}
 
-    public function paginate(int $page = 1, int $perPage = 15, ?string $search = null, ?int $isActive = null): array
+    public function paginate(int $page = 1, int $perPage = 15, ?string $search = null, ?int $isActive = null, ?int $subjectId = null): array
     {
         $offset = max(0, ($page - 1) * $perPage);
         $where = ["u.role = 'teacher'"];
@@ -30,6 +30,11 @@ final class TeacherRepository
         if ($isActive !== null) {
             $where[] = 'u.is_active = ?';
             $params[] = $isActive;
+        }
+
+        if ($subjectId !== null && $subjectId > 0) {
+            $where[] = 'EXISTS (SELECT 1 FROM teacher_subjects tsf WHERE tsf.teacher_id = t.id AND tsf.subject_id = ?)';
+            $params[] = $subjectId;
         }
 
         $whereClause = 'WHERE ' . implode(' AND ', $where);

@@ -4,9 +4,12 @@ ob_start();
  * Seleksi & Kelulusan PPDB: penetapan hasil penerimaan.
  *
  * @var array $pagination
+ * @var string $search
+ * @var string $statusFilter
  * @var string $csrf
  */
 $pageBase = ($pagination['page'] - 1) * $pagination['per_page'];
+$queryBase = '&search=' . urlencode((string)($search ?? '')) . '&status=' . urlencode((string)($statusFilter ?? ''));
 $statusBadge = [
     'pending' => ['Menunggu', 'background:#fef4e2;color:#9a5204;border-color:#f5deb8;'],
     'verified' => ['Terverifikasi', 'background:#e8efff;color:#2f5fe0;border-color:#c3d2fb;'],
@@ -29,6 +32,23 @@ $statusBadge = [
         <a href="/admin/ppdb/verifikasi" class="btn btn-secondary">Kembali ke Verifikasi</a>
     </div>
 </div>
+
+<form method="get" action="/admin/ppdb/seleksi" class="filter-card" data-auto-filter>
+    <div class="filter-grid" style="grid-template-columns:minmax(260px,2fr) minmax(160px,1fr);">
+        <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input type="text" name="search" placeholder="Cari nama, nomor, atau NISN..." aria-label="Cari pendaftar" value="<?= htmlspecialchars((string)($search ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+        </div>
+        <select name="status" class="filter-select" aria-label="Filter status seleksi">
+            <option value="">Semua Status</option>
+            <option value="verified" <?= ($statusFilter ?? '') === 'verified' ? 'selected' : '' ?>>Terverifikasi</option>
+            <option value="accepted" <?= ($statusFilter ?? '') === 'accepted' ? 'selected' : '' ?>>Diterima</option>
+            <option value="rejected" <?= ($statusFilter ?? '') === 'rejected' ? 'selected' : '' ?>>Ditolak</option>
+            <option value="pending" <?= ($statusFilter ?? '') === 'pending' ? 'selected' : '' ?>>Menunggu</option>
+        </select>
+        <button type="submit" class="sr-only">Terapkan filter</button>
+    </div>
+</form>
 
 <div class="table-card">
     <div class="table-responsive">
@@ -100,11 +120,11 @@ $statusBadge = [
         <div class="table-footer">
             <span class="muted">Menampilkan <strong><?= $pageBase + 1 ?></strong>-<strong><?= min($pagination['total'], $pagination['page'] * $pagination['per_page']) ?></strong> dari <strong><?= $pagination['total'] ?></strong> pendaftar</span>
             <div class="pagination-links">
-                <?php if ($pagination['page'] > 1): ?><a href="?page=<?= $pagination['page'] - 1 ?>" class="page-link">&laquo;</a><?php endif; ?>
+                <?php if ($pagination['page'] > 1): ?><a href="?page=<?= $pagination['page'] - 1 ?><?= $queryBase ?>" class="page-link">&laquo;</a><?php endif; ?>
                 <?php for ($p = 1; $p <= $pagination['total_pages']; $p++): ?>
-                    <a href="?page=<?= $p ?>" class="page-link <?= $p === $pagination['page'] ? 'active' : '' ?>"><?= $p ?></a>
+                    <a href="?page=<?= $p ?><?= $queryBase ?>" class="page-link <?= $p === $pagination['page'] ? 'active' : '' ?>"><?= $p ?></a>
                 <?php endfor; ?>
-                <?php if ($pagination['page'] < $pagination['total_pages']): ?><a href="?page=<?= $pagination['page'] + 1 ?>" class="page-link">&raquo;</a><?php endif; ?>
+                <?php if ($pagination['page'] < $pagination['total_pages']): ?><a href="?page=<?= $pagination['page'] + 1 ?><?= $queryBase ?>" class="page-link">&raquo;</a><?php endif; ?>
             </div>
         </div>
     <?php endif; ?>
