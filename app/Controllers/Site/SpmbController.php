@@ -52,7 +52,7 @@ final class SpmbController extends SiteController
         $this->render('spmb', [
             'title' => 'SPMB',
             'metaTitle' => 'SPMB ' . (string)($this->spmbYear()) . ' | ' . SchoolProfile::name(),
-            'metaDescription' => 'Informasi alur, syarat, jadwal, dan pendaftaran SPMB ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Halaman ini memuat informasi mengenai alur, syarat, jadwal, dan pendaftaran SPMB ' . SchoolProfile::name() . '.',
             'active' => 'spmb',
             'ppdbTitle' => $title,
             'ppdbInfo' => $info,

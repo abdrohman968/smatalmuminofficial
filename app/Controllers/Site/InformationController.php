@@ -29,7 +29,7 @@ final class InformationController extends SiteController
         $this->render('information', [
             'title' => 'Informasi',
             'metaTitle' => 'Berita, Pengumuman, dan Agenda | ' . SchoolProfile::name(),
-            'metaDescription' => 'Berita, pengumuman, agenda, dan galeri kegiatan ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Halaman ini memuat berita, pengumuman, agenda, dan galeri kegiatan ' . SchoolProfile::name() . '.',
             'active' => 'informasi',
             'news' => $this->posts->latest('news', 4),
             'announcements' => $this->posts->latest('announcement', 4),
@@ -77,7 +77,7 @@ final class InformationController extends SiteController
         $this->render('faq', [
             'title' => 'Tanya Jawab',
             'metaTitle' => 'Pertanyaan yang Sering Diajukan | ' . SchoolProfile::name(),
-            'metaDescription' => 'Jawaban atas pertanyaan umum tentang sekolah, SPMB, dan layanan CBT.',
+            'metaDescription' => 'Bagian ini berisi jawaban atas pertanyaan umum tentang sekolah, SPMB, dan layanan CBT.',
             'active' => 'informasi',
             'groups' => [
                 'SPMB' => $spmb,
@@ -137,7 +137,7 @@ final class InformationController extends SiteController
         $this->render('posts/index', [
             'title' => $label,
             'metaTitle' => $label . ' | ' . SchoolProfile::name(),
-            'metaDescription' => 'Daftar ' . strtolower($label) . ' resmi ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Daftar ' . strtolower($label) . ' resmi dari ' . SchoolProfile::name() . ' yang diterbitkan di situs sekolah.',
             'active' => 'informasi',
             'type' => $type,
             'label' => $label,

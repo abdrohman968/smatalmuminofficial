@@ -15,7 +15,7 @@ final class CbtController extends SiteController
         $this->render('cbt', [
             'title' => 'CBT',
             'metaTitle' => 'Computer Based Test | ' . SchoolProfile::name(),
-            'metaDescription' => 'Panduan dan pintu masuk layanan ujian berbasis komputer ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Halaman ini memuat panduan peserta dan pintu masuk ke layanan ujian berbasis komputer di ' . SchoolProfile::name() . '.',
             'active' => 'cbt',
             'faqs' => $this->faqs->active('cbt', 10),
             'announcements' => $this->posts->latest('announcement', 3),

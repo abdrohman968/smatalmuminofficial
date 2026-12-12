@@ -21,7 +21,7 @@ foreach ($groups as $items) {
     <div class="container">
         <span class="eyebrow">Bantuan</span>
         <h1>Tanya jawab</h1>
-        <p class="lead">Jawaban singkat untuk pertanyaan yang sering diajukan tentang sekolah, SPMB, dan layanan CBT. Jika pertanyaan Anda belum terjawab, hubungi sekolah melalui halaman kontak.</p>
+        <p class="lead">Bagian ini berisi jawaban atas pertanyaan umum tentang sekolah, SPMB, dan layanan CBT. Jika pertanyaan Anda belum terjawab, hubungi sekolah melalui halaman kontak.</p>
     </div>
 </section>
 

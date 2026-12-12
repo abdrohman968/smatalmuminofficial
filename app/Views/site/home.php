@@ -324,7 +324,7 @@ $hasUpdates = $newsItems !== [] || $agendaItems !== [];
             <div>
                 <span class="eyebrow">Program</span>
                 <h2>Program pendidikan</h2>
-                <p class="home-programs__lead">Program yang terdaftar pada data sekolah. Informasi kurikulum dan pilihan program dapat ditanyakan langsung kepada sekolah.</p>
+                <p class="home-programs__lead">Berikut program yang tercatat di data sekolah. Untuk informasi mengenai kurikulum dan pilihan program, silakan hubungi pihak sekolah.</p>
             </div>
             <ol class="home-programs__list">
                 <?php foreach ($programList as $program): ?>
@@ -472,7 +472,7 @@ $hasUpdates = $newsItems !== [] || $agendaItems !== [];
             <div class="home-faq__intro">
                 <span class="eyebrow">Tanya jawab</span>
                 <h2>Pertanyaan seputar SPMB</h2>
-                <p>Jawaban singkat untuk pertanyaan yang sering diajukan calon murid dan orang tua.</p>
+                <p>Jawaban di bagian ini membantu calon murid dan orang tua yang ingin mengetahui hal-hal seputar penerimaan murid baru.</p>
                 <a href="/faq" class="btn-link">Semua tanya jawab <span aria-hidden="true">&rarr;</span></a>
             </div>
             <div class="faq-list home-faq__list">

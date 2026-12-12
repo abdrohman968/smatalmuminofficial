@@ -39,7 +39,7 @@ final class ContactController extends SiteController
         $this->render('contact', [
             'title' => 'Kontak',
             'metaTitle' => 'Hubungi Sekolah | ' . SchoolProfile::name(),
-            'metaDescription' => 'Alamat, kontak, dan formulir pesan untuk menghubungi ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Halaman ini memuat alamat dan kontak resmi ' . SchoolProfile::name() . ', serta formulir untuk mengirim pesan kepada pengelola situs.',
             'active' => 'kontak',
             'submitted' => $submitted,
             'errors' => is_array($errors) ? $errors : [],

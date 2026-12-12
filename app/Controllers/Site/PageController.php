@@ -18,11 +18,11 @@ final class PageController extends SiteController
         $this->render('section', [
             'title' => 'Profil Sekolah',
             'metaTitle' => 'Profil Sekolah | ' . SchoolProfile::name(),
-            'metaDescription' => 'Sejarah, visi dan misi, sambutan kepala sekolah, struktur organisasi, fasilitas, dan kegiatan ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Halaman ini memuat sejarah sekolah, visi dan misi, sambutan kepala sekolah, struktur organisasi, fasilitas, dan kegiatan ' . SchoolProfile::name() . '.',
             'active' => 'profil',
             'eyebrow' => 'Profil',
-            'heading' => 'Mengenal sekolah lebih dekat',
-            'lead' => 'Halaman profil memuat informasi resmi tentang sekolah. Konten yang belum tersedia tidak ditampilkan sampai diperbarui oleh pengelola situs.',
+            'heading' => 'Sekilas tentang sekolah',
+            'lead' => 'Halaman profil memuat informasi resmi tentang sekolah. Bila pengelola situs belum memperbarui suatu bagian, bagian tersebut tidak ditampilkan.',
             'pages' => $children,
             'breadcrumbs' => [
                 ['label' => 'Beranda', 'href' => '/'],
@@ -47,7 +47,7 @@ final class PageController extends SiteController
             'active' => 'informasi',
             'eyebrow' => 'Informasi',
             'heading' => 'Informasi resmi sekolah',
-            'lead' => 'Halaman ini memuat informasi yang diterbitkan oleh sekolah. Untuk berita dan agenda terbaru, gunakan menu Informasi.',
+            'lead' => 'Halaman ini memuat informasi resmi yang diterbitkan oleh sekolah. Berita dan agenda terbaru dapat dibaca melalui menu Informasi.',
             'pages' => $children,
             'breadcrumbs' => [
                 ['label' => 'Beranda', 'href' => '/'],

@@ -19,7 +19,7 @@ final class PortalController extends SiteController
         $this->render('portal', [
             'title' => 'Portal',
             'metaTitle' => 'Portal Sekolah | ' . SchoolProfile::name(),
-            'metaDescription' => 'Pintu masuk portal siswa, guru, dan administrator ' . SchoolProfile::name() . '.',
+            'metaDescription' => 'Portal ini menjadi pintu masuk bagi murid, guru, dan administrator ' . SchoolProfile::name() . '.',
             'active' => '',
             'dashboardUrl' => $role === 'student' ? '/student/dashboard' : ($role !== '' ? '/admin/dashboard' : ''),
             'breadcrumbs' => [

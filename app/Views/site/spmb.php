@@ -42,7 +42,7 @@ $nav = [
             <?php if ($ppdbInfo !== ''): ?>
                 <?= $e($ppdbInfo) ?>
             <?php else: ?>
-                Informasi alur, syarat, jadwal, dan pendaftaran murid baru. Baca seluruh ketentuan sebelum mengisi formulir.
+                Halaman ini memuat informasi mengenai alur, syarat, jadwal, dan pendaftaran murid baru. Baca seluruh ketentuan sebelum mengisi formulir.
             <?php endif; ?>
         </p>
         <div class="hero-actions">

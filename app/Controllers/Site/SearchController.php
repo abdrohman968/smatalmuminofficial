@@ -59,7 +59,7 @@ final class SearchController extends SiteController
         $this->render('search', [
             'title' => 'Pencarian',
             'metaTitle' => 'Pencarian | ' . SchoolProfile::name(),
-            'metaDescription' => 'Cari halaman, berita, pengumuman, agenda, dan tanya jawab di situs sekolah.',
+            'metaDescription' => 'Gunakan pencarian ini untuk menemukan halaman, berita, pengumuman, agenda, dan tanya jawab di situs sekolah.',
             'active' => '',
             'query' => $query,
             'results' => $results,

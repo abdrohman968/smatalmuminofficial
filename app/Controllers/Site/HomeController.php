@@ -41,7 +41,7 @@ final class HomeController extends SiteController
 
         $heroLead = trim((string)Settings::get('home_hero_lead', ''));
         if ($heroLead === '') {
-            $heroLead = 'Informasi profil sekolah, penerimaan murid baru, berita, agenda, dan layanan ujian berbasis komputer.';
+            $heroLead = 'Situs ini memuat profil sekolah, informasi penerimaan murid baru, berita, agenda, serta panduan dan pintu masuk ujian berbasis komputer (CBT).';
         }
 
         $news = $this->posts->latest('news', 6);
@@ -121,7 +121,7 @@ final class HomeController extends SiteController
                 'alt' => '',
                 'kicker' => 'SPMB',
                 'title' => 'Penerimaan murid baru',
-                'text' => 'Alur, syarat, dan jadwal pendaftaran dalam satu halaman.',
+                'text' => 'Di halaman ini dibahas alur pendaftaran, syarat dokumen, dan jadwal penerimaan murid baru.',
                 'href' => '/spmb',
                 'cta' => 'Lihat informasi SPMB',
             ],
@@ -130,7 +130,7 @@ final class HomeController extends SiteController
                 'alt' => '',
                 'kicker' => 'CBT',
                 'title' => 'Ujian berbasis komputer',
-                'text' => 'Panduan peserta dan pintu masuk ujian sesuai jadwal sekolah.',
+                'text' => 'Halaman ini memuat panduan untuk peserta ujian dan pintu masuk ke halaman CBT sesuai jadwal dari sekolah.',
                 'href' => '/cbt',
                 'cta' => 'Buka halaman CBT',
             ],
@@ -139,7 +139,7 @@ final class HomeController extends SiteController
                 'alt' => '',
                 'kicker' => 'Informasi',
                 'title' => 'Kabar dan agenda sekolah',
-                'text' => 'Berita, pengumuman, dan agenda yang sudah diterbitkan pengelola situs.',
+                'text' => 'Berita, pengumuman, dan agenda yang diterbitkan pengelola situs dapat dibaca di halaman informasi.',
                 'href' => '/informasi',
                 'cta' => 'Baca informasi',
             ],

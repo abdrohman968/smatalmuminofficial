@@ -28,7 +28,7 @@ $isGallery = $prefix === '/galeri';
             <?php if ($isAgenda): ?>
                 Jadwal kegiatan sekolah yang sudah diterbitkan. Urutan ditampilkan dari kegiatan terdekat.
             <?php elseif ($isGallery): ?>
-                Album dokumentasi kegiatan sekolah.
+                Album dokumentasi kegiatan sekolah yang sudah diterbitkan.
             <?php else: ?>
                 Daftar <?= $e(mb_strtolower($label)) ?> resmi yang diterbitkan oleh sekolah.
             <?php endif; ?>
@@ -69,7 +69,7 @@ $isGallery = $prefix === '/galeri';
                     <?php if ($search !== '' || $category !== ''): ?>
                         Tidak ada hasil yang cocok dengan filter Anda. Coba kata kunci lain atau reset filter.
                     <?php else: ?>
-                        Konten akan tampil di sini setelah pengelola situs menerbitkannya.
+                        Pengelola situs belum menerbitkan konten ini. Konten akan tampil di sini setelah diterbitkan.
                     <?php endif; ?>
                 </p>
                 <div class="hero-actions">
