@@ -566,11 +566,12 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
 
 /* Warna ikon per grup menu utama (saat grup terbuka/terkini) */
 .sidebar-nav > .nav-item:first-of-type { --nav-ink: #93c5fd; }
-.nav-group:nth-of-type(1) { --nav-ink: #d8b4fe; }
-.nav-group:nth-of-type(2) { --nav-ink: #fcd34d; }
-.nav-group:nth-of-type(3) { --nav-ink: #6ee7b7; }
-.nav-group:nth-of-type(4) { --nav-ink: #fda4af; }
-.nav-group:nth-of-type(5) { --nav-ink: #cbd5e1; }
+.nav-group:nth-of-type(1) { --nav-ink: #7dd3fc; }
+.nav-group:nth-of-type(2) { --nav-ink: #d8b4fe; }
+.nav-group:nth-of-type(3) { --nav-ink: #fcd34d; }
+.nav-group:nth-of-type(4) { --nav-ink: #6ee7b7; }
+.nav-group:nth-of-type(5) { --nav-ink: #fda4af; }
+.nav-group:nth-of-type(6) { --nav-ink: #cbd5e1; }
 
 .nav-toggle { position: relative; }
 .nav-toggle .nav-chevron {

@@ -80,11 +80,13 @@ if ($errorMsg !== null && trim((string)$errorMsg) !== '') {
     $toasts[] = ['variant' => 'danger', 'message' => (string)$errorMsg, 'timeout' => 8000];
 }
 
-// Folder CBT / Ujian: master data + manajemen soal + hasil laporan.
-// Sub-bagian selalu terbuka (tanpa dropdown) saat folder CBT dibuka.
+// Folder Master Data: data siswa, guru, kelas, jurusan, mata pelajaran.
+$masterActive = in_array($activeMenu, [
+    'students', 'teachers', 'classes', 'majors', 'subjects',
+], true);
+// Folder CBT / Ujian: manajemen soal + hasil laporan.
 $ppdbActive = in_array($activeMenu, ['ppdb_dashboard', 'ppdb_pendaftar', 'ppdb_verifikasi', 'ppdb_seleksi', 'ppdb_periode', 'ppdb_halaman', 'ppdb_laporan', 'ppdb_pengaturan'], true);
 $cbtActive = in_array($activeMenu, [
-    'students', 'teachers', 'classes', 'majors', 'subjects',
     'questions', 'exams', 'monitoring',
     'results', 'leger',
 ], true);
@@ -187,6 +189,32 @@ try {
                 Dashboard
             </a>
 
+            <div class="nav-group <?= $masterActive ? 'current open' : '' ?>">
+                <button type="button" class="nav-item nav-toggle">
+                    <svg class="nav-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+                    Master Data
+                    <svg class="nav-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-sub">
+                    <a href="/admin/students" class="nav-subitem <?= $activeMenu === 'students' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
+                        Data Siswa
+                    </a>
+                    <a href="/admin/teachers" class="nav-subitem <?= $activeMenu === 'teachers' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
+                        Data Guru
+                    </a>
+                    <a href="/admin/classes" class="nav-subitem <?= $activeMenu === 'classes' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+                        Data Kelas
+                    </a>
+                    <a href="/admin/subjects" class="nav-subitem <?= $activeMenu === 'subjects' ? 'active' : '' ?>">
+                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+                        Mata Pelajaran
+                    </a>
+                </div>
+            </div>
+
             <div class="nav-group <?= $contentActive ? 'current open' : '' ?>">
                 <button type="button" class="nav-item nav-toggle">
                     <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
@@ -278,24 +306,6 @@ try {
                     <svg class="nav-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <div class="nav-sub">
-                    <span class="nav-subhead">Master Data</span>
-                    <a href="/admin/students" class="nav-subitem <?= $activeMenu === 'students' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-                        Data Siswa
-                    </a>
-                    <a href="/admin/teachers" class="nav-subitem <?= $activeMenu === 'teachers' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
-                        Data Guru
-                    </a>
-                    <a href="/admin/classes" class="nav-subitem <?= $activeMenu === 'classes' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
-                        Data Kelas
-                    </a>
-                    <a href="/admin/subjects" class="nav-subitem <?= $activeMenu === 'subjects' ? 'active' : '' ?>">
-                        <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
-                        Mata Pelajaran
-                    </a>
-
                     <span class="nav-subhead">Manajemen Soal</span>
                     <a href="/admin/questions" class="nav-subitem <?= $activeMenu === 'questions' ? 'active' : '' ?>">
                         <svg class="nav-sub-icon" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg>
