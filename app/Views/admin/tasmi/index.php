@@ -84,7 +84,7 @@ $currentUserId = \App\Core\Auth::id();
             <?php foreach ($typeOptions as $type): ?>
                 <option value="<?= $e($type) ?>" <?= $filters['type'] === $type ? 'selected' : '' ?>><?= $e($typeLabels[$type] ?? $type) ?></option>
             <?php endforeach; ?>
-        </select>">
+        </select>
         <button type="submit" class="sr-only">Terapkan filter</button>
     </div>
 </form>
