@@ -150,8 +150,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, "SFMono-Regular", Menlo
    Icon defaults
    ========================================================================== */
 
-.nav-icon,
-.nav-sub-icon,
 .ico {
     width: 18px;
     height: 18px;
@@ -162,6 +160,20 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, "SFMono-Regular", Menlo
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+
+/* Ikon navigasi: stroke lebih tegas, isi lembut — beda dari outline standar */
+.nav-icon,
+.nav-sub-icon {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    fill: rgba(255,255,255,.14);
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.nav-sub-icon { width: 17px; height: 17px; }
 
 /* Ikon sidebar: polos di atas gradasi (tanpa kotak), ukuran terukur */
 .nav-item .nav-icon {
