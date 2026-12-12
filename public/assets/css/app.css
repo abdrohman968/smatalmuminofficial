@@ -469,7 +469,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     width: var(--sidebar-w);
     display: flex;
     flex-direction: column;
-    background: linear-gradient(172deg, #0d3b2e 0%, #14532d 38%, #1c6b4a 72%, #2f8a63 100%);
+    background: linear-gradient(165deg, #1e1b4b 0%, #312e81 45%, #4338ca 100%);
     border-right: 1px solid rgba(255,255,255,.12);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -539,7 +539,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.6; }
     border: 0;
     border-radius: 10px;
     background: transparent;
-    color: rgba(255,255,255,.82);
+    color: rgba(255,255,255,.88);
     font-size: 13.5px;
     font-weight: 600;
     text-align: left;
