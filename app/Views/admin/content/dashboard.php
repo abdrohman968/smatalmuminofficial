@@ -209,17 +209,6 @@ $statusLabel = static function (string $status): string {
     </div>
 
     <div class="content-stat-card">
-        <div class="content-stat-icon" style="background:#f3e8ff;color:#7e22ce;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
-        </div>
-        <div class="content-stat-info">
-            <span class="content-stat-label">Kategori Berita</span>
-            <div class="content-stat-val"><?= (int)($stats['categories'] ?? 0) ?></div>
-            <span class="content-stat-sub">Pengelompokan rubrik</span>
-        </div>
-    </div>
-
-    <div class="content-stat-card">
         <div class="content-stat-icon" style="background:#e0f2fe;color:#0369a1;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
         </div>
@@ -330,32 +319,6 @@ $statusLabel = static function (string $status): string {
                     <?php endif; ?>
                 </tbody>
             </table>
-        </div>
-    </div>
-</div>
-
-<div class="form-card" style="margin-bottom:24px;">
-    <div class="form-section" style="padding:20px 24px;">
-        <div class="section-head" style="margin-bottom:14px;">
-            <h2 style="font-size:15px;">Konfigurasi Situs</h2>
-        </div>
-        <div class="page-actions" style="gap:10px;flex-wrap:wrap;">
-            <a href="/admin/konten/profil" class="btn btn-primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:16px;height:16px;"><path d="M3 21h18M3 7v1a3 3 0 0 0 6 0V7m0 1a3 3 0 0 0 6 0V7m0 1a3 3 0 0 0 6 0V7H3l2-4h14l2 4M5 21V10.85M19 21V10.85M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/></svg>
-                Kelola Profil Sekolah
-            </a>
-            <a href="/admin/konten/halaman" class="btn btn-outline">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:16px;height:16px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-                Daftar Halaman
-            </a>
-            <a href="/admin/konten/faq" class="btn btn-outline">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:16px;height:16px;"><circle cx="12" cy="12" r="10"/><path d="9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-                Kelola FAQ
-            </a>
-            <a href="/admin/konten/media" class="btn btn-outline">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:16px;height:16px;"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                Pustaka Media
-            </a>
         </div>
     </div>
 </div>
