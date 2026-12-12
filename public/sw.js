@@ -1,8 +1,9 @@
-const CACHE_NAME = 'sma-almumin-v5-20261211c';
+const CACHE_NAME = 'sma-almumin-v5-20261212a';
 const STATIC_ASSETS = [
-  '/assets/css/app.css?v=20261211c',
-  '/assets/css/site.css?v=20261211a',
-  '/assets/js/app.js?v=20261211a',
+  '/assets/css/app.css?v=20261212k',
+  '/assets/css/site.css?v=20261211c',
+  '/assets/js/app.js?v=20261211b',
+  '/assets/js/site.js?v=20261212a',
   '/manifest.json',
   '/offline.html'
 ];

@@ -458,9 +458,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/history-manager.js?v=20261209a"></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/app.js?v=20261211b" defer></script>
-<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261209b" defer></script>
+<script nonce="<?= \App\Core\Csp::nonce() ?>" src="/assets/js/site.js?v=20261212a" defer></script>
 <?= $scripts ?? '' ?>
 </body>
 </html>
