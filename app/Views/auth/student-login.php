@@ -21,7 +21,7 @@ ob_start();
     <?php endif; ?>
 
     <div class="auth-field">
-        <label for="nisn">NISN atau username</label>
+        <label for="nisn">NIS atau NISN</label>
         <input
             id="nisn"
             name="nisn"
@@ -30,17 +30,17 @@ ob_start();
             autocapitalize="none"
             spellcheck="false"
             required
-            placeholder="NISN atau username"
+            placeholder="Contoh: 2425.10.001 atau 0094309541"
             value="<?= $e($identifier) ?>"
             <?= $identifier === '' ? '' : 'autofocus' ?>
         >
     </div>
 
     <div class="auth-field">
-        <label for="password">Password</label>
+        <label for="password">PIN atau password</label>
         <div class="auth-control auth-password">
-            <input id="password" type="password" name="password" autocomplete="current-password" required placeholder="Password">
-            <button type="button" class="auth-toggle" data-target="password" aria-label="Tampilkan password" aria-pressed="false">
+            <input id="password" type="password" name="password" autocomplete="current-password" required placeholder="PIN atau password">
+            <button type="button" class="auth-toggle" data-target="password" aria-label="Tampilkan PIN atau password" aria-pressed="false">
                 <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                 <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.3 4"/><path d="M6.6 6.7A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9.7 9.7 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
             </button>
@@ -51,7 +51,7 @@ ob_start();
 
     <a class="auth-help" href="/kontak">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg>
-        Lupa Password? Hubungi admin
+        Lupa PIN atau password? Hubungi admin
     </a>
 </form>
 <?php
@@ -61,7 +61,7 @@ $authMode = 'student';
 $authTitle = 'Masuk portal siswa';
 $authKicker = 'Masuk portal';
 $authHeading = 'Masuk portal siswa';
-$authLead = 'Gunakan NISN atau username dan password dari sekolah.';
+$authLead = 'Masuk dengan NIS atau NISN dan PIN/password dari sekolah.';
 $authError = (string)($error ?? '');
 $authSwitch = 'Admin atau guru? <a href="/admin/login">Masuk di sini</a>';
 

@@ -62,7 +62,7 @@ final class AuthController
 
         $next = $this->safeNext((string)$request->input('next', ''));
         $back = '/login' . ($next !== '' ? '?next=' . rawurlencode($next) : '');
-        $identifier = trim((string)($request->input('nisn') ?? $request->input('username') ?? ''));
+        $identifier = trim((string)($request->input('nisn') ?? $request->input('identifier') ?? ''));
         $old = ['nisn' => $identifier];
 
         // Dua lapis rate limit: per akun (5) dan per IP (50). Satu IP sekolah
@@ -92,16 +92,17 @@ final class AuthController
         $password = (string)$request->input('password', '');
 
         if ($identifier === '' || $password === '') {
-            $this->failLogin($back, 'login', 'NISN atau username dan password wajib diisi.', $old);
+            $this->failLogin($back, 'login', 'NIS/NISN dan PIN/password wajib diisi.', $old);
         }
 
         $stmt = $this->db->prepare(
             "SELECT u.id, u.username, u.full_name, u.role, u.password_hash, u.photo_path, u.bio, u.last_login_at,
                     s.student_number, s.nisn
              FROM users u
-             LEFT JOIN students s ON s.user_id = u.id
-             WHERE (u.username = ? OR s.student_number = ? OR s.nisn = ?)
+             JOIN students s ON s.user_id = u.id
+             WHERE (s.student_number = ? OR s.nisn = ?)
                AND u.role = 'student' AND u.is_active = 1
+             ORDER BY CASE WHEN s.student_number = ? THEN 0 ELSE 1 END
              LIMIT 1"
         );
         $stmt->execute([$identifier, $identifier, $identifier]);
@@ -115,7 +116,7 @@ final class AuthController
                 }
             }
             Logger::warning('Failed student login attempt', ['identifier' => $identifier, 'ip' => $request->ip()]);
-            $this->failLogin($back, 'login', 'NISN atau password tidak sesuai. Periksa kembali lalu coba lagi.', $old);
+            $this->failLogin($back, 'login', 'NIS/NISN atau PIN/password tidak sesuai. Periksa kembali lalu coba lagi.', $old);
         }
 
         // Hanya counter akun yang direset. Counter IP sengaja dibiarkan agar

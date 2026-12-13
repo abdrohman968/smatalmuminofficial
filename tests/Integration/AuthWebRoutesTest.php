@@ -128,6 +128,9 @@ final class AuthWebRoutesTest extends TestCase
         $this->assertStringContainsString('auth.css', $student);
         $this->assertStringContainsString('Masuk portal siswa', $student);
         $this->assertStringContainsString('Portal siswa', $student);
+        $this->assertStringContainsString('NIS atau NISN', $student);
+        $this->assertStringContainsString('PIN atau password', $student);
+        $this->assertStringNotContainsString('NISN atau username', $student);
         $this->assertStringNotContainsString('smatalmuminofficial</span>', $student);
 
         $admin = $this->dispatch($this->get('/admin/login'));
@@ -146,7 +149,7 @@ final class AuthWebRoutesTest extends TestCase
 
         $this->assertSame('/login?next=%2Fstudent%2Fdashboard', $redirect);
         $this->assertArrayHasKey('login_error', $_SESSION);
-        $this->assertStringContainsString('NISN atau password tidak sesuai', (string)$_SESSION['login_error']);
+        $this->assertStringContainsString('NIS/NISN atau PIN/password tidak sesuai', (string)$_SESSION['login_error']);
         $this->assertSame(['nisn' => 'SISWA-TIDAK-ADA'], $_SESSION['login_old']);
     }
 
@@ -164,27 +167,60 @@ final class AuthWebRoutesTest extends TestCase
 
     public function testLoginClearsPasswordRecovery(): void
     {
-        $username = 'tmp_login_' . bin2hex(random_bytes(3));
+        $nis = 'TEST-' . bin2hex(random_bytes(4));
+        $userId = $this->createStudent($nis, null, 'OldPass123!');
+
+        $this->dispatchRedirect($this->post('/login', [
+            'nisn' => $nis,
+            'password' => 'OldPass123!',
+        ]));
+
+        $row = $this->db->query("SELECT password_recovery FROM users WHERE id = {$userId}")->fetch(PDO::FETCH_ASSOC);
+        $this->assertNull($row['password_recovery']);
+
+        $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+    }
+
+    public function testStudentCanLoginWithNisOrNisn(): void
+    {
+        $nis = 'TEST-' . bin2hex(random_bytes(3));
+        $nisn = '99' . random_int(10000000, 99999999);
+        $userId = $this->createStudent($nis, $nisn, 'Rahasia123!');
+
+        $this->dispatchRedirect($this->post('/login', [
+            'nisn' => $nisn,
+            'password' => 'Rahasia123!',
+        ]));
+        $this->assertSame($userId, $_SESSION['user']['id'] ?? null, 'login with NISN should open the student session');
+
+        unset($_SESSION['user']);
+        $_SESSION['_csrf'] = $this->csrf;
+        $this->dispatchRedirect($this->post('/login', [
+            'nisn' => $nis,
+            'password' => 'Rahasia123!',
+        ]));
+        $this->assertSame($userId, $_SESSION['user']['id'] ?? null, 'login with NIS should open the student session');
+
+        $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
+    }
+
+    private function createStudent(string $nis, ?string $nisn, string $password): int
+    {
         $insert = $this->db->prepare(
             "INSERT INTO users (username, password_hash, password_recovery, full_name, role, is_active)
              VALUES (?, ?, ?, ?, 'student', 1)"
         );
         $insert->execute([
-            $username,
-            password_hash('OldPass123!', PASSWORD_DEFAULT),
-            Crypto::encrypt('OldPass123!'),
-            'Tmp Login',
+            'tmp_' . bin2hex(random_bytes(3)),
+            password_hash($password, PASSWORD_DEFAULT),
+            Crypto::encrypt($password),
+            'Tmp Student',
         ]);
-        $id = (int)$this->db->lastInsertId();
+        $userId = (int)$this->db->lastInsertId();
 
-        $this->dispatchRedirect($this->post('/login', [
-            'nisn' => $username,
-            'password' => 'OldPass123!',
-        ]));
+        $this->db->prepare('INSERT INTO students (user_id, student_number, nisn) VALUES (?, ?, ?)')
+            ->execute([$userId, $nis, $nisn]);
 
-        $row = $this->db->query("SELECT password_recovery FROM users WHERE id = {$id}")->fetch(PDO::FETCH_ASSOC);
-        $this->assertNull($row['password_recovery']);
-
-        $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
+        return $userId;
     }
 }
