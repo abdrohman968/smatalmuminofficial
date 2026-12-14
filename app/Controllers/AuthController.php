@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use PDO;
 use App\Core\Auth;
+use App\Core\Crypto;
 use App\Core\Csrf;
 use App\Core\Logger;
 use App\Core\RateLimiter;
@@ -62,14 +63,14 @@ final class AuthController
 
         $next = $this->safeNext((string)$request->input('next', ''));
         $back = '/login' . ($next !== '' ? '?next=' . rawurlencode($next) : '');
-        $identifier = trim((string)($request->input('nisn') ?? $request->input('identifier') ?? ''));
-        $old = ['nisn' => $identifier];
+        $credential = trim((string)($request->input('credential') ?? $request->input('nisn') ?? $request->input('identifier') ?? ''));
+        $old = [];
 
         // Dua lapis rate limit: per akun (5) dan per IP (50). Satu IP sekolah
         // (NAT) dipakai puluhan siswa, jadi batas per akun mencegah tebak
         // password tanpa mengunci seluruh kelas saat beberapa siswa salah ketik.
         $ipKey = 'login-ip:' . $request->ip();
-        $accountKey = 'login-account:' . $request->ip() . ':' . mb_strtolower(mb_substr($identifier, 0, 120));
+        $accountKey = 'login-account:' . $request->ip() . ':' . mb_strtolower(mb_substr($credential, 0, 120));
         $perIp = max(1, (int)($_ENV['LOGIN_MAX_ATTEMPTS_PER_IP'] ?? 50));
         $perAccount = max(1, (int)($_ENV['LOGIN_MAX_ATTEMPTS_PER_ACCOUNT'] ?? 5));
 
@@ -79,7 +80,7 @@ final class AuthController
             $this->failLogin($back, 'login', "Terlalu banyak percobaan masuk dari jaringan ini. Silakan coba lagi dalam {$waitSeconds} detik.", $old);
         }
 
-        if (RateLimiter::enabled() && $identifier !== '' && RateLimiter::tooManyAttempts($accountKey, $perAccount)) {
+        if (RateLimiter::enabled() && $credential !== '' && RateLimiter::tooManyAttempts($accountKey, $perAccount)) {
             $waitSeconds = RateLimiter::availableIn($accountKey);
             Logger::warning('Login rate limit exceeded (account)', ['ip' => $request->ip()]);
             $this->failLogin($back, 'login', "Terlalu banyak percobaan untuk akun ini. Silakan coba lagi dalam {$waitSeconds} detik.", $old);
@@ -89,34 +90,27 @@ final class AuthController
             $this->failLogin($back, 'login', 'Sistem sedang dalam mode pemeliharaan. Silakan coba beberapa saat lagi.', $old);
         }
 
-        $password = (string)$request->input('password', '');
-
-        if ($identifier === '' || $password === '') {
-            $this->failLogin($back, 'login', 'NIS/NISN dan PIN/password wajib diisi.', $old);
+        if ($credential === '') {
+            $this->failLogin($back, 'login', 'Isi NIS, NISN, PIN, atau password.', $old);
         }
 
-        $stmt = $this->db->prepare(
-            "SELECT u.id, u.username, u.full_name, u.role, u.password_hash, u.photo_path, u.bio, u.last_login_at,
-                    s.student_number, s.nisn
-             FROM users u
-             JOIN students s ON s.user_id = u.id
-             WHERE (s.student_number = ? OR s.nisn = ?)
-               AND u.role = 'student' AND u.is_active = 1
-             ORDER BY CASE WHEN s.student_number = ? THEN 0 ELSE 1 END
-             LIMIT 1"
-        );
-        $stmt->execute([$identifier, $identifier, $identifier]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        $user = $this->findStudentByNumber($credential);
+        $passwordMatches = [];
 
-        if (!$user || !password_verify($password, (string)$user['password_hash'])) {
-            if (RateLimiter::enabled()) {
-                RateLimiter::hit($ipKey, 300);
-                if ($identifier !== '') {
-                    RateLimiter::hit($accountKey, 300);
-                }
-            }
-            Logger::warning('Failed student login attempt', ['identifier' => $identifier, 'ip' => $request->ip()]);
-            $this->failLogin($back, 'login', 'NIS/NISN atau PIN/password tidak sesuai. Periksa kembali lalu coba lagi.', $old);
+        if ($user === null) {
+            $passwordMatches = $this->findStudentsByPassword($credential);
+        }
+
+        if ($user === null && count($passwordMatches) > 1) {
+            $this->recordFailedStudentLogin($ipKey, $accountKey, $request, $back, 'PIN/password ini dipakai lebih dari satu akun. Masuk dengan NIS atau NISN.', $old);
+        }
+
+        if ($user === null && count($passwordMatches) === 1) {
+            $user = $passwordMatches[0];
+        }
+
+        if ($user === null) {
+            $this->recordFailedStudentLogin($ipKey, $accountKey, $request, $back, 'NIS, NISN, PIN, atau password tidak sesuai. Periksa kembali lalu coba lagi.', $old);
         }
 
         // Hanya counter akun yang direset. Counter IP sengaja dibiarkan agar
@@ -127,6 +121,77 @@ final class AuthController
         $this->completeLogin($user);
 
         Response::redirect($next !== '' ? $next : '/student/dashboard');
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findStudentByNumber(string $number): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT u.id, u.username, u.full_name, u.role, u.photo_path, u.bio, u.last_login_at,
+                    s.student_number, s.nisn
+             FROM users u
+             JOIN students s ON s.user_id = u.id
+             WHERE (s.student_number = ? OR s.nisn = ?)
+               AND u.role = 'student' AND u.is_active = 1
+             ORDER BY CASE WHEN s.student_number = ? THEN 0 ELSE 1 END
+             LIMIT 1"
+        );
+        $stmt->execute([$number, $number, $number]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /**
+     * PIN dan password memakai nilai yang sama. Nilai dibandingkan dengan
+     * salinan password awal yang terenkripsi agar satu kolom isian bisa
+     * menerima NIS, NISN, PIN, atau password tanpa memindai hash bcrypt.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function findStudentsByPassword(string $credential): array
+    {
+        $stmt = $this->db->query(
+            "SELECT u.id, u.username, u.full_name, u.role, u.photo_path, u.bio, u.last_login_at,
+                    u.password_recovery, s.student_number, s.nisn
+             FROM users u
+             JOIN students s ON s.user_id = u.id
+             WHERE u.role = 'student' AND u.is_active = 1 AND u.password_recovery IS NOT NULL"
+        );
+
+        $matches = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $plain = Crypto::decrypt((string)$row['password_recovery']);
+            unset($row['password_recovery']);
+            if ($plain === null || $plain === '') {
+                continue;
+            }
+            if (hash_equals($plain, $credential)) {
+                $matches[] = $row;
+                if (count($matches) > 1) {
+                    break;
+                }
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
+     * @param array<string, string> $old
+     */
+    private function recordFailedStudentLogin(string $ipKey, string $accountKey, Request $request, string $back, string $message, array $old): never
+    {
+        if (RateLimiter::enabled()) {
+            RateLimiter::hit($ipKey, 300);
+            RateLimiter::hit($accountKey, 300);
+        }
+        Logger::warning('Failed student login attempt', [
+            'ip' => $request->ip(),
+        ]);
+        $this->failLogin($back, 'login', $message, $old);
     }
 
     public function adminLogin(Request $request): never
@@ -198,7 +263,7 @@ final class AuthController
     private function completeLogin(array $user): void
     {
         $loginAt = date('Y-m-d H:i:s');
-        $this->db->prepare('UPDATE users SET last_login_at = ?, password_recovery = NULL WHERE id = ?')->execute([$loginAt, $user['id']]);
+        $this->db->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([$loginAt, $user['id']]);
         $user['last_login_at'] = $loginAt;
 
         Auth::login($user);

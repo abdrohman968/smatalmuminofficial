@@ -183,7 +183,7 @@ final class SettingsWebRoutesTest extends TestCase
         $this->assertSame((string)$admin['full_name'], (string)$stmt->fetchColumn());
     }
 
-    public function testUpdateAccountClearsPasswordRecovery(): void
+    public function testUpdateAccountKeepsStudentPasswordRecoveryForPinLookup(): void
     {
         $username = 'tmp_recovery_' . bin2hex(random_bytes(3));
         $insert = $this->db->prepare(
@@ -213,7 +213,7 @@ final class SettingsWebRoutesTest extends TestCase
         ]));
 
         $row = $this->db->query("SELECT password_recovery FROM users WHERE id = {$id}")->fetch(PDO::FETCH_ASSOC);
-        $this->assertNull($row['password_recovery']);
+        $this->assertSame('NewPass123!', Crypto::decrypt($row['password_recovery'] ?? null));
 
         $this->db->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
     }

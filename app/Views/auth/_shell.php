@@ -31,7 +31,7 @@ $asideHeading = $isAdmin
     : 'Ujian dan hasil belajar.';
 $asideLead = $isAdmin
     ? 'Area terbatas untuk administrator dan guru. Setiap perubahan dicatat dalam log aktivitas sekolah.'
-    : 'Masuk dengan NIS atau NISN dan PIN/password sekolah untuk ujian CBT dan melihat hasil yang dirilis guru.';
+    : 'Masuk dengan NIS, NISN, PIN, atau password sekolah untuk ujian CBT dan melihat hasil yang dirilis guru.';
 $asidePoints = $isAdmin
     ? [
         'Kelola bank soal, jadwal, dan sesi ujian.',
@@ -150,7 +150,9 @@ $asidePoints = $isAdmin
             input.type = show ? 'text' : 'password';
             button.classList.toggle('is-visible', show);
             button.setAttribute('aria-pressed', show ? 'true' : 'false');
-            button.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+            button.setAttribute('aria-label', show
+                ? (button.dataset.hideLabel || 'Sembunyikan password')
+                : (button.dataset.showLabel || 'Tampilkan password'));
             input.focus();
         });
     });

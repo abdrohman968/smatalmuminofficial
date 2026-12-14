@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use PDO;
 use App\Core\Auth;
+use App\Core\Crypto;
 use App\Core\Csrf;
 use App\Core\HttpException;
 use App\Core\Request;
@@ -202,7 +203,7 @@ final class SettingsController
             $fields[] = 'password_hash = ?';
             $params[] = password_hash($password, PASSWORD_DEFAULT);
             $fields[] = 'password_recovery = ?';
-            $params[] = null;
+            $params[] = (($user['role'] ?? '') === 'student') ? Crypto::encrypt($password) : null;
         }
 
         $file = $request->file('photo');
