@@ -31,7 +31,7 @@ $asideHeading = $isAdmin
     : 'Ujian dan hasil belajar.';
 $asideLead = $isAdmin
     ? 'Area terbatas untuk administrator dan guru. Setiap perubahan dicatat dalam log aktivitas sekolah.'
-    : 'Masuk dengan NIS, NISN, PIN, atau password sekolah untuk ujian CBT dan melihat hasil yang dirilis guru.';
+    : 'Ikuti ujian CBT dan lihat hasil yang dirilis guru.';
 $asidePoints = $isAdmin
     ? [
         'Kelola bank soal, jadwal, dan sesi ujian.',

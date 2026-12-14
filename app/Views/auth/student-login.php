@@ -29,7 +29,7 @@ ob_start();
                 autocapitalize="none"
                 spellcheck="false"
                 required
-                placeholder="NIS, NISN, PIN, atau password"
+                placeholder="Masukkan NIS, NISN, PIN, atau password Anda"
                 autofocus
             >
             <button type="button" class="auth-toggle" data-target="credential"
@@ -55,7 +55,7 @@ $authMode = 'student';
 $authTitle = 'Masuk portal siswa';
 $authKicker = 'Masuk portal';
 $authHeading = 'Masuk portal siswa';
-$authLead = 'Masuk dengan NIS, NISN, PIN, atau password dari sekolah.';
+$authLead = 'Gunakan akun yang diberikan sekolah.';
 $authError = (string)($error ?? '');
 $authSwitch = 'Admin atau guru? <a href="/admin/login">Masuk di sini</a>';
 
